@@ -10,6 +10,7 @@ import '../auth/screens/login_screen.dart';
 import 'helpdesk/helpdesk_queue_screen.dart';
 import 'helpdesk/helpdesk_workers_screen.dart';
 import 'helpdesk/resident_helpdesk_screen.dart';
+import 'helpdesk/worker_jobs_screen.dart';
 import 'mode_picker_screen.dart';
 import 'society_api.dart';
 import 'society_members_screen.dart';
@@ -17,8 +18,8 @@ import 'society_units_screen.dart';
 
 /// Home inside a society. Tabs depend on my roles in this society:
 /// everyone gets Home; the maintenance team and Society Admin get Queue (and
-/// the maintenance team Workers); other residents get Helpdesk (their
-/// complaints); the Society Admin also gets Flats and Members; an owner gets Requests (tenant and family
+/// the maintenance team Workers); workers get My jobs; other residents get
+/// Helpdesk (their complaints); the Society Admin also gets Flats and Members; an owner gets Requests (tenant and family
 /// requests for their flat); everyone gets My flats. Gate and community tabs
 /// come in the next sections.
 class SocietyHomeScreen extends StatefulWidget {
@@ -85,6 +86,14 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             selectedIcon: Icons.engineering_rounded,
             heading: 'Workers',
             builder: (_) => const HelpdeskWorkersScreen(embedded: true),
+          ),
+        if (_session.hasRole(SocietyRole.worker))
+          JanDestination(
+            label: 'My jobs',
+            icon: Icons.handyman_outlined,
+            selectedIcon: Icons.handyman_rounded,
+            heading: 'My jobs',
+            builder: (_) => const WorkerJobsScreen(embedded: true),
           ),
         if (_resident && !_staff)
           JanDestination(
