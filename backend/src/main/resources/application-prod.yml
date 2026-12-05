@@ -65,3 +65,8 @@ app:
   # Audit GAP-019: never start production with the placeholder JWT secret.
   jwt:
     allow-placeholder-secret: false
+  # JanNet Society: society pools and the provisioner use TLS like the platform
+  # datasource above. A server that overrides SPRING_DATASOURCE_URL (the pilot)
+  # sets SOCIETY_DB_URL_OPTIONS to the same options.
+  society:
+    db-url-options: ${SOCIETY_DB_URL_OPTIONS:useSSL=true&requireSSL=true&verifyServerCertificate=true&trustCertificateKeyStoreUrl=file:${RDS_TRUSTSTORE_PATH:/app/certs/rds-truststore.jks}&trustCertificateKeyStorePassword=${RDS_TRUSTSTORE_PASSWORD:changeit}&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8}

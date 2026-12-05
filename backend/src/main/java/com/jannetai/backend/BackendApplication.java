@@ -4,6 +4,7 @@ import com.jannetai.backend.config.AiServiceProperties;
 import com.jannetai.backend.config.GoogleMapsProperties;
 import com.jannetai.backend.config.JwtProperties;
 import com.jannetai.backend.config.NotificationProperties;
+import com.jannetai.backend.society.SocietyProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -29,7 +30,7 @@ import java.util.TimeZone;
  */
 @SpringBootApplication
 @EnableConfigurationProperties({JwtProperties.class, AiServiceProperties.class, NotificationProperties.class,
-        GoogleMapsProperties.class})
+        GoogleMapsProperties.class, SocietyProperties.class})
 @EnableScheduling
 public class BackendApplication {
 

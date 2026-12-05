@@ -216,6 +216,24 @@ app:
     max-messages-per-minute: ${ASSISTANT_MAX_MESSAGES_PER_MINUTE:20}
     retention-days: ${ASSISTANT_RETENTION_DAYS:90}
     retention-cron: "${ASSISTANT_RETENTION_CRON:0 30 3 * * *}"
+  society:
+    # JanNet Society (Section 1). Every society has its OWN MySQL database
+    # (jn_soc_<slug>) and its own MySQL user with SELECT/INSERT/UPDATE/DELETE
+    # on that database only. The provisioner account creates them (CREATE
+    # DATABASE, CREATE USER, GRANT) and runs database/society-migrations; it
+    # is never used to serve requests. Society users' passwords are derived
+    # from credential-secret (HMAC), so no password is stored anywhere.
+    # Society features stay off until provisioner-username and
+    # credential-secret (32+ bytes) are both set.
+    db-host: ${SOCIETY_DB_HOST:${DB_HOST:localhost}}
+    db-port: ${SOCIETY_DB_PORT:${DB_PORT:3306}}
+    db-url-options: ${SOCIETY_DB_URL_OPTIONS:useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8}
+    provisioner-username: ${SOCIETY_PROVISIONER_USERNAME:}
+    provisioner-password: ${SOCIETY_PROVISIONER_PASSWORD:}
+    credential-secret: ${SOCIETY_DB_CREDENTIAL_SECRET:}
+    pool-max-size: ${SOCIETY_DB_POOL_MAX_SIZE:3}
+    pool-idle-timeout-ms: ${SOCIETY_DB_POOL_IDLE_TIMEOUT_MS:300000}
+    connection-timeout-ms: ${SOCIETY_DB_CONNECTION_TIMEOUT_MS:5000}
   ai-service:
     # Phase 8: AI Analysis Module integration (SRS 15.4/20.3). apiKey must
     # match ai-service's own AI_SERVICE_API_KEY exactly (shared secret,
