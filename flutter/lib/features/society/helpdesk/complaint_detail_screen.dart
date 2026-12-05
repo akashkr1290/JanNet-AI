@@ -9,6 +9,7 @@ import '../../../core/widgets/jan_surfaces.dart';
 import 'helpdesk_api.dart';
 import 'helpdesk_staff_sheets.dart';
 import 'helpdesk_widgets.dart';
+import 'resolve_job_screen.dart';
 
 /// One helpdesk complaint for whoever may see it (Figma "Resident: Complaint
 /// detail"): progress steps, category (and whether AI set it), description,
@@ -104,9 +105,36 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         trs('Assigned to {0}').replaceAll('{0}', worker.name));
   }
 
+  Future<void> _start(ComplaintDetail c) =>
+      _run(() => HelpdeskApi.instance.start(c.complaintId), trs('Work started'));
+
+  Future<void> _resolve(ComplaintDetail c) async {
+    final done = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => ResolveJobScreen(complaintId: c.complaintId, number: c.number)));
+    if (done == true && mounted) await _load();
+  }
+
   List<Widget> _actionButtons(ComplaintDetail c) {
     final a = c.actions;
     return [
+      if (a.canStart)
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _start(c),
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: const Text('Start work'),
+        ),
+      if (a.canResolve && a.canStart)
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _resolve(c),
+          icon: const Icon(Icons.check_rounded),
+          label: const Text('Mark as fixed'),
+        )
+      else if (a.canResolve)
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _resolve(c),
+          icon: const Icon(Icons.check_rounded),
+          label: const Text('Mark as fixed'),
+        ),
       if (a.canSetCategory && c.status == HelpdeskStatus.needsCategory)
         FilledButton.icon(
           onPressed: _busy ? null : () => _setCategory(c),
