@@ -7,6 +7,7 @@ import '../../../core/widgets/error_text.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import 'helpdesk_api.dart';
+import 'helpdesk_staff_sheets.dart';
 import 'helpdesk_widgets.dart';
 
 /// One helpdesk complaint for whoever may see it (Figma "Resident: Complaint
@@ -90,9 +91,40 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
   }
 
 
+  Future<void> _setCategory(ComplaintDetail c) async {
+    final code = await showCategoryPicker(context, current: c.categoryCode);
+    if (code == null) return;
+    await _run(() => HelpdeskApi.instance.setCategory(c.complaintId, code), trs('Category saved'));
+  }
+
+  Future<void> _assign(ComplaintDetail c) async {
+    final worker = await showAssignWorker(context, c);
+    if (worker == null) return;
+    await _run(() => HelpdeskApi.instance.assign(c.complaintId, worker.membershipId),
+        trs('Assigned to {0}').replaceAll('{0}', worker.name));
+  }
+
   List<Widget> _actionButtons(ComplaintDetail c) {
     final a = c.actions;
     return [
+      if (a.canSetCategory && c.status == HelpdeskStatus.needsCategory)
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _setCategory(c),
+          icon: const Icon(Icons.category_outlined),
+          label: const Text('Pick category'),
+        ),
+      if (a.canAssign)
+        FilledButton.icon(
+          onPressed: _busy ? null : () => _assign(c),
+          icon: const Icon(Icons.engineering_outlined),
+          label: Text(c.workerName == null ? 'Assign worker' : 'Change worker'),
+        ),
+      if (a.canSetCategory && c.status != HelpdeskStatus.needsCategory)
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _setCategory(c),
+          icon: const Icon(Icons.category_outlined),
+          label: const Text('Change category'),
+        ),
       if (a.canClose)
         FilledButton.icon(
           onPressed: _busy ? null : () => _close(c),
