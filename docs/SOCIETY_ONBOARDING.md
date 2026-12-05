@@ -1,0 +1,121 @@
+# JanNet Society: onboarding (Section 2)
+
+How a society gets onto JanNet: the Super Admin creates it, its Society Admin
+adds blocks and flats, residents find it and ask to join, and the admin (or
+the flat owner) approves them. Builds on [SOCIETY_FOUNDATION.md](SOCIETY_FOUNDATION.md).
+
+## The flow
+
+1. **Super Admin** (app: Admin home, Societies button) creates the society.
+   The backend creates its own database and MySQL user (Section 1).
+2. Super Admin names the first **Society Admin**: searches an existing
+   account by mobile number or name.
+3. **Society Admin** logs in, picks the society, opens **Flats** and adds
+   blocks and flats (generator or CSV list).
+4. Society Admin adds **staff** (guard, worker, maintenance, another Society
+   Admin) by mobile number from **Members**. Staff are approved at once.
+5. A **resident** taps **My society** on the citizen home, finds the society
+   by name or PIN code, picks the flat or villa and chooses owner, tenant or
+   family member. The request is PENDING.
+6. The request is approved by:
+   - **Owner** requests: the Society Admin.
+   - **Tenant / family** requests: the Society Admin or an approved owner of
+     that same flat.
+7. Once approved, the resident enters the society. From then on the app opens
+   the mode chosen last time (Public or that society) on this device.
+
+## Adding flats
+
+| Way | Example | Rule |
+| --- | --- | --- |
+| By floor | prefix `A-`, floors 1 to 12, 4 per floor | `A-101 ... A-1204`; floor 0 is `G` (`A-G01`) |
+| Number series | prefix `V-`, 1 to 40, type VILLA | `V-1 ... V-40` |
+| Paste list (CSV) | `B-101,Tower B,FLAT,1` | `label,block,type,floor`; only label required; header line skipped; missing blocks are created |
+
+- At most 2000 flats per generator call and 5000 lines per CSV.
+- A label that already exists is skipped, not duplicated, so running the same
+  generator twice is safe.
+- CSV errors are reported per line; the good lines are still added.
+- Demo lists for testing: `database/society-demo/` (96 flats in two towers, 40 villas).
+
+## Who sees which tabs (society home)
+
+| Role in the society | Tabs |
+| --- | --- |
+| Society Admin | Home, Flats, Members, My flats |
+| Owner | Home, Requests (tenant and family for own flat), My flats |
+| Tenant, family, guard, worker, maintenance | Home, My flats (their own tabs come in Sections 3 to 5) |
+
+The tabs only decide what is shown. Every endpoint checks the role again on
+the server.
+
+## API added in this section
+
+Calls under `/api/v1/society/**` need the **society token** from
+`POST /api/v1/societies/{societyId}/enter`, not the login token.
+
+| Method and path | Who | Purpose |
+| --- | --- | --- |
+| `GET /api/v1/societies/search?q=` | Any logged-in person | Find ACTIVE societies by name or PIN code (2+ characters, at most 20 results) |
+| `GET /api/v1/societies/{societyId}/units?q=` | Any logged-in person | Flats of that society to pick from |
+| `POST /api/v1/societies/{societyId}/join` | Any logged-in person | `{"unitId", "role": OWNER/TENANT/FAMILY}`; creates a PENDING request |
+| `POST /api/v1/societies/memberships/{id}/cancel` | Requester | Cancel own PENDING request |
+| `GET /api/v1/society/blocks` | Any member of the society | Blocks with flat counts |
+| `POST /api/v1/society/blocks` | Society Admin | `{"name", "kind": TOWER/PHASE/LANE/OTHER}` |
+| `GET /api/v1/society/units?blockId=&q=` | Any member of the society | Units (at most 1000) |
+| `POST /api/v1/society/units` | Society Admin | One unit |
+| `POST /api/v1/society/units/generate` | Society Admin | FLOORS or SERIES generator |
+| `POST /api/v1/society/units/import` | Society Admin | `{"csv": "..."}` |
+| `GET /api/v1/society/members?status=` | Society Admin, owner | Requests (default PENDING) or members (APPROVED) |
+| `POST /api/v1/society/members/{id}/approve` | Society Admin, owner (tenant/family of own flat) | Approve |
+| `POST /api/v1/society/members/{id}/reject` | Same | Reject |
+| `POST /api/v1/society/members/{id}/remove` | Society Admin | Remove; an admin cannot remove their own admin role |
+| `POST /api/v1/society/members/staff` | Society Admin | `{"mobileNumber", "role"}` for an existing account |
+
+Postman: folder **21. JanNet Society (Sections 1-2)** in
+`postman/JanNet_AI.postman_collection.json` (variables `societyId`,
+`societyToken`, `unitId`, `blockId`, `membershipId`).
+
+## Database changes
+
+- Platform database: `V40__society_search_index.sql` (indexes for search by
+  name and PIN code). No new tables.
+- Society databases: none. Blocks and units already exist from
+  `database/society-migrations/V1__society_core.sql`.
+- The pending Sahayak insights patch must now use **V41** (V39 and V40 are taken).
+
+## Privacy
+
+- Search only returns ACTIVE societies with name, city, state and PIN code.
+  The database name is never shown.
+- Member lists show a mobile number's last 4 digits only.
+- A person from another society gets 404 for any membership id that is not
+  in the society of their token.
+
+## Tests
+
+Backend (run on the laptop with Maven, and in CI):
+
+- `SocietyDirectoryServiceTest`, `SocietyStructureServiceTest`,
+  `SocietyMemberServiceTest`, `UnitLabelGeneratorTest`, `UnitCsvParserTest`
+- `SocietyStructureMysqlTest`: real MySQL (skipped when
+  `SOCIETY_PROVISIONER_USERNAME` is not set)
+
+Flutter:
+
+- `test/features/society/society_api_test.dart`
+- `test/features/society/admin_societies_screen_test.dart`
+- `test/core/l10n/translator_test.dart` (same keys in all six languages)
+
+## Manual check on a laptop
+
+1. Log in as the Super Admin, open Societies, create "Demo Greens"
+   (code `demo_greens`), and make a test citizen its Society Admin.
+2. Log in as that citizen, pick Demo Greens, open Flats: add block "Tower A",
+   then By floor with `A-`, floors 1 to 4, 4 per floor (16 flats).
+3. Paste `database/society-demo/demo_greens_units.csv` in Paste list: the 16
+   existing Tower A labels are skipped, the rest are added.
+4. Log in as a second citizen, My society, Join your society: find
+   "demo", pick A-101, Owner, send.
+5. Back as the Society Admin: Members, Requests, Approve.
+6. Second citizen: My society shows Demo Greens; it opens the society home.
