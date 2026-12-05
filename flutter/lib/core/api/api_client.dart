@@ -76,10 +76,10 @@ class ApiClient {
   /// feature's partial-update endpoints used PATCH) - added as a sibling
   /// of [patch] rather than repurposing it, so the HTTP verb Flutter sends
   /// matches the backend's `@PutMapping` exactly.
-  Future<dynamic> put(String path, {Object? body}) async {
+  Future<dynamic> put(String path, {Object? body, String? bearer}) async {
     return _send(() async => _http.put(
           _uri(path),
-          headers: await _authHeaders(),
+          headers: await _authHeaders(bearer: bearer),
           body: body != null ? jsonEncode(body) : null,
         ));
   }
@@ -109,26 +109,40 @@ class ApiClient {
     return _sendMultipart('PATCH', path, fields: fields, filePart: filePart, file: file);
   }
 
+  /// JanNet Society: multipart POST with several files under one part name
+  /// (e.g. up to 3 helpdesk `photos`), optionally with a society token.
+  Future<dynamic> postMultipartFiles(
+    String path, {
+    required Map<String, String> fields,
+    String filePart = 'photos',
+    List<UploadFile> files = const [],
+    String? bearer,
+  }) async {
+    return _sendMultipart('POST', path, fields: fields, filePart: filePart, files: files, bearer: bearer);
+  }
+
   Future<dynamic> _sendMultipart(
     String method,
     String path, {
     required Map<String, String> fields,
     required String filePart,
     UploadFile? file,
+    List<UploadFile> files = const [],
+    String? bearer,
   }) async {
     return _send(() async {
-      final token = await _tokens.accessToken;
+      final token = bearer ?? await _tokens.accessToken;
       final request = http.MultipartRequest(method, _uri(path));
       if (token != null) request.headers['Authorization'] = 'Bearer $token';
       request.fields.addAll(fields);
-      if (file != null) {
+      for (final f in [if (file != null) file, ...files]) {
         // Bytes + explicit content type: no dart:io file access (works in
         // browsers), and the type is what the backend's photo check reads.
         request.files.add(http.MultipartFile.fromBytes(
           filePart,
-          file.bytes,
-          filename: file.filename,
-          contentType: MediaType.parse(file.contentType),
+          f.bytes,
+          filename: f.filename,
+          contentType: MediaType.parse(f.contentType),
         ));
       }
       final streamed = await _http.send(request);
