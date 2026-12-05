@@ -167,6 +167,19 @@ public class HelpdeskStore {
                 new MapSqlParameterSource("userId", workerUserId).addValue("statuses", names(statuses)), ROW);
     }
 
+    /** Complaints past their time limit that were not escalated yet (at most 500 per run). */
+    public List<ComplaintRow> overdue(NamedParameterJdbcTemplate db, LocalDateTime now) {
+        return db.query(SELECT + "WHERE c.status IN (:statuses) AND c.due_at < :now AND c.escalated_at IS NULL "
+                        + "ORDER BY c.due_at LIMIT 500",
+                new MapSqlParameterSource("statuses", names(HelpdeskStatus.TIMED)).addValue("now", now), ROW);
+    }
+
+    /** Fixed complaints the resident has not answered since before the cutoff (at most 500 per run). */
+    public List<ComplaintRow> resolvedBefore(NamedParameterJdbcTemplate db, LocalDateTime cutoff) {
+        return db.query(SELECT + "WHERE c.status = 'RESOLVED' AND c.resolved_at < :cutoff ORDER BY c.resolved_at LIMIT 500",
+                new MapSqlParameterSource("cutoff", cutoff), ROW);
+    }
+
     /** Open jobs (ASSIGNED or IN_PROGRESS) per worker membership id. */
     public Map<String, Integer> openJobCounts(NamedParameterJdbcTemplate db) {
         Map<String, Integer> counts = new HashMap<>();

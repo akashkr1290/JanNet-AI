@@ -43,6 +43,17 @@ public class SocietyJdbc {
     }
 
     /**
+     * Same as {@link #inTransaction(Function)} for a named society database.
+     * Only for system work outside a member's request (scheduled jobs, tests).
+     */
+    public <T> T inTransaction(String dbName, Function<NamedParameterJdbcTemplate, T> work) {
+        DataSource dataSource = registry.forDatabase(dbName);
+        NamedParameterJdbcTemplate db = new NamedParameterJdbcTemplate(dataSource);
+        return new TransactionTemplate(new DataSourceTransactionManager(dataSource))
+                .execute(status -> work.apply(db));
+    }
+
+    /**
      * Queries for a named society database. Only for system work that is not
      * part of a member's request (provisioning checks, scheduled jobs, tests);
      * request handlers must use {@link #current()}.

@@ -237,6 +237,13 @@ app:
     pool-max-size: ${SOCIETY_DB_POOL_MAX_SIZE:3}
     pool-idle-timeout-ms: ${SOCIETY_DB_POOL_IDLE_TIMEOUT_MS:300000}
     connection-timeout-ms: ${SOCIETY_DB_CONNECTION_TIMEOUT_MS:5000}
+    helpdesk:
+      # Section 3: a fixed (RESOLVED) complaint the resident does not close or
+      # reopen closes by itself after this many days; complaints past their
+      # category time limit are flagged for the Society Admin. Both are done by
+      # HelpdeskSweepJob every sweep-interval-ms in every ACTIVE society.
+      auto-close-days: ${SOCIETY_HELPDESK_AUTO_CLOSE_DAYS:3}
+      sweep-interval-ms: ${SOCIETY_HELPDESK_SWEEP_INTERVAL_MS:900000}
   ai-service:
     # Phase 8: AI Analysis Module integration (SRS 15.4/20.3). apiKey must
     # match ai-service's own AI_SERVICE_API_KEY exactly (shared secret,
