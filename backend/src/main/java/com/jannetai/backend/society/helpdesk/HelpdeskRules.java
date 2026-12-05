@@ -2,9 +2,13 @@ package com.jannetai.backend.society.helpdesk;
 
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.helpdesk.dto.ComplaintActions;
+import com.jannetai.backend.society.helpdesk.dto.WorkerOption;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 
 /** Pure helpdesk rules (no database), shared by the service and its tests. */
@@ -78,5 +82,37 @@ public final class HelpdeskRules {
                 staff && (status == HelpdeskStatus.OPEN || HelpdeskStatus.WITH_WORKER.contains(status)),
                 worker && status == HelpdeskStatus.ASSIGNED,
                 worker && HelpdeskStatus.WITH_WORKER.contains(status));
+    }
+
+    /** A worker of this society with their trades and how many jobs they hold now. */
+    public record WorkerCandidate(String membershipId, String name, List<String> trades, int openJobs) {
+    }
+
+    /**
+     * Workers of the complaint's trade first, then by fewest open jobs, then by
+     * name. The first worker of the right trade is marked as suggested; the
+     * maintenance team may still pick anyone.
+     */
+    public static List<WorkerOption> rankWorkers(List<WorkerCandidate> workers, String categoryCode) {
+        Comparator<WorkerCandidate> order = Comparator
+                .comparing((WorkerCandidate w) -> !matches(w, categoryCode))
+                .thenComparingInt(WorkerCandidate::openJobs)
+                .thenComparing(w -> w.name() == null ? "" : w.name().toLowerCase());
+        List<WorkerCandidate> sorted = new ArrayList<>(workers);
+        sorted.sort(order);
+        List<WorkerOption> options = new ArrayList<>(sorted.size());
+        boolean suggestedOne = false;
+        for (WorkerCandidate w : sorted) {
+            boolean match = matches(w, categoryCode);
+            boolean suggested = match && !suggestedOne;
+            suggestedOne |= suggested;
+            options.add(new WorkerOption(w.membershipId(), w.name(), List.copyOf(w.trades()), w.openJobs(), match,
+                    suggested));
+        }
+        return options;
+    }
+
+    private static boolean matches(WorkerCandidate w, String categoryCode) {
+        return categoryCode != null && w.trades().contains(categoryCode);
     }
 }

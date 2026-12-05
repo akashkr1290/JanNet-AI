@@ -3,14 +3,21 @@ package com.jannetai.backend.society.web;
 import com.jannetai.backend.society.helpdesk.HelpdeskService;
 import com.jannetai.backend.society.helpdesk.dto.ComplaintDetail;
 import com.jannetai.backend.society.helpdesk.dto.ComplaintSummary;
+import com.jannetai.backend.society.helpdesk.dto.AssignRequest;
 import com.jannetai.backend.society.helpdesk.dto.HelpdeskCategoryResponse;
+import com.jannetai.backend.society.helpdesk.dto.SetCategoryRequest;
+import com.jannetai.backend.society.helpdesk.dto.WorkerOption;
+import com.jannetai.backend.society.helpdesk.dto.WorkerTradesRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -65,5 +72,41 @@ public class HelpdeskController {
     @PostMapping("/complaints/{complaintId}/cancel")
     public ComplaintDetail cancel(@PathVariable String complaintId) {
         return helpdeskService.cancel(complaintId);
+    }
+
+    // ---- maintenance team and Society Admin ----
+
+    @Operation(summary = "Queue: status ACTIVE (default), ALL or one status; escalated=true for past the time limit")
+    @GetMapping("/queue")
+    public List<ComplaintSummary> queue(@RequestParam(value = "status", required = false) String status,
+                                        @RequestParam(value = "escalated", defaultValue = "false") boolean escalated) {
+        return helpdeskService.queue(status, escalated);
+    }
+
+    @PostMapping("/complaints/{complaintId}/category")
+    public ComplaintDetail setCategory(@PathVariable String complaintId, @Valid @RequestBody SetCategoryRequest request) {
+        return helpdeskService.setCategory(complaintId, request.categoryCode());
+    }
+
+    @Operation(summary = "Workers for this complaint: its trade first, fewest open jobs first, one suggested")
+    @GetMapping("/complaints/{complaintId}/workers")
+    public List<WorkerOption> workersFor(@PathVariable String complaintId) {
+        return helpdeskService.workersFor(complaintId);
+    }
+
+    @PostMapping("/complaints/{complaintId}/assign")
+    public ComplaintDetail assign(@PathVariable String complaintId, @Valid @RequestBody AssignRequest request) {
+        return helpdeskService.assign(complaintId, request.workerMembershipId());
+    }
+
+    @GetMapping("/workers")
+    public List<WorkerOption> workers() {
+        return helpdeskService.workers();
+    }
+
+    @Operation(summary = "Society Admin: categories this worker handles")
+    @PutMapping("/workers/{membershipId}/trades")
+    public WorkerOption setTrades(@PathVariable String membershipId, @Valid @RequestBody WorkerTradesRequest request) {
+        return helpdeskService.setTrades(membershipId, request.categoryCodes());
     }
 }

@@ -14,6 +14,7 @@ import com.jannetai.backend.society.helpdesk.dto.ComplaintDetail;
 import com.jannetai.backend.society.helpdesk.dto.ComplaintSummary;
 import com.jannetai.backend.society.helpdesk.dto.HelpdeskCategoryResponse;
 import com.jannetai.backend.society.helpdesk.dto.MediaItem;
+import com.jannetai.backend.society.helpdesk.dto.WorkerOption;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import com.jannetai.backend.storage.StoredObject;
 import org.springframework.http.HttpStatus;
@@ -24,7 +25,9 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,6 +43,9 @@ import java.util.stream.Collectors;
  *       own approved flats, in any language, with up to 3 photos. ai-service
  *       picks the category; when it is not sure the complaint waits as
  *       NEEDS_CATEGORY for the maintenance team.</li>
+ *   <li>The maintenance team (and Society Admin) sees every complaint, picks
+ *       the category when AI was not sure and gives the job to a worker; the
+ *       worker of the right trade with the fewest open jobs is suggested.</li>
  *   <li>Only the person who filed a complaint can cancel, close or reopen it.</li>
  * </ul>
  *
@@ -145,6 +151,146 @@ public class HelpdeskService {
                 new MapSqlParameterSource("now", now), society.userId(), ROLE_RESIDENT, "CANCELLED",
                 HelpdeskStatus.CANCELLED, null, now);
         return detail(complaintPublicId);
+    }
+
+    // ---- maintenance team ----
+
+    /**
+     * The queue: ACTIVE (default), ALL, or one status; {@code escalated} keeps
+     * only complaints past their time limit.
+     */
+    public List<ComplaintSummary> queue(String status, boolean escalated) {
+        CurrentSociety society = requireStaff();
+        String wanted = status == null || status.isBlank() ? "ACTIVE" : status.strip().toUpperCase();
+        Set<HelpdeskStatus> statuses;
+        if (wanted.equals("ACTIVE")) {
+            statuses = HelpdeskStatus.ACTIVE;
+        } else if (wanted.equals("ALL")) {
+            statuses = EnumSet.allOf(HelpdeskStatus.class);
+        } else {
+            try {
+                statuses = EnumSet.of(HelpdeskStatus.valueOf(wanted));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Unknown status " + status);
+            }
+        }
+        return store.listByStatus(societyJdbc.current(), statuses, escalated).stream()
+                .map(HelpdeskService::summary).toList();
+    }
+
+    /** The team picks or corrects the category; the time limit then counts from filing. */
+    public ComplaintDetail setCategory(String complaintPublicId, String categoryCode) {
+        CurrentSociety society = requireStaff();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        ComplaintRow c = store.findByPublicId(db, complaintPublicId).orElseThrow(HelpdeskService::notFound);
+        Set<HelpdeskStatus> allowed = EnumSet.of(HelpdeskStatus.NEEDS_CATEGORY, HelpdeskStatus.OPEN, HelpdeskStatus.ASSIGNED);
+        HelpdeskRules.requireStatus(c.status(), allowed, "change the category of");
+        String code = categoryCode == null ? "" : categoryCode.strip().toUpperCase();
+        HelpdeskCategoryResponse category = store.category(db, code)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown category " + categoryCode));
+        HelpdeskStatus to = c.status() == HelpdeskStatus.NEEDS_CATEGORY ? HelpdeskStatus.OPEN : c.status();
+        LocalDateTime now = LocalDateTime.now();
+        change(db, c, EnumSet.of(c.status()), "status = :to, category_code = :code, category_source = 'STAFF', "
+                        + "due_at = :due, updated_at = :now",
+                new MapSqlParameterSource("to", to.name()).addValue("code", category.code())
+                        .addValue("due", c.createdAt().plusHours(category.slaHours())).addValue("now", now),
+                society.userId(), ROLE_STAFF, "CATEGORY_SET", to, category.name(), now);
+        return detail(complaintPublicId);
+    }
+
+    /** Every approved worker with trades and open jobs (maintenance team and Society Admin). */
+    public List<WorkerOption> workers() {
+        CurrentSociety society = requireStaff();
+        return HelpdeskRules.rankWorkers(workerCandidates(society, societyJdbc.current()), null);
+    }
+
+    /** Workers for one complaint: its trade first, fewest open jobs first, one suggested. */
+    public List<WorkerOption> workersFor(String complaintPublicId) {
+        CurrentSociety society = requireStaff();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        ComplaintRow c = store.findByPublicId(db, complaintPublicId).orElseThrow(HelpdeskService::notFound);
+        return HelpdeskRules.rankWorkers(workerCandidates(society, db), c.categoryCode());
+    }
+
+    /** Gives the job to an approved worker of this society (also to reassign it). */
+    public ComplaintDetail assign(String complaintPublicId, String workerMembershipId) {
+        CurrentSociety society = requireStaff();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        ComplaintRow c = store.findByPublicId(db, complaintPublicId).orElseThrow(HelpdeskService::notFound);
+        Set<HelpdeskStatus> allowed = EnumSet.of(HelpdeskStatus.OPEN, HelpdeskStatus.ASSIGNED, HelpdeskStatus.IN_PROGRESS);
+        HelpdeskRules.requireStatus(c.status(), allowed, "assign");
+        SocietyMembership worker = approvedWorkers(society).stream()
+                .filter(m -> m.getPublicId().equals(workerMembershipId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Choose a worker of this society"));
+        if (worker.getPublicId().equals(c.workerMembershipId()) && c.status() != HelpdeskStatus.OPEN) {
+            return detail(complaintPublicId);
+        }
+        String name = HelpdeskStore.truncate(worker.getUser().getFullName() == null ? "Worker"
+                : worker.getUser().getFullName(), 120);
+        LocalDateTime now = LocalDateTime.now();
+        change(db, c, EnumSet.of(c.status()), "status = 'ASSIGNED', assigned_worker_membership_id = :m, "
+                        + "assigned_worker_user_id = :u, assigned_worker_name = :name, assigned_by_user_id = :by, "
+                        + "assigned_at = :now, started_at = NULL, updated_at = :now",
+                new MapSqlParameterSource("m", worker.getPublicId()).addValue("u", worker.getUser().getUserId())
+                        .addValue("name", name).addValue("by", society.userId()).addValue("now", now),
+                society.userId(), ROLE_STAFF, c.workerMembershipId() == null ? "ASSIGNED" : "REASSIGNED",
+                HelpdeskStatus.ASSIGNED, name, now);
+        return detail(complaintPublicId);
+    }
+
+    /** Society Admin sets which categories a worker handles. */
+    public WorkerOption setTrades(String workerMembershipId, List<String> categoryCodes) {
+        CurrentSociety society = SocietyContext.require();
+        if (!society.hasRole(SocietyRole.SOCIETY_ADMIN)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Society Admin can do this");
+        }
+        SocietyMembership worker = approvedWorkers(society).stream()
+                .filter(m -> m.getPublicId().equals(workerMembershipId))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Worker not found"));
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        Set<String> known = new LinkedHashSet<>();
+        store.categories(db).forEach(cat -> known.add(cat.code()));
+        Set<String> codes = new LinkedHashSet<>();
+        for (String raw : categoryCodes == null ? List.<String>of() : categoryCodes) {
+            String code = raw == null ? "" : raw.strip().toUpperCase();
+            if (!known.contains(code)) {
+                throw new IllegalArgumentException("Unknown category " + raw);
+            }
+            codes.add(code);
+        }
+        societyJdbc.inTransaction(tx -> {
+            store.replaceTrades(tx, worker.getPublicId(), codes);
+            return null;
+        });
+        return workers().stream().filter(w -> w.membershipId().equals(worker.getPublicId())).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Worker not found"));
+    }
+
+    private List<HelpdeskRules.WorkerCandidate> workerCandidates(CurrentSociety society, NamedParameterJdbcTemplate db) {
+        Map<String, List<String>> trades = store.trades(db);
+        Map<String, Integer> jobs = store.openJobCounts(db);
+        List<HelpdeskRules.WorkerCandidate> candidates = new ArrayList<>();
+        for (SocietyMembership m : approvedWorkers(society)) {
+            candidates.add(new HelpdeskRules.WorkerCandidate(m.getPublicId(), m.getUser().getFullName(),
+                    trades.getOrDefault(m.getPublicId(), List.of()), jobs.getOrDefault(m.getPublicId(), 0)));
+        }
+        return candidates;
+    }
+
+    private List<SocietyMembership> approvedWorkers(CurrentSociety society) {
+        return membershipRepository.findInSociety(society.societyId(), MembershipStatus.APPROVED).stream()
+                .filter(m -> m.getRole() == SocietyRole.WORKER)
+                .toList();
+    }
+
+    private static CurrentSociety requireStaff() {
+        CurrentSociety society = SocietyContext.require();
+        if (!HelpdeskRules.isStaff(society.roles())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the maintenance team or Society Admin can do this");
+        }
+        return society;
     }
 
     // ---- shared helpers ----

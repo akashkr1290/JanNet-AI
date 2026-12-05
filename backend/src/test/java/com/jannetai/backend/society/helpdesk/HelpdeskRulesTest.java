@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -76,5 +77,26 @@ class HelpdeskRulesTest {
         assertThat(HelpdeskRules.actionsFor(HelpdeskStatus.IN_PROGRESS, false, false, worker).canResolve()).isFalse();
         assertThat(HelpdeskRules.actionsFor(HelpdeskStatus.OPEN, true, false, Set.of(SocietyRole.TENANT)).canCancel()).isTrue();
         assertThat(HelpdeskRules.actionsFor(HelpdeskStatus.ASSIGNED, true, false, Set.of(SocietyRole.TENANT)).canCancel()).isFalse();
+    }
+
+    @Test
+    void rightTradeWithFewestOpenJobsIsSuggested() {
+        var options = HelpdeskRules.rankWorkers(List.of(
+                new HelpdeskRules.WorkerCandidate("w-suresh", "Suresh", List.of("PLUMBING", "WATER"), 2),
+                new HelpdeskRules.WorkerCandidate("w-anil", "Anil", List.of("ELECTRICAL"), 0),
+                new HelpdeskRules.WorkerCandidate("w-ramesh", "Ramesh", List.of("PLUMBING"), 0),
+                new HelpdeskRules.WorkerCandidate("w-imran", "Imran", List.of("PLUMBING"), 1)), "PLUMBING");
+        assertThat(options).extracting(o -> o.name()).containsExactly("Ramesh", "Imran", "Suresh", "Anil");
+        assertThat(options).filteredOn(o -> o.suggested()).singleElement()
+                .satisfies(o -> assertThat(o.membershipId()).isEqualTo("w-ramesh"));
+        assertThat(options.get(3).matchesCategory()).isFalse();
+    }
+
+    @Test
+    void nobodyIsSuggestedWhenNoWorkerHasTheTrade() {
+        var options = HelpdeskRules.rankWorkers(List.of(
+                new HelpdeskRules.WorkerCandidate("w-anil", "Anil", List.of("ELECTRICAL"), 0)), "LIFT");
+        assertThat(options).singleElement().satisfies(o -> assertThat(o.suggested()).isFalse());
+        assertThat(HelpdeskRules.rankWorkers(List.of(), "LIFT")).isEmpty();
     }
 }

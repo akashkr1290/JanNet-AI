@@ -15,8 +15,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -142,6 +145,50 @@ public class HelpdeskStore {
         params.addValue("complaintId", id).addValue("expected", names(expected));
         return db.update("UPDATE complaints SET " + setClause + " WHERE complaint_id = :complaintId "
                 + "AND status IN (:expected)", params) == 1;
+    }
+
+    /**
+     * The maintenance queue: complaints with the given statuses (optionally only
+     * those past their time limit), NEEDS_CATEGORY first, then oldest first
+     * (at most 300).
+     */
+    public List<ComplaintRow> listByStatus(NamedParameterJdbcTemplate db, Collection<HelpdeskStatus> statuses,
+                                           boolean escalatedOnly) {
+        return db.query(SELECT + "WHERE c.status IN (:statuses)" + (escalatedOnly ? " AND c.escalated_at IS NOT NULL" : "")
+                        + " ORDER BY (c.status = 'NEEDS_CATEGORY') DESC, c.created_at ASC, c.complaint_id ASC LIMIT 300",
+                new MapSqlParameterSource("statuses", names(statuses)), ROW);
+    }
+
+    /** Open jobs (ASSIGNED or IN_PROGRESS) per worker membership id. */
+    public Map<String, Integer> openJobCounts(NamedParameterJdbcTemplate db) {
+        Map<String, Integer> counts = new HashMap<>();
+        db.query("SELECT assigned_worker_membership_id AS m, COUNT(*) AS n FROM complaints "
+                        + "WHERE status IN ('ASSIGNED', 'IN_PROGRESS') AND assigned_worker_membership_id IS NOT NULL "
+                        + "GROUP BY assigned_worker_membership_id", new MapSqlParameterSource(),
+                rs -> {
+                    counts.put(rs.getString("m"), rs.getInt("n"));
+                });
+        return counts;
+    }
+
+    /** Trades (category codes) per worker membership id. */
+    public Map<String, List<String>> trades(NamedParameterJdbcTemplate db) {
+        Map<String, List<String>> trades = new HashMap<>();
+        db.query("SELECT membership_public_id, category_code FROM worker_trades ORDER BY category_code",
+                new MapSqlParameterSource(),
+                rs -> {
+                    trades.computeIfAbsent(rs.getString("membership_public_id"), k -> new ArrayList<>())
+                            .add(rs.getString("category_code"));
+                });
+        return trades;
+    }
+
+    public void replaceTrades(NamedParameterJdbcTemplate db, String membershipId, Collection<String> codes) {
+        db.update("DELETE FROM worker_trades WHERE membership_public_id = :m", new MapSqlParameterSource("m", membershipId));
+        for (String code : codes) {
+            db.update("INSERT INTO worker_trades (membership_public_id, category_code) VALUES (:m, :c)",
+                    new MapSqlParameterSource("m", membershipId).addValue("c", code));
+        }
     }
 
     // ---- photos ----
