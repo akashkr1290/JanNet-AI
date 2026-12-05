@@ -31,16 +31,18 @@ class ApiClient {
     );
   }
 
-  Future<Map<String, String>> _authHeaders() async {
-    final token = await _tokens.accessToken;
+  /// [bearer] replaces the stored login token for one call (JanNet Society:
+  /// requests inside a society carry the society token instead).
+  Future<Map<String, String>> _authHeaders({String? bearer}) async {
+    final token = bearer ?? await _tokens.accessToken;
     return {
       'Content-Type': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
     };
   }
 
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
-    return _send(() async => _http.get(_uri(path, query), headers: await _authHeaders()));
+  Future<dynamic> get(String path, {Map<String, dynamic>? query, String? bearer}) async {
+    return _send(() async => _http.get(_uri(path, query), headers: await _authHeaders(bearer: bearer)));
   }
 
   /// Phase 13 addition: for endpoints that return a non-JSON body (e.g.
@@ -53,10 +55,10 @@ class ApiClient {
     return _sendRaw(() async => _http.get(_uri(path, query), headers: await _authHeaders()));
   }
 
-  Future<dynamic> post(String path, {Object? body}) async {
+  Future<dynamic> post(String path, {Object? body, String? bearer}) async {
     return _send(() async => _http.post(
           _uri(path),
-          headers: await _authHeaders(),
+          headers: await _authHeaders(bearer: bearer),
           body: body != null ? jsonEncode(body) : null,
         ));
   }

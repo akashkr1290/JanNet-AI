@@ -1,5 +1,6 @@
 import '../../core/api/api_client.dart';
 import '../../core/auth/token_storage.dart';
+import '../society/society_api.dart';
 
 /// Result of [AuthApi.login]. Exactly one of two shapes per
 /// AuthController.login's own Javadoc ("both are 200 because credentials
@@ -169,6 +170,7 @@ class AuthApi {
       }
     }
     await _tokens.clear();
+    await SocietySession.instance.forget();
   }
 
   /// POST /auth/logout-all (SRS 27.5 "logout everywhere" self-service
@@ -184,5 +186,6 @@ class AuthApi {
       // access token on this call must not block the local logout.
     }
     await _tokens.clear();
+    await SocietySession.instance.forget();
   }
 }
