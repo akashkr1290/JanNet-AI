@@ -426,6 +426,10 @@ class SocietyApi {
     await _api.post('/admin/societies/$societyId/admins', body: {'userId': userId});
   }
 
+  /// For other society features (helpdesk, gate): runs [call] with the
+  /// current society token, entering the society again once on 401.
+  Future<dynamic> inSociety(Future<dynamic> Function(String token) call) => _inside(call);
+
   /// Runs a society call with the society token; on 401 enters the society
   /// again once (token expired) and retries.
   Future<dynamic> _inside(Future<dynamic> Function(String token) call) async {
