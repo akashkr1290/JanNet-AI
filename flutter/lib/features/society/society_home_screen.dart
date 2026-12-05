@@ -7,15 +7,17 @@ import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
 import '../auth/auth_api.dart';
 import '../auth/screens/login_screen.dart';
+import 'helpdesk/resident_helpdesk_screen.dart';
 import 'mode_picker_screen.dart';
 import 'society_api.dart';
 import 'society_members_screen.dart';
 import 'society_units_screen.dart';
 
 /// Home inside a society. Tabs depend on my roles in this society:
-/// everyone gets Home; the Society Admin also gets Flats and Members; an owner
-/// gets Requests (tenant and family requests for their flat); everyone gets
-/// My flats. Helpdesk, gate and community tabs come in the next sections.
+/// everyone gets Home; residents get Helpdesk (their complaints); the Society
+/// Admin also gets Flats and Members; an owner gets Requests (tenant and family
+/// requests for their flat); everyone gets My flats. Gate and community tabs
+/// come in the next sections.
 class SocietyHomeScreen extends StatefulWidget {
   const SocietyHomeScreen({super.key});
 
@@ -27,6 +29,14 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
   int _tab = 0;
 
   SocietySession get _session => SocietySession.instance;
+
+  bool get _resident => _session.roles.any(SocietyRole.residents.contains);
+
+  /// Opens the tab with this label, or does nothing when this person has no such tab.
+  void _openTab(String label) {
+    final index = _destinations.indexWhere((d) => d.label == label);
+    if (index >= 0) setState(() => _tab = index);
+  }
 
   String get _roleLabel {
     final roles = _session.roles;
@@ -54,8 +64,16 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
           icon: Icons.home_outlined,
           selectedIcon: Icons.home_rounded,
           heading: _session.societyName ?? 'My society',
-          builder: (_) => _SocietyOverview(onOpenTab: (i) => setState(() => _tab = i)),
+          builder: (_) => _SocietyOverview(onOpenTab: _openTab),
         ),
+        if (_resident && !_session.isAdmin)
+          JanDestination(
+            label: 'Helpdesk',
+            icon: Icons.handyman_outlined,
+            selectedIcon: Icons.handyman_rounded,
+            heading: 'Helpdesk',
+            builder: (_) => const ResidentHelpdeskScreen(embedded: true),
+          ),
         if (_session.isAdmin) ...[
           JanDestination(
             label: 'Flats',
@@ -108,7 +126,8 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
 }
 
 class _SocietyOverview extends StatelessWidget {
-  final ValueChanged<int> onOpenTab;
+  /// Opens a tab by its label ('Flats', 'Members', 'Requests', 'Helpdesk', ...).
+  final ValueChanged<String> onOpenTab;
   const _SocietyOverview({required this.onOpenTab});
 
   @override
@@ -143,30 +162,41 @@ class _SocietyOverview extends StatelessWidget {
             icon: Icons.apartment_outlined,
             title: 'Add blocks and flats',
             subtitle: 'Generate all flats at once or paste a list.',
-            onTap: () => onOpenTab(1),
+            onTap: () => onOpenTab('Flats'),
           ),
           _Step(
             icon: Icons.how_to_reg_outlined,
             title: 'Approve residents',
             subtitle: 'Residents find the society, pick their flat and ask to join.',
-            onTap: () => onOpenTab(2),
+            onTap: () => onOpenTab('Members'),
           ),
           _Step(
             icon: Icons.badge_outlined,
             title: 'Add guards and workers',
             subtitle: 'Add staff by their mobile number from Members.',
-            onTap: () => onOpenTab(2),
+            onTap: () => onOpenTab('Members'),
           ),
         ] else if (session.isOwner)
           _Step(
             icon: Icons.how_to_reg_outlined,
             title: 'Tenant and family requests',
             subtitle: 'Approve the people who live in your flat.',
-            onTap: () => onOpenTab(1),
+            onTap: () => onOpenTab('Requests'),
           ),
+        if (session.roles.any(SocietyRole.residents.contains)) ...[
+          const JanSectionHeader(title: 'Helpdesk'),
+          _Step(
+            icon: Icons.handyman_outlined,
+            title: 'My complaints',
+            subtitle: 'Report a problem at home or in the society and follow it until it is fixed.',
+            onTap: () => session.isAdmin
+                ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ResidentHelpdeskScreen()))
+                : onOpenTab('Helpdesk'),
+          ),
+        ],
         const SizedBox(height: JanSpace.md),
         const JanBanner(
-          message: 'Helpdesk complaints, visitor approval at the gate and the community board are coming in the next updates.',
+          message: 'Visitor approval at the gate and the community board are coming in the next updates.',
         ),
       ],
     );

@@ -38,6 +38,7 @@ class SocietyMembership {
   final String role;
   final String status;
   final String? unitLabel;
+  final String? unitId;
 
   const SocietyMembership({
     required this.membershipId,
@@ -47,6 +48,7 @@ class SocietyMembership {
     required this.role,
     required this.status,
     this.unitLabel,
+    this.unitId,
   });
 
   bool get isApproved => status == 'APPROVED';
@@ -61,6 +63,7 @@ class SocietyMembership {
         role: json['role'] as String? ?? '',
         status: json['status'] as String? ?? '',
         unitLabel: json['unitLabel'] as String?,
+        unitId: json['unitId'] as String?,
       );
 }
 
