@@ -63,10 +63,12 @@ app/
     routes/
       classify.py          POST /api/v1/ai/classify
       assistant.py         POST /api/v1/ai/assistant/compose (JanNet Sahayak v1)
+      society.py           POST /api/v1/ai/society/categorize (JanNet Society helpdesk)
       health.py             GET /health (addition, not SRS-named)
   schemas/
     classify.py            ClassifyRequest/ClassifyResponse
     assistant.py           ComposeRequest/ComposeResponse (assistant)
+    society.py             SocietyCategorizeRequest/Response (helpdesk category)
     common.py               ErrorResponse (SRS 20.6 envelope)
   services/
     preprocessing.py        OpenCV quality gate + normalization (SRS 21.3)
@@ -75,6 +77,8 @@ app/
     assistant_service.py     Assistant wording: grounded answers with citations,
                              guided-filing drafts, PII scrub, per-minute limit
     ocr_service.py            OCR extraction + fallback (SRS 21.4)
+    society_category_service.py  Helpdesk category: Gemini (text, photo optional)
+                             with a keyword fallback (English, Hindi, Hinglish)
     pipeline.py                Orchestration + confidence scoring/routing (SRS 15.4)
   core/
     exceptions.py             Custom errors -> SRS 20.6 error envelope
@@ -98,3 +102,20 @@ They have never been executed in the authoring workspace (no `pytest`
 install available) - see `PROJECT_PROGRESS.md` for the manual
 verification that was performed instead (syntax compile via
 `python -m py_compile`, import-path review).
+
+## JanNet Society helpdesk category
+
+`POST /api/v1/ai/society/categorize` (internal API key) takes
+`{"description", "location_type": "FLAT"|"COMMON", "image_base64"?}` and
+returns `{"category", "confidence", "needs_review", "summary", "source",
+"fallback_reason"}`. Categories match the society database's
+`helpdesk_categories` codes: PLUMBING, ELECTRICAL, LIFT, CLEANING, SECURITY,
+PARKING, WATER, OTHER.
+
+- Gemini reads the resident's words in any language. The photo is sent only
+  when `SOCIETY_SEND_PHOTOS_TO_GEMINI=true` (home photos; default off).
+- Without a key, on a timeout or an unusable reply, a keyword list answers
+  (`source: KEYWORDS`).
+- Below `SOCIETY_CATEGORY_MIN_CONFIDENCE` (default 0.6) `needs_review` is
+  true and the maintenance team picks the category by hand.
+- Tests: `tests/test_society_category.py` (Gemini is replaced by a stub).
