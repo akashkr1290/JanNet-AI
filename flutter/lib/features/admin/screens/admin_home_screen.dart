@@ -9,6 +9,8 @@ import '../../dashboard/screens/government_dashboard_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
 import '../../reports/screens/period_report_screen.dart';
 import '../../settings/screens/personal_settings_screen.dart';
+import '../../society/admin_societies_screen.dart';
+import '../../../core/auth/session.dart';
 import 'admin_audit_log_screen.dart';
 import 'admin_configuration_screen.dart';
 import 'admin_routing_rules_screen.dart';
@@ -57,6 +59,17 @@ class AdminHomeScreen extends StatefulWidget {
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   int _tab = 0;
 
+  // JanNet Society: only the Super Admin creates societies.
+  bool _superAdmin = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Session.instance.role.then((role) {
+      if (mounted && role == 'SUPER_ADMIN') setState(() => _superAdmin = true);
+    });
+  }
+
   Future<void> _logout() async {
     await AuthApi.instance.logout();
     if (!mounted) return;
@@ -80,6 +93,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         onPressed: () => AssistantScreen.open(context, audience: AssistantAudience.admin),
       ),
       actions: [
+        if (_superAdmin)
+          JanShellAction(
+            icon: Icons.apartment_outlined,
+            tooltip: trs('Societies'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminSocietiesScreen())),
+          ),
         // Audit GAP-039: daily / weekly / custom-range reports.
         JanShellAction(
           icon: Icons.summarize_outlined,
