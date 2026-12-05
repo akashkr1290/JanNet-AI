@@ -20,6 +20,8 @@ public class SocietyProperties {
     private String dbHost = "localhost";
     private int dbPort = 3306;
     private String dbUrlOptions = "useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8";
+    /** Host part of each society MySQL user ('%' = any host). Narrow it in production, e.g. 172.18.%. */
+    private String dbUserHost = "%";
     private String provisionerUsername;
     private String provisionerPassword;
     private String credentialSecret;
@@ -62,6 +64,14 @@ public class SocietyProperties {
 
     public void setDbUrlOptions(String dbUrlOptions) {
         this.dbUrlOptions = dbUrlOptions;
+    }
+
+    public String getDbUserHost() {
+        return dbUserHost;
+    }
+
+    public void setDbUserHost(String dbUserHost) {
+        this.dbUserHost = dbUserHost;
     }
 
     public String getProvisionerUsername() {

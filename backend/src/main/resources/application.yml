@@ -228,6 +228,9 @@ app:
     db-host: ${SOCIETY_DB_HOST:${DB_HOST:localhost}}
     db-port: ${SOCIETY_DB_PORT:${DB_PORT:3306}}
     db-url-options: ${SOCIETY_DB_URL_OPTIONS:useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8}
+    # Host part of each society MySQL user; '%' allows any host. On a server,
+    # narrow it to the Docker network (e.g. 172.18.%).
+    db-user-host: ${SOCIETY_DB_USER_HOST:%}
     provisioner-username: ${SOCIETY_PROVISIONER_USERNAME:}
     provisioner-password: ${SOCIETY_PROVISIONER_PASSWORD:}
     credential-secret: ${SOCIETY_DB_CREDENTIAL_SECRET:}
