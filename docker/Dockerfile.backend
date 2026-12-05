@@ -31,6 +31,8 @@ WORKDIR /build
 # the repo's real layout - see header comment above for why this exact
 # relative position matters.
 COPY database/migrations ./database/migrations
+# JanNet Society: per-society database migrations (see pom.xml).
+COPY database/society-migrations ./database/society-migrations
 
 # pom.xml copied separately from src/ so `mvn dependency:go-offline` (if
 # ever added) could cache dependencies in their own Docker layer,

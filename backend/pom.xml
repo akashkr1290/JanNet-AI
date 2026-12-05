@@ -275,6 +275,28 @@
               </resources>
             </configuration>
           </execution>
+          <!-- JanNet Society: migrations for each society's OWN database.
+               Copied to a separate classpath folder so Spring Boot's Flyway
+               (platform database) never runs them; SocietyProvisioner runs
+               them per society database. -->
+          <execution>
+            <id>copy-society-migrations</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>copy-resources</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.outputDirectory}/db/society-migration</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/../database/society-migrations</directory>
+                  <includes>
+                    <include>*.sql</include>
+                  </includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
         </executions>
       </plugin>
 

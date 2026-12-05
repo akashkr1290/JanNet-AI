@@ -21,12 +21,14 @@ on:
     paths:
       - "backend/**"
       - "database/migrations/**"
+      - "database/society-migrations/**"
       - ".github/workflows/backend-ci.yml"
   pull_request:
     branches: [main, develop]
     paths:
       - "backend/**"
       - "database/migrations/**"
+      - "database/society-migrations/**"
       - ".github/workflows/backend-ci.yml"
   workflow_dispatch: {}
 
