@@ -134,6 +134,9 @@ public class SecurityConfig {
                         // LGD lists. Never public: autocomplete, places and reverse spend
                         // the Google quota (GoogleQuota), so only logged-in users may call.
                         .requestMatchers("/api/v1/geo/**").authenticated()
+                        // JanNet Society: any logged-in person may list and enter their
+                        // societies; SocietyAccessService checks membership itself.
+                        .requestMatchers("/api/v1/societies/**").authenticated()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(rateLimitingFilter, JwtAuthenticationFilter.class)

@@ -39,6 +39,12 @@ public class JwtService {
     static final String CLAIM_TOKEN_TYPE = "token_type";
     static final String ACCESS_TOKEN_TYPE = "ACCESS";
     private static final long MFA_TOKEN_VALIDITY_MINUTES = 5;
+    /**
+     * JanNet Society: a society access token is a normal access token plus
+     * the public id of the society the person entered. JwtAuthenticationFilter
+     * re-checks the society and the person's membership on every request.
+     */
+    public static final String CLAIM_SOCIETY_ID = "sid";
 
     private final JwtProperties jwtProperties;
     @Value("${app.name:jannet-ai}")
@@ -82,6 +88,31 @@ public class JwtService {
                 .claim(CLAIM_USER_ID, user.getUserId())
                 .claim(CLAIM_ROLE, user.getRole().name())
                 .claim(CLAIM_TOKEN_TYPE, ACCESS_TOKEN_TYPE)
+                .issuer(issuer)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(expiry))
+                .signWith(signingKey)
+                .compact();
+    }
+
+    /**
+     * JanNet Society: an access token that also names the society the person
+     * entered (claim {@value #CLAIM_SOCIETY_ID}). It authenticates exactly like
+     * {@link #generateAccessToken}; requests made with it additionally run in
+     * that society's own database. Same lifetime as a normal access token.
+     */
+    public String generateSocietyAccessToken(User user, String societyPublicId) {
+        if (societyPublicId == null || societyPublicId.isBlank()) {
+            throw new IllegalArgumentException("societyPublicId is required");
+        }
+        Instant now = Instant.now();
+        Instant expiry = now.plus(jwtProperties.getAccessTokenExpiryMinutes(), ChronoUnit.MINUTES);
+        return Jwts.builder()
+                .subject(user.getMobileNumber())
+                .claim(CLAIM_USER_ID, user.getUserId())
+                .claim(CLAIM_ROLE, user.getRole().name())
+                .claim(CLAIM_TOKEN_TYPE, ACCESS_TOKEN_TYPE)
+                .claim(CLAIM_SOCIETY_ID, societyPublicId)
                 .issuer(issuer)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
