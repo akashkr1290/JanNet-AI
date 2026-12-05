@@ -159,6 +159,14 @@ public class HelpdeskStore {
                 new MapSqlParameterSource("statuses", names(statuses)), ROW);
     }
 
+    /** One worker's jobs with the given statuses: nearest time limit first (at most 200). */
+    public List<ComplaintRow> listForWorker(NamedParameterJdbcTemplate db, long workerUserId,
+                                            Collection<HelpdeskStatus> statuses) {
+        return db.query(SELECT + "WHERE c.assigned_worker_user_id = :userId AND c.status IN (:statuses) "
+                        + "ORDER BY (c.due_at IS NULL), c.due_at ASC, c.created_at DESC LIMIT 200",
+                new MapSqlParameterSource("userId", workerUserId).addValue("statuses", names(statuses)), ROW);
+    }
+
     /** Open jobs (ASSIGNED or IN_PROGRESS) per worker membership id. */
     public Map<String, Integer> openJobCounts(NamedParameterJdbcTemplate db) {
         Map<String, Integer> counts = new HashMap<>();

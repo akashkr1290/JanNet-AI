@@ -109,4 +109,25 @@ public class HelpdeskController {
     public WorkerOption setTrades(@PathVariable String membershipId, @Valid @RequestBody WorkerTradesRequest request) {
         return helpdeskService.setTrades(membershipId, request.categoryCodes());
     }
+
+    // ---- workers ----
+
+    @Operation(summary = "My jobs: group TODO (default) or DONE")
+    @GetMapping("/jobs")
+    public List<ComplaintSummary> jobs(@RequestParam(value = "group", required = false) String group) {
+        return helpdeskService.jobs(group);
+    }
+
+    @PostMapping("/complaints/{complaintId}/start")
+    public ComplaintDetail start(@PathVariable String complaintId) {
+        return helpdeskService.start(complaintId);
+    }
+
+    @Operation(summary = "Mark as fixed: at least one after photo, optional note")
+    @PostMapping(value = "/complaints/{complaintId}/resolve", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ComplaintDetail resolve(@PathVariable String complaintId,
+                                   @RequestParam(value = "note", required = false) String note,
+                                   @RequestPart(value = "photos", required = false) List<MultipartFile> photos) {
+        return helpdeskService.resolve(complaintId, note, photos);
+    }
 }

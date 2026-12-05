@@ -46,6 +46,8 @@ import java.util.stream.Collectors;
  *   <li>The maintenance team (and Society Admin) sees every complaint, picks
  *       the category when AI was not sure and gives the job to a worker; the
  *       worker of the right trade with the fewest open jobs is suggested.</li>
+ *   <li>A worker sees only the jobs given to them, starts one and marks it
+ *       fixed with at least one after photo.</li>
  *   <li>Only the person who filed a complaint can cancel, close or reopen it.</li>
  * </ul>
  *
@@ -289,6 +291,79 @@ public class HelpdeskService {
         CurrentSociety society = SocietyContext.require();
         if (!HelpdeskRules.isStaff(society.roles())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the maintenance team or Society Admin can do this");
+        }
+        return society;
+    }
+
+    // ---- workers ----
+
+    /** My jobs: TODO (default: assigned or in progress) or DONE (resolved or closed). */
+    public List<ComplaintSummary> jobs(String group) {
+        CurrentSociety society = requireWorker();
+        Set<HelpdeskStatus> statuses = switch (group == null ? "TODO" : group.strip().toUpperCase()) {
+            case "TODO" -> HelpdeskStatus.WITH_WORKER;
+            case "DONE" -> EnumSet.of(HelpdeskStatus.RESOLVED, HelpdeskStatus.CLOSED);
+            default -> throw new IllegalArgumentException("group must be TODO or DONE");
+        };
+        return store.listForWorker(societyJdbc.current(), society.userId(), statuses).stream()
+                .map(HelpdeskService::summary).toList();
+    }
+
+    /** The worker starts the job. */
+    public ComplaintDetail start(String complaintPublicId) {
+        CurrentSociety society = requireWorker();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        ComplaintRow c = myJob(society, db, complaintPublicId);
+        HelpdeskRules.requireStatus(c.status(), EnumSet.of(HelpdeskStatus.ASSIGNED), "start");
+        LocalDateTime now = LocalDateTime.now();
+        change(db, c, EnumSet.of(HelpdeskStatus.ASSIGNED), "status = 'IN_PROGRESS', started_at = :now, updated_at = :now",
+                new MapSqlParameterSource("now", now), society.userId(), ROLE_WORKER, "STARTED",
+                HelpdeskStatus.IN_PROGRESS, null, now);
+        return detail(complaintPublicId);
+    }
+
+    /** The worker marks the job fixed: at least one after photo, an optional note. */
+    public ComplaintDetail resolve(String complaintPublicId, String note, List<MultipartFile> photos) {
+        CurrentSociety society = requireWorker();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        ComplaintRow c = myJob(society, db, complaintPublicId);
+        HelpdeskRules.requireStatus(c.status(), HelpdeskStatus.WITH_WORKER, "mark as fixed");
+        String cleanNote = note == null || note.isBlank() ? null : note.strip();
+        if (cleanNote != null && cleanNote.length() > 1000) {
+            throw new IllegalArgumentException("Note is too long (at most 1000 characters)");
+        }
+        List<MultipartFile> clean = media.validate(photos, true);
+        LocalDateTime now = LocalDateTime.now();
+        societyJdbc.inTransaction(tx -> {
+            if (!store.update(tx, c.id(), EnumSet.of(c.status()), "status = 'RESOLVED', resolved_at = :now, "
+                            + "resolution_note = :note, started_at = COALESCE(started_at, :now), updated_at = :now",
+                    new MapSqlParameterSource("now", now).addValue("note", cleanNote))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This complaint was just changed by someone else. Refresh and try again.");
+            }
+            for (MultipartFile photo : clean) {
+                StoredObject stored = media.store(photo, society.publicId(), c.publicId());
+                store.insertMedia(tx, c.id(), "AFTER", stored, society.userId(), now);
+            }
+            store.insertEvent(tx, c.id(), society.userId(), ROLE_WORKER, "RESOLVED", c.status(),
+                    HelpdeskStatus.RESOLVED, cleanNote, now);
+            return null;
+        });
+        return detail(complaintPublicId);
+    }
+
+    private ComplaintRow myJob(CurrentSociety society, NamedParameterJdbcTemplate db, String complaintPublicId) {
+        ComplaintRow c = store.findByPublicId(db, complaintPublicId).orElseThrow(HelpdeskService::notFound);
+        if (!society.userId().equals(c.workerUserId())) {
+            throw notFound();
+        }
+        return c;
+    }
+
+    private static CurrentSociety requireWorker() {
+        CurrentSociety society = SocietyContext.require();
+        if (!society.hasRole(SocietyRole.WORKER)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only workers can do this");
         }
         return society;
     }
