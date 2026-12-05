@@ -77,6 +77,11 @@ jobs:
       DB_NAME: jannet_ai
       DB_USERNAME: jannet_ci
       DB_PASSWORD: ci-password-only
+      # JanNet Society: SocietyIsolationTest creates and drops throw-away
+      # society databases and MySQL users, so it needs an account that may
+      # CREATE DATABASE / CREATE USER / GRANT. CI's own MySQL root only.
+      SOCIETY_PROVISIONER_USERNAME: root
+      SOCIETY_PROVISIONER_PASSWORD: ci-root-only
       JWT_SECRET: ci-only-jwt-secret-0123456789abcdef0123456789abcdef
       AI_SERVICE_ENABLED: "false"
       NOTIFICATION_ASYNC_ENABLED: "false"
