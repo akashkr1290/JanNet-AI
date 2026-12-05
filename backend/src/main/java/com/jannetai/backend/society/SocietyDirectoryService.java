@@ -158,6 +158,6 @@ public class SocietyDirectoryService {
 
     private static MembershipResponse toResponse(SocietyMembership m, Society society) {
         return new MembershipResponse(m.getPublicId(), society.getPublicId(), society.getName(), society.getStatus(),
-                m.getRole(), m.getStatus(), m.getUnitLabel());
+                m.getRole(), m.getStatus(), m.getUnitLabel(), m.getUnitPublicId());
     }
 }
