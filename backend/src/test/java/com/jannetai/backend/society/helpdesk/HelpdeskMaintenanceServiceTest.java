@@ -4,6 +4,7 @@ import com.jannetai.backend.entity.User;
 import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.SocietyNotifier;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
@@ -55,13 +56,15 @@ class HelpdeskMaintenanceServiceTest {
     @Mock HelpdeskCategorizer categorizer;
     @Mock SocietyMembershipRepository membershipRepository;
     @Mock UserRepository userRepository;
+    @Mock SocietyNotifier notifier;
 
     HelpdeskService service;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        service = new HelpdeskService(societyJdbc, store, media, categorizer, membershipRepository, userRepository);
+        service = new HelpdeskService(societyJdbc, store, media, categorizer, membershipRepository, userRepository,
+                notifier);
         when(societyJdbc.current()).thenReturn(db);
         when(societyJdbc.inTransaction(any())).thenAnswer(inv ->
                 ((Function<NamedParameterJdbcTemplate, Object>) inv.getArgument(0)).apply(db));
@@ -133,6 +136,8 @@ class HelpdeskMaintenanceServiceTest {
                 Long.valueOf(55L).equals(p.getValue("u")) && "Ramesh".equals(p.getValue("name"))));
         verify(store).insertEvent(eq(db), eq(42L), eq(3L), eq("STAFF"), eq("ASSIGNED"), eq(HelpdeskStatus.OPEN),
                 eq(HelpdeskStatus.ASSIGNED), eq("Ramesh"), any());
+        verify(notifier).notifyUser(55L, "Demo Greens: new job HD-0042 at A-101 (Plumbing).");
+        verify(notifier).notifyUser(ME, "Demo Greens: HD-0042 is assigned to Ramesh.");
     }
 
     @Test

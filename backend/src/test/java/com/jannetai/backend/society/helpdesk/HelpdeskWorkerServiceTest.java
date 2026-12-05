@@ -3,6 +3,7 @@ package com.jannetai.backend.society.helpdesk;
 import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.SocietyNotifier;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import com.jannetai.backend.storage.StoredObject;
@@ -52,13 +53,15 @@ class HelpdeskWorkerServiceTest {
     @Mock HelpdeskCategorizer categorizer;
     @Mock SocietyMembershipRepository membershipRepository;
     @Mock UserRepository userRepository;
+    @Mock SocietyNotifier notifier;
 
     HelpdeskService service;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        service = new HelpdeskService(societyJdbc, store, media, categorizer, membershipRepository, userRepository);
+        service = new HelpdeskService(societyJdbc, store, media, categorizer, membershipRepository, userRepository,
+                notifier);
         when(societyJdbc.current()).thenReturn(db);
         when(societyJdbc.inTransaction(any())).thenAnswer(inv ->
                 ((Function<NamedParameterJdbcTemplate, Object>) inv.getArgument(0)).apply(db));
@@ -120,6 +123,8 @@ class HelpdeskWorkerServiceTest {
         verify(store).insertMedia(eq(db), eq(42L), eq("AFTER"), eq(stored), eq(WORKER), any());
         verify(store).insertEvent(eq(db), eq(42L), eq(WORKER), eq("WORKER"), eq("RESOLVED"),
                 eq(HelpdeskStatus.IN_PROGRESS), eq(HelpdeskStatus.RESOLVED), eq("Washer changed"), any());
+        verify(notifier).notifyUser(ME,
+                "Demo Greens: HD-0042 is fixed. Please check it and close it, or reopen it if it is not fixed.");
     }
 
     @Test

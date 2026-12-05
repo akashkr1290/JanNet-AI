@@ -5,6 +5,7 @@ import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.SocietyNotifier;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
@@ -61,6 +62,8 @@ public class HelpdeskService {
     static final String ROLE_STAFF = "STAFF";
     static final String ROLE_WORKER = "WORKER";
     static final String ROLE_SYSTEM = "SYSTEM";
+    /** Who hears about new complaints. */
+    static final Set<SocietyRole> TEAM = EnumSet.of(SocietyRole.MAINTENANCE, SocietyRole.SOCIETY_ADMIN);
     /** After this many reopenings the resident must talk to the Society Admin. */
     static final int MAX_REOPENS = 3;
 
@@ -70,16 +73,18 @@ public class HelpdeskService {
     private final HelpdeskCategorizer categorizer;
     private final SocietyMembershipRepository membershipRepository;
     private final UserRepository userRepository;
+    private final SocietyNotifier notifier;
 
     public HelpdeskService(SocietyJdbc societyJdbc, HelpdeskStore store, HelpdeskMedia media,
                            HelpdeskCategorizer categorizer, SocietyMembershipRepository membershipRepository,
-                           UserRepository userRepository) {
+                           UserRepository userRepository, SocietyNotifier notifier) {
         this.societyJdbc = societyJdbc;
         this.store = store;
         this.media = media;
         this.categorizer = categorizer;
         this.membershipRepository = membershipRepository;
         this.userRepository = userRepository;
+        this.notifier = notifier;
     }
 
     public List<HelpdeskCategoryResponse> categories() {
@@ -119,7 +124,11 @@ public class HelpdeskService {
                     outcome.sure() ? "Category by AI: " + categories.get(outcome.categoryCode()).name() : null, now);
             return id;
         });
-        return detail(publicId);
+        ComplaintDetail filed = detail(publicId);
+        notifier.notifyRoles(society.societyId(), TEAM, society.userId(), society.name() + ": new complaint "
+                + filed.number() + (outcome.sure() ? " (" + filed.categoryName() + ")" : ", needs a category")
+                + " at " + filed.unitLabel() + ".");
+        return filed;
     }
 
     /** My own complaints: ACTIVE (default), RESOLVED or CLOSED (closed and cancelled). */
@@ -199,6 +208,13 @@ public class HelpdeskService {
                         + "resolved_at = NULL, started_at = NULL, due_at = :due, escalated_at = NULL, updated_at = :now",
                 new MapSqlParameterSource("to", to.name()).addValue("due", now.plusHours(slaHours)).addValue("now", now),
                 society.userId(), ROLE_RESIDENT, "REOPENED", to, HelpdeskStore.truncate(reason.strip(), 500), now);
+        String message = society.name() + ": " + HelpdeskRules.number(c.id()) + " at " + c.unitLabel()
+                + " was reopened by the resident.";
+        if (c.workerUserId() != null) {
+            notifier.notifyUser(c.workerUserId(), message);
+        } else {
+            notifier.notifyRoles(society.societyId(), TEAM, society.userId(), message);
+        }
         return detail(complaintPublicId);
     }
 
@@ -285,6 +301,13 @@ public class HelpdeskService {
                         .addValue("name", name).addValue("by", society.userId()).addValue("now", now),
                 society.userId(), ROLE_STAFF, c.workerMembershipId() == null ? "ASSIGNED" : "REASSIGNED",
                 HelpdeskStatus.ASSIGNED, name, now);
+        String number = HelpdeskRules.number(c.id());
+        notifier.notifyUser(worker.getUser().getUserId(), society.name() + ": new job " + number + " at "
+                + c.unitLabel() + (c.categoryName() == null ? "" : " (" + c.categoryName() + ")") + ".");
+        if (c.workerUserId() != null && !c.workerUserId().equals(worker.getUser().getUserId())) {
+            notifier.notifyUser(c.workerUserId(), society.name() + ": " + number + " was given to another worker.");
+        }
+        notifier.notifyUser(c.raisedByUserId(), society.name() + ": " + number + " is assigned to " + name + ".");
         return detail(complaintPublicId);
     }
 
@@ -396,6 +419,8 @@ public class HelpdeskService {
                     HelpdeskStatus.RESOLVED, cleanNote, now);
             return null;
         });
+        notifier.notifyUser(c.raisedByUserId(), society.name() + ": " + HelpdeskRules.number(c.id())
+                + " is fixed. Please check it and close it, or reopen it if it is not fixed.");
         return detail(complaintPublicId);
     }
 

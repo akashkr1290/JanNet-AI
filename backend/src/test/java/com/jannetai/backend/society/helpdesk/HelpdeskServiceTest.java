@@ -5,6 +5,7 @@ import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.SocietyNotifier;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
@@ -58,13 +59,15 @@ class HelpdeskServiceTest {
     @Mock HelpdeskCategorizer categorizer;
     @Mock SocietyMembershipRepository membershipRepository;
     @Mock UserRepository userRepository;
+    @Mock SocietyNotifier notifier;
 
     HelpdeskService service;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        service = new HelpdeskService(societyJdbc, store, media, categorizer, membershipRepository, userRepository);
+        service = new HelpdeskService(societyJdbc, store, media, categorizer, membershipRepository, userRepository,
+                notifier);
         when(societyJdbc.current()).thenReturn(db);
         when(societyJdbc.inTransaction(any())).thenAnswer(inv ->
                 ((Function<NamedParameterJdbcTemplate, Object>) inv.getArgument(0)).apply(db));
@@ -123,6 +126,8 @@ class HelpdeskServiceTest {
                 eq(HelpdeskStatus.OPEN), anyString(), any());
         assertThat(detail.number()).isEqualTo("HD-0042");
         assertThat(detail.raisedByName()).isNull(); // residents do not get names back
+        verify(notifier).notifyRoles(eq(1L), eq(HelpdeskService.TEAM), eq(ME),
+                eq("Demo Greens: new complaint HD-0042 (Plumbing) at A-101."));
     }
 
     @Test
