@@ -1,0 +1,274 @@
+import 'package:flutter/material.dart' hide Text;
+
+import '../../core/l10n/tr_text.dart';
+import '../../core/theme/jan_tokens.dart';
+import '../../core/widgets/jan_shell.dart';
+import '../../core/widgets/jan_states.dart';
+import '../../core/widgets/jan_surfaces.dart';
+import '../auth/auth_api.dart';
+import '../auth/screens/login_screen.dart';
+import 'mode_picker_screen.dart';
+import 'society_api.dart';
+import 'society_members_screen.dart';
+import 'society_units_screen.dart';
+
+/// Home inside a society. Tabs depend on my roles in this society:
+/// everyone gets Home; the Society Admin also gets Flats and Members; an owner
+/// gets Requests (tenant and family requests for their flat); everyone gets
+/// My flats. Helpdesk, gate and community tabs come in the next sections.
+class SocietyHomeScreen extends StatefulWidget {
+  const SocietyHomeScreen({super.key});
+
+  @override
+  State<SocietyHomeScreen> createState() => _SocietyHomeScreenState();
+}
+
+class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
+  int _tab = 0;
+
+  SocietySession get _session => SocietySession.instance;
+
+  String get _roleLabel {
+    final roles = _session.roles;
+    if (roles.isEmpty) return 'Society';
+    for (final r in [...SocietyRole.staff, ...SocietyRole.residents]) {
+      if (roles.contains(r)) return SocietyRole.label(r);
+    }
+    return 'Society';
+  }
+
+  Future<void> _logout() async {
+    await AuthApi.instance.logout();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
+  }
+
+  void _switchMode() {
+    _session.clear();
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ModePickerScreen()));
+  }
+
+  List<JanDestination> get _destinations => [
+        JanDestination(
+          label: 'Home',
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home_rounded,
+          heading: _session.societyName ?? 'My society',
+          builder: (_) => _SocietyOverview(onOpenTab: (i) => setState(() => _tab = i)),
+        ),
+        if (_session.isAdmin) ...[
+          JanDestination(
+            label: 'Flats',
+            icon: Icons.apartment_outlined,
+            selectedIcon: Icons.apartment_rounded,
+            heading: 'Blocks and flats',
+            builder: (_) => const SocietyUnitsScreen(embedded: true),
+          ),
+          JanDestination(
+            label: 'Members',
+            icon: Icons.groups_outlined,
+            selectedIcon: Icons.groups_rounded,
+            heading: 'Members and requests',
+            builder: (_) => const SocietyMembersScreen(embedded: true),
+          ),
+        ] else if (_session.isOwner)
+          JanDestination(
+            label: 'Requests',
+            icon: Icons.how_to_reg_outlined,
+            selectedIcon: Icons.how_to_reg_rounded,
+            heading: 'Requests for my flat',
+            builder: (_) => const SocietyMembersScreen(embedded: true),
+          ),
+        // Always present, so the bottom navigation has at least two tabs.
+        JanDestination(
+          label: 'My flats',
+          icon: Icons.person_outline_rounded,
+          selectedIcon: Icons.person_rounded,
+          heading: 'My flats and roles',
+          builder: (_) => const _MyMemberships(),
+        ),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final destinations = _destinations;
+    return JanShell(
+      roleLabel: _roleLabel,
+      identity: Text(_session.societyName ?? 'My society',
+          style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
+      currentIndex: _tab.clamp(0, destinations.length - 1),
+      onDestinationSelected: (i) => setState(() => _tab = i),
+      onLogout: _logout,
+      actions: [
+        JanShellAction(icon: Icons.swap_horiz_rounded, tooltip: trs('Switch to Public or another society'), onPressed: _switchMode),
+      ],
+      destinations: destinations,
+    );
+  }
+}
+
+class _SocietyOverview extends StatelessWidget {
+  final ValueChanged<int> onOpenTab;
+  const _SocietyOverview({required this.onOpenTab});
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SocietySession.instance;
+    final roles = session.roles.map((r) => trs(SocietyRole.label(r))).join(', ');
+    return ListView(
+      padding: const EdgeInsets.all(JanSpace.md),
+      children: [
+        JanCard(
+          child: Row(
+            children: [
+              const Icon(Icons.apartment_rounded, color: JanColors.teal, size: 36),
+              const SizedBox(width: JanSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(session.societyName ?? 'My society',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text('You are: {0}'.replaceAll('{0}', roles), style: const TextStyle(color: JanColors.muted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: JanSpace.md),
+        if (session.isAdmin) ...[
+          const JanSectionHeader(title: 'Set up your society'),
+          _Step(
+            icon: Icons.apartment_outlined,
+            title: 'Add blocks and flats',
+            subtitle: 'Generate all flats at once or paste a list.',
+            onTap: () => onOpenTab(1),
+          ),
+          _Step(
+            icon: Icons.how_to_reg_outlined,
+            title: 'Approve residents',
+            subtitle: 'Residents find the society, pick their flat and ask to join.',
+            onTap: () => onOpenTab(2),
+          ),
+          _Step(
+            icon: Icons.badge_outlined,
+            title: 'Add guards and workers',
+            subtitle: 'Add staff by their mobile number from Members.',
+            onTap: () => onOpenTab(2),
+          ),
+        ] else if (session.isOwner)
+          _Step(
+            icon: Icons.how_to_reg_outlined,
+            title: 'Tenant and family requests',
+            subtitle: 'Approve the people who live in your flat.',
+            onTap: () => onOpenTab(1),
+          ),
+        const SizedBox(height: JanSpace.md),
+        const JanBanner(
+          message: 'Helpdesk complaints, visitor approval at the gate and the community board are coming in the next updates.',
+        ),
+      ],
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  const _Step({required this.icon, required this.title, required this.subtitle, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: JanSpace.xs),
+      child: JanCard(
+        onTap: onTap,
+        semanticLabel: trs(title),
+        child: Row(
+          children: [
+            Icon(icon, color: JanColors.primary),
+            const SizedBox(width: JanSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(subtitle, style: const TextStyle(color: JanColors.muted)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: JanColors.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// My roles and flats in the current society, and requests still waiting.
+class _MyMemberships extends StatefulWidget {
+  const _MyMemberships();
+
+  @override
+  State<_MyMemberships> createState() => _MyMembershipsState();
+}
+
+class _MyMembershipsState extends State<_MyMemberships> {
+  late Future<List<SocietyMembership>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = SocietyApi.instance.mine();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final societyId = SocietySession.instance.societyId;
+    return FutureBuilder<List<SocietyMembership>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) return const JanLoadingView();
+        if (snapshot.hasError) {
+          return JanErrorState(
+            message: snapshot.error.toString(),
+            onRetry: () => setState(() => _future = SocietyApi.instance.mine()),
+          );
+        }
+        final mine = snapshot.data!.where((m) => m.societyId == societyId).toList();
+        return ListView(
+          padding: const EdgeInsets.all(JanSpace.md),
+          children: [
+            for (final m in mine)
+              Padding(
+                padding: const EdgeInsets.only(bottom: JanSpace.xs),
+                child: JanCard(
+                  child: Row(
+                    children: [
+                      Icon(m.isApproved ? Icons.verified_outlined : Icons.hourglass_top_rounded,
+                          color: m.isApproved ? JanColors.teal : JanColors.warning),
+                      const SizedBox(width: JanSpace.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(SocietyRole.label(m.role), style: const TextStyle(fontWeight: FontWeight.w700)),
+                            if (m.unitLabel != null) Text(m.unitLabel!, style: const TextStyle(color: JanColors.muted)),
+                          ],
+                        ),
+                      ),
+                      Text(m.isApproved ? 'Approved' : (m.isPending ? 'Waiting for approval' : m.status),
+                          style: const TextStyle(color: JanColors.muted)),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
