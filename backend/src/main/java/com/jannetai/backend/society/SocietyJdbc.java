@@ -1,7 +1,12 @@
 package com.jannetai.backend.society;
 
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import javax.sql.DataSource;
+import java.util.function.Function;
 
 /**
  * Database access for society features. Every query made through
@@ -24,6 +29,17 @@ public class SocietyJdbc {
     /** Queries for the current request's society (HTTP 403 if the request has none). */
     public NamedParameterJdbcTemplate current() {
         return new NamedParameterJdbcTemplate(registry.forDatabase(SocietyContext.require().dbName()));
+    }
+
+    /**
+     * Runs several statements in the current request's society database as one
+     * transaction: all of them are saved, or none (e.g. a CSV import).
+     */
+    public <T> T inTransaction(Function<NamedParameterJdbcTemplate, T> work) {
+        DataSource dataSource = registry.forDatabase(SocietyContext.require().dbName());
+        NamedParameterJdbcTemplate db = new NamedParameterJdbcTemplate(dataSource);
+        return new TransactionTemplate(new DataSourceTransactionManager(dataSource))
+                .execute(status -> work.apply(db));
     }
 
     /**

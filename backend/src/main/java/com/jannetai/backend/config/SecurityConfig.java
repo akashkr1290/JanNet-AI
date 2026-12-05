@@ -137,6 +137,9 @@ public class SecurityConfig {
                         // JanNet Society: any logged-in person may list and enter their
                         // societies; SocietyAccessService checks membership itself.
                         .requestMatchers("/api/v1/societies/**").authenticated()
+                        // Inside a society: needs a society token (SocietyContext); roles are
+                        // checked by the society services themselves.
+                        .requestMatchers("/api/v1/society/**").authenticated()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(rateLimitingFilter, JwtAuthenticationFilter.class)
