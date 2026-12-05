@@ -1,0 +1,228 @@
+package com.jannetai.backend.society.helpdesk;
+
+import com.jannetai.backend.entity.User;
+import com.jannetai.backend.repository.UserRepository;
+import com.jannetai.backend.society.SocietyContext;
+import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.entity.MembershipStatus;
+import com.jannetai.backend.society.entity.SocietyMembership;
+import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.helpdesk.HelpdeskStore.ComplaintRow;
+import com.jannetai.backend.society.helpdesk.HelpdeskStore.NewComplaint;
+import com.jannetai.backend.society.helpdesk.dto.ComplaintDetail;
+import com.jannetai.backend.society.helpdesk.dto.ComplaintSummary;
+import com.jannetai.backend.society.helpdesk.dto.HelpdeskCategoryResponse;
+import com.jannetai.backend.society.helpdesk.dto.MediaItem;
+import com.jannetai.backend.society.repository.SocietyMembershipRepository;
+import com.jannetai.backend.storage.StoredObject;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * JanNet Society helpdesk inside the current society.
+ *
+ * <ul>
+ *   <li>A resident (owner, tenant, family) files a complaint for one of their
+ *       own approved flats, in any language, with up to 3 photos. ai-service
+ *       picks the category; when it is not sure the complaint waits as
+ *       NEEDS_CATEGORY for the maintenance team.</li>
+ *   <li>Only the person who filed a complaint can cancel, close or reopen it.</li>
+ * </ul>
+ *
+ * People never see a complaint they are not part of: the API answers 404,
+ * the same as for a complaint that does not exist.
+ */
+@Service
+public class HelpdeskService {
+
+    static final String ROLE_RESIDENT = "RESIDENT";
+    static final String ROLE_STAFF = "STAFF";
+    static final String ROLE_WORKER = "WORKER";
+    static final String ROLE_SYSTEM = "SYSTEM";
+
+    private final SocietyJdbc societyJdbc;
+    private final HelpdeskStore store;
+    private final HelpdeskMedia media;
+    private final HelpdeskCategorizer categorizer;
+    private final SocietyMembershipRepository membershipRepository;
+    private final UserRepository userRepository;
+
+    public HelpdeskService(SocietyJdbc societyJdbc, HelpdeskStore store, HelpdeskMedia media,
+                           HelpdeskCategorizer categorizer, SocietyMembershipRepository membershipRepository,
+                           UserRepository userRepository) {
+        this.societyJdbc = societyJdbc;
+        this.store = store;
+        this.media = media;
+        this.categorizer = categorizer;
+        this.membershipRepository = membershipRepository;
+        this.userRepository = userRepository;
+    }
+
+    public List<HelpdeskCategoryResponse> categories() {
+        SocietyContext.require();
+        return store.categories(societyJdbc.current());
+    }
+
+    /** A resident files a complaint for one of their own approved flats. */
+    public ComplaintDetail file(String unitPublicId, String locationType, String description, List<MultipartFile> photos) {
+        CurrentSociety society = SocietyContext.require();
+        SocietyMembership membership = residentMembership(society, unitPublicId);
+        String text = HelpdeskRules.cleanDescription(description);
+        String location = HelpdeskRules.cleanLocation(locationType);
+        List<MultipartFile> clean = media.validate(photos, false);
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        Map<String, HelpdeskCategoryResponse> categories = store.categories(db).stream()
+                .collect(Collectors.toMap(HelpdeskCategoryResponse::code, Function.identity()));
+
+        HelpdeskCategorizer.Outcome outcome = categorizer.categorize(text, location,
+                clean.isEmpty() ? null : clean.get(0), categories.keySet());
+        LocalDateTime now = LocalDateTime.now();
+        HelpdeskStatus status = outcome.sure() ? HelpdeskStatus.OPEN : HelpdeskStatus.NEEDS_CATEGORY;
+        LocalDateTime dueAt = outcome.sure() ? now.plusHours(categories.get(outcome.categoryCode()).slaHours()) : null;
+        String publicId = UUID.randomUUID().toString();
+        NewComplaint row = new NewComplaint(publicId, membership.getUnitPublicId(), membership.getUnitLabel(), location,
+                society.userId(), membership.getPublicId(), personName(society.userId()), text, status,
+                outcome.categoryCode(), outcome.sure() ? "AI" : null, outcome.aiCategory(), outcome.confidence(),
+                outcome.summary(), outcome.fallbackReason(), dueAt, now);
+
+        societyJdbc.inTransaction(tx -> {
+            long id = store.insertComplaint(tx, row);
+            for (MultipartFile photo : clean) {
+                StoredObject stored = media.store(photo, society.publicId(), publicId);
+                store.insertMedia(tx, id, "BEFORE", stored, society.userId(), now);
+            }
+            store.insertEvent(tx, id, society.userId(), ROLE_RESIDENT, "FILED", null, status,
+                    outcome.sure() ? "Category by AI: " + categories.get(outcome.categoryCode()).name() : null, now);
+            return id;
+        });
+        return detail(publicId);
+    }
+
+    /** My own complaints: ACTIVE (default), RESOLVED or CLOSED (closed and cancelled). */
+    public List<ComplaintSummary> mine(String group) {
+        CurrentSociety society = SocietyContext.require();
+        Set<HelpdeskStatus> statuses = switch (group == null ? "ACTIVE" : group.strip().toUpperCase()) {
+            case "ACTIVE" -> HelpdeskStatus.ACTIVE;
+            case "RESOLVED" -> EnumSet.of(HelpdeskStatus.RESOLVED);
+            case "CLOSED" -> EnumSet.of(HelpdeskStatus.CLOSED, HelpdeskStatus.CANCELLED);
+            default -> throw new IllegalArgumentException("group must be ACTIVE, RESOLVED or CLOSED");
+        };
+        return store.listFiledBy(societyJdbc.current(), society.userId(), statuses).stream()
+                .map(HelpdeskService::summary).toList();
+    }
+
+    /** One complaint, if the viewer filed it, is staff, or is its current worker (404 otherwise). */
+    public ComplaintDetail detail(String complaintPublicId) {
+        CurrentSociety society = SocietyContext.require();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        ComplaintRow c = visible(society, db, complaintPublicId);
+        return toDetail(society, db, c);
+    }
+
+    /** The resident withdraws a complaint nobody is working on yet. */
+    public ComplaintDetail cancel(String complaintPublicId) {
+        CurrentSociety society = SocietyContext.require();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        ComplaintRow c = filedByMe(society, db, complaintPublicId);
+        Set<HelpdeskStatus> allowed = EnumSet.of(HelpdeskStatus.NEEDS_CATEGORY, HelpdeskStatus.OPEN);
+        HelpdeskRules.requireStatus(c.status(), allowed, "cancel");
+        LocalDateTime now = LocalDateTime.now();
+        change(db, c, allowed, "status = 'CANCELLED', closed_at = :now, updated_at = :now",
+                new MapSqlParameterSource("now", now), society.userId(), ROLE_RESIDENT, "CANCELLED",
+                HelpdeskStatus.CANCELLED, null, now);
+        return detail(complaintPublicId);
+    }
+
+    // ---- shared helpers ----
+
+    /** Runs a guarded update and records the history line; 409 when someone else changed it first. */
+    void change(NamedParameterJdbcTemplate db, ComplaintRow c, Set<HelpdeskStatus> expected, String setClause,
+                MapSqlParameterSource params, Long actorUserId, String actorRole, String eventType,
+                HelpdeskStatus to, String note, LocalDateTime now) {
+        societyJdbc.inTransaction(tx -> {
+            if (!store.update(tx, c.id(), expected, setClause, params)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This complaint was just changed by someone else. Refresh and try again.");
+            }
+            store.insertEvent(tx, c.id(), actorUserId, actorRole, eventType, c.status(), to, note, now);
+            return null;
+        });
+    }
+
+    ComplaintRow visible(CurrentSociety society, NamedParameterJdbcTemplate db, String complaintPublicId) {
+        ComplaintRow c = store.findByPublicId(db, complaintPublicId).orElseThrow(HelpdeskService::notFound);
+        boolean mine = c.raisedByUserId() == society.userId();
+        boolean worker = society.userId().equals(c.workerUserId()) && society.hasRole(SocietyRole.WORKER);
+        if (!mine && !worker && !HelpdeskRules.isStaff(society.roles())) {
+            throw notFound();
+        }
+        return c;
+    }
+
+    ComplaintRow filedByMe(CurrentSociety society, NamedParameterJdbcTemplate db, String complaintPublicId) {
+        ComplaintRow c = store.findByPublicId(db, complaintPublicId).orElseThrow(HelpdeskService::notFound);
+        if (c.raisedByUserId() != society.userId()) {
+            if (HelpdeskRules.isStaff(society.roles())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the person who filed it can do this");
+            }
+            throw notFound();
+        }
+        return c;
+    }
+
+    ComplaintDetail toDetail(CurrentSociety society, NamedParameterJdbcTemplate db, ComplaintRow c) {
+        boolean staff = HelpdeskRules.isStaff(society.roles());
+        boolean mine = c.raisedByUserId() == society.userId();
+        boolean worker = society.userId().equals(c.workerUserId());
+        List<MediaItem> photos = store.media(db, c.id()).stream()
+                .map(m -> new MediaItem(m.kind(), media.url(m.storageKey()))).toList();
+        return new ComplaintDetail(c.publicId(), HelpdeskRules.number(c.id()), c.status().name(), c.categoryCode(),
+                c.categoryName(), c.categorySource(), c.aiConfidence(), staff ? c.aiSummary() : null, c.unitLabel(),
+                c.locationType(), c.description(), staff ? c.raisedByName() : null,
+                staff ? c.workerMembershipId() : null, c.workerName(), c.resolutionNote(), c.rating(),
+                mine || staff ? c.ratingComment() : null, c.reopenCount(), c.escalatedAt() != null, c.createdAt(),
+                c.dueAt(), c.resolvedAt(), c.closedAt(), c.closedBy(), photos, store.events(db, c.id()),
+                HelpdeskRules.actionsFor(c.status(), mine, worker, society.roles()));
+    }
+
+    static ComplaintSummary summary(ComplaintRow c) {
+        return new ComplaintSummary(c.publicId(), HelpdeskRules.number(c.id()), c.status().name(), c.categoryCode(),
+                c.categoryName(), c.unitLabel(), c.locationType(), HelpdeskRules.title(c.description()),
+                c.workerName(), c.escalatedAt() != null, c.createdAt(), c.dueAt());
+    }
+
+    private SocietyMembership residentMembership(CurrentSociety society, String unitPublicId) {
+        if (unitPublicId == null || unitPublicId.isBlank()) {
+            throw new IllegalArgumentException("Choose your flat");
+        }
+        return membershipRepository.findForUserInSociety(society.userId(), society.societyId(), MembershipStatus.APPROVED)
+                .stream()
+                .filter(m -> m.getRole().isResident() && unitPublicId.equals(m.getUnitPublicId()))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "You can only file complaints for your own approved flat"));
+    }
+
+    String personName(Long userId) {
+        return userRepository.findById(userId).map(User::getFullName)
+                .map(n -> HelpdeskStore.truncate(n, 120)).orElse("Member");
+    }
+
+    static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Complaint not found");
+    }
+}
