@@ -5,11 +5,13 @@ import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.service.AuditJson;
 import com.jannetai.backend.service.AuditService;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.dto.AddStaffRequest;
 import com.jannetai.backend.society.dto.MemberResponse;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
+import com.jannetai.backend.society.repository.SocietyRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Join requests and members of the current society.
@@ -32,13 +35,16 @@ public class SocietyMemberService {
     private static final Set<SocietyRole> OWNER_MAY_DECIDE = Set.of(SocietyRole.TENANT, SocietyRole.FAMILY);
 
     private final SocietyMembershipRepository membershipRepository;
+    private final SocietyRepository societyRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
 
     public SocietyMemberService(SocietyMembershipRepository membershipRepository,
+                                SocietyRepository societyRepository,
                                 UserRepository userRepository,
                                 AuditService auditService) {
         this.membershipRepository = membershipRepository;
+        this.societyRepository = societyRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
     }
@@ -90,6 +96,45 @@ public class SocietyMemberService {
         membership.setDecidedAt(LocalDateTime.now());
         audit(society, membership, "SOCIETY_MEMBER_REMOVED");
         return MemberResponse.of(membershipRepository.save(membership));
+    }
+
+    /**
+     * Society Admin gives an existing account a staff role (approved at once).
+     * Adding the same role again returns the existing membership.
+     */
+    @Transactional
+    public MemberResponse addStaff(AddStaffRequest request) {
+        CurrentSociety society = SocietyPermissions.requireAdmin();
+        if (request.role() == null || request.role().isResident()) {
+            throw new IllegalArgumentException("Staff role must be Society Admin, Maintenance, Worker or Guard");
+        }
+        User person = userRepository.findByMobileNumber(request.mobileNumber())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "No JanNet account uses this mobile number. Ask the person to register in the app first."));
+        List<SocietyMembership> existing = membershipRepository.findForUserInSociety(person.getUserId(),
+                society.societyId(), MembershipStatus.APPROVED);
+        for (SocietyMembership m : existing) {
+            if (m.getRole() == request.role()) {
+                return MemberResponse.of(m);
+            }
+        }
+        SocietyMembership any = existing.isEmpty() ? null : existing.get(0);
+        SocietyMembership membership = SocietyMembership.builder()
+                .publicId(UUID.randomUUID().toString())
+                .society(any != null ? any.getSociety() : societyReference(society))
+                .user(person)
+                .role(request.role())
+                .status(MembershipStatus.APPROVED)
+                .decidedBy(actor(society))
+                .decidedAt(LocalDateTime.now())
+                .build();
+        membership = membershipRepository.save(membership);
+        audit(society, membership, "SOCIETY_STAFF_ADDED");
+        return MemberResponse.of(membership);
+    }
+
+    private com.jannetai.backend.society.entity.Society societyReference(CurrentSociety society) {
+        return societyRepository.getReferenceById(society.societyId());
     }
 
     private MemberResponse decide(String membershipPublicId, MembershipStatus decision, String auditAction) {

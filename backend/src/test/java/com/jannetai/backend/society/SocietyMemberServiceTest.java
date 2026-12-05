@@ -9,7 +9,9 @@ import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.Society;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.dto.AddStaffRequest;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
+import com.jannetai.backend.society.repository.SocietyRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +40,7 @@ class SocietyMemberServiceTest {
     private static final long ME = 7L;
 
     @Mock private SocietyMembershipRepository membershipRepository;
+    @Mock private SocietyRepository societyRepository;
     @Mock private UserRepository userRepository;
     @Mock private AuditService auditService;
 
@@ -45,7 +48,7 @@ class SocietyMemberServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SocietyMemberService(membershipRepository, userRepository, auditService);
+        service = new SocietyMemberService(membershipRepository, societyRepository, userRepository, auditService);
         lenient().when(userRepository.findById(ME)).thenReturn(Optional.of(user(ME)));
         lenient().when(membershipRepository.save(any(SocietyMembership.class))).thenAnswer(i -> i.getArgument(0));
     }
@@ -143,6 +146,40 @@ class SocietyMemberServiceTest {
         assertThatThrownBy(() -> service.remove("me"))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void adminAddsAnExistingAccountAsGuard() {
+        enterAs(SocietyRole.SOCIETY_ADMIN);
+        when(userRepository.findByMobileNumber("9876543210")).thenReturn(Optional.of(user(20L)));
+        when(membershipRepository.findForUserInSociety(20L, SOCIETY_ID, MembershipStatus.APPROVED))
+                .thenReturn(List.of());
+        when(societyRepository.getReferenceById(SOCIETY_ID))
+                .thenReturn(Society.builder().societyId(SOCIETY_ID).publicId("s").build());
+
+        var result = service.addStaff(new AddStaffRequest("9876543210", SocietyRole.GUARD));
+
+        assertThat(result.role()).isEqualTo(SocietyRole.GUARD);
+        assertThat(result.status()).isEqualTo(MembershipStatus.APPROVED);
+    }
+
+    @Test
+    void staffNeedsAnExistingAccountAndAStaffRole() {
+        enterAs(SocietyRole.SOCIETY_ADMIN);
+        assertThatThrownBy(() -> service.addStaff(new AddStaffRequest("9876543210", SocietyRole.OWNER)))
+                .isInstanceOf(IllegalArgumentException.class);
+        when(userRepository.findByMobileNumber("9876543210")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.addStaff(new AddStaffRequest("9876543210", SocietyRole.WORKER)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void onlyTheAdminAddsStaff() {
+        enterAs(SocietyRole.OWNER);
+        assertThatThrownBy(() -> service.addStaff(new AddStaffRequest("9876543210", SocietyRole.GUARD)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
 
     @Test
