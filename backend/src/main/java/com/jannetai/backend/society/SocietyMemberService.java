@@ -1,0 +1,146 @@
+package com.jannetai.backend.society;
+
+import com.jannetai.backend.entity.User;
+import com.jannetai.backend.repository.UserRepository;
+import com.jannetai.backend.service.AuditJson;
+import com.jannetai.backend.service.AuditService;
+import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.dto.MemberResponse;
+import com.jannetai.backend.society.entity.MembershipStatus;
+import com.jannetai.backend.society.entity.SocietyMembership;
+import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.repository.SocietyMembershipRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Join requests and members of the current society.
+ *
+ * <p>The Society Admin sees and decides every request and may remove members.
+ * An approved OWNER of a flat sees and decides TENANT and FAMILY requests for
+ * that flat only. Owner requests always need the Society Admin.
+ */
+@Service
+public class SocietyMemberService {
+
+    private static final Set<SocietyRole> OWNER_MAY_DECIDE = Set.of(SocietyRole.TENANT, SocietyRole.FAMILY);
+
+    private final SocietyMembershipRepository membershipRepository;
+    private final UserRepository userRepository;
+    private final AuditService auditService;
+
+    public SocietyMemberService(SocietyMembershipRepository membershipRepository,
+                                UserRepository userRepository,
+                                AuditService auditService) {
+        this.membershipRepository = membershipRepository;
+        this.userRepository = userRepository;
+        this.auditService = auditService;
+    }
+
+    @Transactional(readOnly = true)
+    public List<MemberResponse> list(MembershipStatus status) {
+        CurrentSociety society = SocietyContext.require();
+        MembershipStatus wanted = status == null ? MembershipStatus.PENDING : status;
+        if (society.hasRole(SocietyRole.SOCIETY_ADMIN)) {
+            return membershipRepository.findInSociety(society.societyId(), wanted).stream()
+                    .map(MemberResponse::of).toList();
+        }
+        if (society.hasRole(SocietyRole.OWNER)) {
+            List<String> myUnits = ownedUnits(society);
+            if (myUnits.isEmpty()) {
+                return List.of();
+            }
+            return membershipRepository.findInSocietyForUnits(society.societyId(), wanted, myUnits).stream()
+                    .filter(m -> OWNER_MAY_DECIDE.contains(m.getRole()))
+                    .map(MemberResponse::of).toList();
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Society Admin or a flat's owner can see requests");
+    }
+
+    @Transactional
+    public MemberResponse approve(String membershipPublicId) {
+        return decide(membershipPublicId, MembershipStatus.APPROVED, "SOCIETY_MEMBER_APPROVED");
+    }
+
+    @Transactional
+    public MemberResponse reject(String membershipPublicId) {
+        return decide(membershipPublicId, MembershipStatus.REJECTED, "SOCIETY_MEMBER_REJECTED");
+    }
+
+    /** Society Admin removes a member or a request. An admin cannot remove their own admin role. */
+    @Transactional
+    public MemberResponse remove(String membershipPublicId) {
+        CurrentSociety society = SocietyPermissions.requireAdmin();
+        SocietyMembership membership = inThisSociety(society, membershipPublicId);
+        if (membership.getRole() == SocietyRole.SOCIETY_ADMIN
+                && membership.getUser().getUserId().equals(society.userId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot remove your own admin role");
+        }
+        if (membership.getStatus() == MembershipStatus.REMOVED) {
+            return MemberResponse.of(membership);
+        }
+        membership.setStatus(MembershipStatus.REMOVED);
+        membership.setDecidedBy(actor(society));
+        membership.setDecidedAt(LocalDateTime.now());
+        audit(society, membership, "SOCIETY_MEMBER_REMOVED");
+        return MemberResponse.of(membershipRepository.save(membership));
+    }
+
+    private MemberResponse decide(String membershipPublicId, MembershipStatus decision, String auditAction) {
+        CurrentSociety society = SocietyContext.require();
+        SocietyMembership membership = inThisSociety(society, membershipPublicId);
+        if (!mayDecide(society, membership)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot decide this request");
+        }
+        if (membership.getStatus() != MembershipStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This request is already decided");
+        }
+        membership.setStatus(decision);
+        membership.setDecidedBy(actor(society));
+        membership.setDecidedAt(LocalDateTime.now());
+        audit(society, membership, auditAction);
+        return MemberResponse.of(membershipRepository.save(membership));
+    }
+
+    private boolean mayDecide(CurrentSociety society, SocietyMembership membership) {
+        if (society.hasRole(SocietyRole.SOCIETY_ADMIN)) {
+            return true;
+        }
+        return society.hasRole(SocietyRole.OWNER)
+                && OWNER_MAY_DECIDE.contains(membership.getRole())
+                && membership.getUnitPublicId() != null
+                && ownedUnits(society).contains(membership.getUnitPublicId());
+    }
+
+    private List<String> ownedUnits(CurrentSociety society) {
+        return membershipRepository.findForUserInSociety(society.userId(), society.societyId(),
+                        MembershipStatus.APPROVED).stream()
+                .filter(m -> m.getRole() == SocietyRole.OWNER && m.getUnitPublicId() != null)
+                .map(SocietyMembership::getUnitPublicId)
+                .toList();
+    }
+
+    /** The membership, only if it belongs to the current society (404 otherwise, never another society's). */
+    private SocietyMembership inThisSociety(CurrentSociety society, String membershipPublicId) {
+        return membershipRepository.findByPublicIdWithSocietyAndUser(membershipPublicId)
+                .filter(m -> m.getSociety().getSocietyId().equals(society.societyId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found"));
+    }
+
+    private User actor(CurrentSociety society) {
+        return userRepository.findById(society.userId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Unknown user"));
+    }
+
+    private void audit(CurrentSociety society, SocietyMembership membership, String action) {
+        auditService.record(actor(society), action, "SOCIETY", society.societyId(),
+                AuditJson.of("society_id", society.publicId(), "membership_id", membership.getPublicId(),
+                        "role", membership.getRole().name()));
+    }
+}

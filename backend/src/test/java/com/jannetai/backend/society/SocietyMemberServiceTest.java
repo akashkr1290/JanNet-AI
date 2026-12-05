@@ -1,0 +1,160 @@
+package com.jannetai.backend.society;
+
+import com.jannetai.backend.entity.User;
+import com.jannetai.backend.entity.enums.Role;
+import com.jannetai.backend.repository.UserRepository;
+import com.jannetai.backend.service.AuditService;
+import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.entity.MembershipStatus;
+import com.jannetai.backend.society.entity.Society;
+import com.jannetai.backend.society.entity.SocietyMembership;
+import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.repository.SocietyMembershipRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class SocietyMemberServiceTest {
+
+    private static final long SOCIETY_ID = 5L;
+    private static final long ME = 7L;
+
+    @Mock private SocietyMembershipRepository membershipRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private AuditService auditService;
+
+    private SocietyMemberService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new SocietyMemberService(membershipRepository, userRepository, auditService);
+        lenient().when(userRepository.findById(ME)).thenReturn(Optional.of(user(ME)));
+        lenient().when(membershipRepository.save(any(SocietyMembership.class))).thenAnswer(i -> i.getArgument(0));
+    }
+
+    @AfterEach
+    void clear() {
+        SocietyContext.clear();
+    }
+
+    private static void enterAs(SocietyRole... roles) {
+        SocietyContext.set(new CurrentSociety(SOCIETY_ID, "s", "Demo Greens", "jn_soc_demo_greens", ME,
+                Set.of(roles)));
+    }
+
+    private static User user(long id) {
+        return User.builder().userId(id).role(Role.CITIZEN).fullName("Person " + id).mobileNumber("98765432" + id + "1")
+                .build();
+    }
+
+    private static SocietyMembership request(String id, long societyId, SocietyRole role, String unit,
+                                             MembershipStatus status, long userId) {
+        Society society = Society.builder().societyId(societyId).publicId("s" + societyId).build();
+        return SocietyMembership.builder().publicId(id).society(society).user(user(userId)).role(role)
+                .unitPublicId(unit).unitLabel("A-101").status(status).build();
+    }
+
+    @Test
+    void adminApprovesAPendingRequest() {
+        enterAs(SocietyRole.SOCIETY_ADMIN);
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("m1")).thenReturn(Optional.of(
+                request("m1", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.PENDING, 9L)));
+
+        var result = service.approve("m1");
+
+        assertThat(result.status()).isEqualTo(MembershipStatus.APPROVED);
+        assertThat(result.mobileLast4()).hasSize(4);
+    }
+
+    @Test
+    void requestOfAnotherSocietyIsNotFound() {
+        enterAs(SocietyRole.SOCIETY_ADMIN);
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("m1")).thenReturn(Optional.of(
+                request("m1", 99L, SocietyRole.OWNER, "u1", MembershipStatus.PENDING, 9L)));
+
+        assertThatThrownBy(() -> service.approve("m1"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(membershipRepository, never()).save(any());
+    }
+
+    @Test
+    void ownerDecidesTenantsOfOwnFlatOnly() {
+        enterAs(SocietyRole.OWNER);
+        when(membershipRepository.findForUserInSociety(ME, SOCIETY_ID, MembershipStatus.APPROVED))
+                .thenReturn(List.of(request("mine", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.APPROVED, ME)));
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("t1")).thenReturn(Optional.of(
+                request("t1", SOCIETY_ID, SocietyRole.TENANT, "u1", MembershipStatus.PENDING, 9L)));
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("t2")).thenReturn(Optional.of(
+                request("t2", SOCIETY_ID, SocietyRole.TENANT, "u2", MembershipStatus.PENDING, 9L)));
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("o1")).thenReturn(Optional.of(
+                request("o1", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.PENDING, 9L)));
+
+        assertThat(service.approve("t1").status()).isEqualTo(MembershipStatus.APPROVED);
+        assertThatThrownBy(() -> service.approve("t2"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service.approve("o1"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+    }
+
+    @Test
+    void alreadyDecidedRequestIsAConflict() {
+        enterAs(SocietyRole.SOCIETY_ADMIN);
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("m1")).thenReturn(Optional.of(
+                request("m1", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.REJECTED, 9L)));
+        assertThatThrownBy(() -> service.approve("m1"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void guardsAndWorkersCannotSeeRequests() {
+        enterAs(SocietyRole.GUARD, SocietyRole.WORKER);
+        assertThatThrownBy(() -> service.list(null))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+    }
+
+    @Test
+    void adminCannotRemoveOwnAdminRole() {
+        enterAs(SocietyRole.SOCIETY_ADMIN);
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("me")).thenReturn(Optional.of(
+                request("me", SOCIETY_ID, SocietyRole.SOCIETY_ADMIN, null, MembershipStatus.APPROVED, ME)));
+        assertThatThrownBy(() -> service.remove("me"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void ownerListSeesOnlyTenantAndFamilyRequestsOfOwnFlats() {
+        enterAs(SocietyRole.OWNER);
+        when(membershipRepository.findForUserInSociety(ME, SOCIETY_ID, MembershipStatus.APPROVED))
+                .thenReturn(List.of(request("mine", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.APPROVED, ME)));
+        when(membershipRepository.findInSocietyForUnits(SOCIETY_ID, MembershipStatus.PENDING, List.of("u1")))
+                .thenReturn(List.of(
+                        request("t1", SOCIETY_ID, SocietyRole.TENANT, "u1", MembershipStatus.PENDING, 9L),
+                        request("o2", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.PENDING, 10L)));
+
+        assertThat(service.list(null)).extracting(m -> m.membershipId()).containsExactly("t1");
+    }
+}
