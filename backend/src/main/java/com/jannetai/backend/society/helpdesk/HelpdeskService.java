@@ -61,6 +61,8 @@ public class HelpdeskService {
     static final String ROLE_STAFF = "STAFF";
     static final String ROLE_WORKER = "WORKER";
     static final String ROLE_SYSTEM = "SYSTEM";
+    /** After this many reopenings the resident must talk to the Society Admin. */
+    static final int MAX_REOPENS = 3;
 
     private final SocietyJdbc societyJdbc;
     private final HelpdeskStore store;
@@ -152,6 +154,51 @@ public class HelpdeskService {
         change(db, c, allowed, "status = 'CANCELLED', closed_at = :now, updated_at = :now",
                 new MapSqlParameterSource("now", now), society.userId(), ROLE_RESIDENT, "CANCELLED",
                 HelpdeskStatus.CANCELLED, null, now);
+        return detail(complaintPublicId);
+    }
+
+    /** The resident who filed it closes a fixed complaint, with an optional 1-5 rating. */
+    public ComplaintDetail close(String complaintPublicId, Integer rating, String comment) {
+        CurrentSociety society = SocietyContext.require();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        ComplaintRow c = filedByMe(society, db, complaintPublicId);
+        HelpdeskRules.requireStatus(c.status(), EnumSet.of(HelpdeskStatus.RESOLVED), "close");
+        if (rating != null && (rating < 1 || rating > 5)) {
+            throw new IllegalArgumentException("Rating must be 1 to 5");
+        }
+        String cleanComment = comment == null || comment.isBlank() ? null : HelpdeskStore.truncate(comment.strip(), 500);
+        LocalDateTime now = LocalDateTime.now();
+        change(db, c, EnumSet.of(HelpdeskStatus.RESOLVED), "status = 'CLOSED', closed_at = :now, closed_by = 'RESIDENT', "
+                        + "rating = :rating, rating_comment = :comment, updated_at = :now",
+                new MapSqlParameterSource("now", now).addValue("rating", rating).addValue("comment", cleanComment),
+                society.userId(), ROLE_RESIDENT, "CLOSED", HelpdeskStatus.CLOSED,
+                rating == null ? null : "Rating " + rating + "/5", now);
+        return detail(complaintPublicId);
+    }
+
+    /**
+     * The resident says it is not fixed: back to the same worker (or the queue
+     * when there is none), with a new time limit.
+     */
+    public ComplaintDetail reopen(String complaintPublicId, String reason) {
+        CurrentSociety society = SocietyContext.require();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        ComplaintRow c = filedByMe(society, db, complaintPublicId);
+        HelpdeskRules.requireStatus(c.status(), EnumSet.of(HelpdeskStatus.RESOLVED), "reopen");
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Tell the team what is still wrong");
+        }
+        if (c.reopenCount() >= MAX_REOPENS) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This complaint was reopened " + MAX_REOPENS + " times. Please contact the Society Admin.");
+        }
+        int slaHours = store.category(db, c.categoryCode()).map(HelpdeskCategoryResponse::slaHours).orElse(72);
+        HelpdeskStatus to = c.workerUserId() == null ? HelpdeskStatus.OPEN : HelpdeskStatus.ASSIGNED;
+        LocalDateTime now = LocalDateTime.now();
+        change(db, c, EnumSet.of(HelpdeskStatus.RESOLVED), "status = :to, reopen_count = reopen_count + 1, "
+                        + "resolved_at = NULL, started_at = NULL, due_at = :due, escalated_at = NULL, updated_at = :now",
+                new MapSqlParameterSource("to", to.name()).addValue("due", now.plusHours(slaHours)).addValue("now", now),
+                society.userId(), ROLE_RESIDENT, "REOPENED", to, HelpdeskStore.truncate(reason.strip(), 500), now);
         return detail(complaintPublicId);
     }
 

@@ -233,4 +233,65 @@ class HelpdeskServiceTest {
         });
         assertThatThrownBy(() -> service.mine("everything")).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void onlyTheResidentClosesAFixedComplaintWithARating() {
+        enterAs(ME, SocietyRole.OWNER);
+        when(store.findByPublicId(db, COMPLAINT)).thenReturn(Optional.of(row(HelpdeskStatus.RESOLVED, ME, 55L)));
+        when(store.update(eq(db), anyLong(), any(), anyString(), any())).thenReturn(true);
+        assertThatThrownBy(() -> service.close(COMPLAINT, 6, null)).isInstanceOf(IllegalArgumentException.class);
+
+        service.close(COMPLAINT, 4, " Good work ");
+        verify(store).update(eq(db), eq(42L), any(), anyString(), org.mockito.ArgumentMatchers.argThat(p ->
+                Integer.valueOf(4).equals(p.getValue("rating")) && "Good work".equals(p.getValue("comment"))));
+        verify(store).insertEvent(eq(db), eq(42L), eq(ME), eq("RESIDENT"), eq("CLOSED"), eq(HelpdeskStatus.RESOLVED),
+                eq(HelpdeskStatus.CLOSED), eq("Rating 4/5"), any());
+    }
+
+    @Test
+    void workerOrStaffCannotCloseForTheResident() {
+        when(store.findByPublicId(db, COMPLAINT)).thenReturn(Optional.of(row(HelpdeskStatus.RESOLVED, ME, 55L)));
+        enterAs(55L, SocietyRole.WORKER);
+        assertThatThrownBy(() -> service.close(COMPLAINT, null, null))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        SocietyContext.clear();
+        enterAs(3L, SocietyRole.MAINTENANCE);
+        assertThatThrownBy(() -> service.close(COMPLAINT, null, null))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        verify(store, never()).update(any(), anyLong(), any(), anyString(), any());
+    }
+
+    @Test
+    void reopenGoesBackToTheSameWorkerWithANewTimeLimit() {
+        enterAs(ME, SocietyRole.OWNER);
+        when(store.findByPublicId(db, COMPLAINT)).thenReturn(Optional.of(row(HelpdeskStatus.RESOLVED, ME, 55L)));
+        when(store.category(db, "PLUMBING")).thenReturn(Optional.of(new HelpdeskCategoryResponse("PLUMBING", "Plumbing", 24)));
+        when(store.update(eq(db), anyLong(), any(), anyString(), any())).thenReturn(true);
+        assertThatThrownBy(() -> service.reopen(COMPLAINT, " ")).isInstanceOf(IllegalArgumentException.class);
+
+        service.reopen(COMPLAINT, "Still dripping");
+        verify(store).update(eq(db), eq(42L), any(), anyString(), org.mockito.ArgumentMatchers.argThat(p ->
+                "ASSIGNED".equals(p.getValue("to"))
+                        && ((LocalDateTime) p.getValue("due")).isAfter(LocalDateTime.now().plusHours(23))));
+        verify(store).insertEvent(eq(db), eq(42L), eq(ME), eq("RESIDENT"), eq("REOPENED"), eq(HelpdeskStatus.RESOLVED),
+                eq(HelpdeskStatus.ASSIGNED), eq("Still dripping"), any());
+    }
+
+    @Test
+    void reopenIsLimited() {
+        enterAs(ME, SocietyRole.OWNER);
+        ComplaintRow r = row(HelpdeskStatus.RESOLVED, ME, 55L);
+        ComplaintRow thrice = new ComplaintRow(r.id(), r.publicId(), r.unitPublicId(), r.unitLabel(), r.locationType(),
+                r.raisedByUserId(), r.raisedByMembershipId(), r.raisedByName(), r.description(), r.status(),
+                r.categoryCode(), r.categoryName(), r.categorySource(), r.aiCategory(), r.aiConfidence(), r.aiSummary(),
+                r.aiFallbackReason(), r.workerMembershipId(), r.workerUserId(), r.workerName(), r.assignedAt(),
+                r.startedAt(), r.resolvedAt(), r.resolutionNote(), r.closedAt(), r.closedBy(), r.dueAt(),
+                r.escalatedAt(), 3, r.rating(), r.ratingComment(), r.createdAt());
+        when(store.findByPublicId(db, COMPLAINT)).thenReturn(Optional.of(thrice));
+        assertThatThrownBy(() -> service.reopen(COMPLAINT, "Still broken"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
 }

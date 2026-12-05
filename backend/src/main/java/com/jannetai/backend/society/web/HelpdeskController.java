@@ -4,7 +4,9 @@ import com.jannetai.backend.society.helpdesk.HelpdeskService;
 import com.jannetai.backend.society.helpdesk.dto.ComplaintDetail;
 import com.jannetai.backend.society.helpdesk.dto.ComplaintSummary;
 import com.jannetai.backend.society.helpdesk.dto.AssignRequest;
+import com.jannetai.backend.society.helpdesk.dto.CloseRequest;
 import com.jannetai.backend.society.helpdesk.dto.HelpdeskCategoryResponse;
+import com.jannetai.backend.society.helpdesk.dto.ReopenRequest;
 import com.jannetai.backend.society.helpdesk.dto.SetCategoryRequest;
 import com.jannetai.backend.society.helpdesk.dto.WorkerOption;
 import com.jannetai.backend.society.helpdesk.dto.WorkerTradesRequest;
@@ -72,6 +74,20 @@ public class HelpdeskController {
     @PostMapping("/complaints/{complaintId}/cancel")
     public ComplaintDetail cancel(@PathVariable String complaintId) {
         return helpdeskService.cancel(complaintId);
+    }
+
+    @Operation(summary = "The resident who filed it closes a fixed complaint (optional rating 1-5)")
+    @PostMapping("/complaints/{complaintId}/close")
+    public ComplaintDetail close(@PathVariable String complaintId,
+                                 @Valid @RequestBody(required = false) CloseRequest request) {
+        return helpdeskService.close(complaintId, request == null ? null : request.rating(),
+                request == null ? null : request.comment());
+    }
+
+    @Operation(summary = "The resident who filed it says it is not fixed")
+    @PostMapping("/complaints/{complaintId}/reopen")
+    public ComplaintDetail reopen(@PathVariable String complaintId, @Valid @RequestBody ReopenRequest request) {
+        return helpdeskService.reopen(complaintId, request.reason());
     }
 
     // ---- maintenance team and Society Admin ----
