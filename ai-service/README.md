@@ -63,10 +63,14 @@ app/
     routes/
       classify.py          POST /api/v1/ai/classify
       assistant.py         POST /api/v1/ai/assistant/compose (JanNet Sahayak v1)
+      society.py           POST /api/v1/ai/society/categorize (JanNet Society helpdesk)
+                           POST /api/v1/ai/society/plate (JanNet Society gate)
       health.py             GET /health (addition, not SRS-named)
   schemas/
     classify.py            ClassifyRequest/ClassifyResponse
     assistant.py           ComposeRequest/ComposeResponse (assistant)
+    society.py             SocietyCategorizeRequest/Response (helpdesk category),
+                           PlateReadRequest/Response (gate number plate)
     common.py               ErrorResponse (SRS 20.6 envelope)
   services/
     preprocessing.py        OpenCV quality gate + normalization (SRS 21.3)
@@ -75,6 +79,10 @@ app/
     assistant_service.py     Assistant wording: grounded answers with citations,
                              guided-filing drafts, PII scrub, per-minute limit
     ocr_service.py            OCR extraction + fallback (SRS 21.4)
+    society_category_service.py  Helpdesk category: Gemini (text, photo optional)
+                             with a keyword fallback (English, Hindi, Hinglish)
+    society_plate_service.py   Gate number plate: OCR + Indian plate rules,
+                             Gemini only if SOCIETY_PLATE_GEMINI_FALLBACK=true
     pipeline.py                Orchestration + confidence scoring/routing (SRS 15.4)
   core/
     exceptions.py             Custom errors -> SRS 20.6 error envelope
@@ -98,3 +106,41 @@ They have never been executed in the authoring workspace (no `pytest`
 install available) - see `PROJECT_PROGRESS.md` for the manual
 verification that was performed instead (syntax compile via
 `python -m py_compile`, import-path review).
+
+## JanNet Society helpdesk category
+
+`POST /api/v1/ai/society/categorize` (internal API key) takes
+`{"description", "location_type": "FLAT"|"COMMON", "image_base64"?}` and
+returns `{"category", "confidence", "needs_review", "summary", "source",
+"fallback_reason"}`. Categories match the society database's
+`helpdesk_categories` codes: PLUMBING, ELECTRICAL, LIFT, CLEANING, SECURITY,
+PARKING, WATER, OTHER.
+
+- Gemini reads the resident's words in any language. The photo is sent only
+  when `SOCIETY_SEND_PHOTOS_TO_GEMINI=true` (home photos; default off).
+- Without a key, on a timeout or an unusable reply, a keyword list answers
+  (`source: KEYWORDS`).
+- Below `SOCIETY_CATEGORY_MIN_CONFIDENCE` (default 0.6) `needs_review` is
+  true and the maintenance team picks the category by hand.
+- Tests: `tests/test_society_category.py` (Gemini is replaced by a stub).
+
+## JanNet Society gate: number plates
+
+`POST /api/v1/ai/society/plate` (internal API key) takes `{"image_base64"}`
+(a photo of the number plate taken by the guard) and returns `{"status":
+"FOUND"|"NO_PLATE"|"OCR_UNAVAILABLE"|"NOT_AN_IMAGE", "plate", "display",
+"confidence", "source": "OCR"|"GEMINI"|"NONE", "raw_text"}`.
+
+- Tesseract (already used for civic OCR) reads a few cleaned-up versions of
+  the photo with only capital letters and digits allowed.
+- The reading must be a real Indian plate: standard (`UP32AB1234`, with a
+  known state code) or Bharat series (`22BH1234AB`). Common OCR mix-ups are
+  fixed by position (O/0, I/1, S/5, B/8, Z/2); a fixed reading gets
+  confidence 0.7, an exact one 0.9.
+- Gemini is asked only when OCR finds nothing and
+  `SOCIETY_PLATE_GEMINI_FALLBACK=true` (default off: the photo may show the
+  driver).
+- The photo is not stored. The guard always sees the number and can correct
+  it before saving.
+- Tests: `tests/test_society_plate.py` (the real-OCR test is skipped when
+  `tesseract` is not installed).

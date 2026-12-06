@@ -7,7 +7,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface SocietyMembershipRepository extends JpaRepository<SocietyMembership, Long> {
@@ -23,4 +25,27 @@ public interface SocietyMembershipRepository extends JpaRepository<SocietyMember
     List<SocietyMembership> findForUserInSociety(@Param("userId") Long userId,
                                                  @Param("societyId") Long societyId,
                                                  @Param("status") MembershipStatus status);
+
+    /** One membership with its society and person (for approvals and cancelling). */
+    @Query("select m from SocietyMembership m join fetch m.society join fetch m.user where m.publicId = :publicId")
+    Optional<SocietyMembership> findByPublicIdWithSocietyAndUser(@Param("publicId") String publicId);
+
+    /** Memberships of one society with the given status, with their people, newest first. */
+    @Query("select m from SocietyMembership m join fetch m.user "
+            + "where m.society.societyId = :societyId and m.status = :status order by m.createdAt desc")
+    List<SocietyMembership> findInSociety(@Param("societyId") Long societyId,
+                                          @Param("status") MembershipStatus status);
+
+    /** Same, limited to the given units (an owner sees requests for their own flats only). */
+    @Query("select m from SocietyMembership m join fetch m.user "
+            + "where m.society.societyId = :societyId and m.status = :status and m.unitPublicId in :units "
+            + "order by m.createdAt desc")
+    List<SocietyMembership> findInSocietyForUnits(@Param("societyId") Long societyId,
+                                                  @Param("status") MembershipStatus status,
+                                                  @Param("units") Collection<String> units);
+
+    /** Is there already a live request or membership for this person, role and unit? */
+    boolean existsBySociety_SocietyIdAndUser_UserIdAndRoleAndUnitPublicIdAndStatusIn(
+            Long societyId, Long userId, com.jannetai.backend.society.entity.SocietyRole role,
+            String unitPublicId, Collection<MembershipStatus> statuses);
 }

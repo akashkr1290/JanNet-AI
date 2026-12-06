@@ -1,0 +1,357 @@
+package com.jannetai.backend.society.gate;
+
+import com.jannetai.backend.society.SocietyAlerts;
+import com.jannetai.backend.society.SocietyContext;
+import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.entity.SocietyMembership;
+import com.jannetai.backend.society.gate.GateStore.EntryRow;
+import com.jannetai.backend.society.gate.GateStore.NewEntry;
+import com.jannetai.backend.society.gate.GateStore.UnitRef;
+import com.jannetai.backend.society.gate.dto.FlatContact;
+import com.jannetai.backend.society.gate.dto.GateDeskResponse;
+import com.jannetai.backend.society.gate.dto.GateEntryResponse;
+import com.jannetai.backend.storage.StoredObject;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * The society gate, inside the current society.
+ *
+ * <ul>
+ *   <li>The guard logs a visitor (guest, delivery, cab, service) for a flat,
+ *       with an optional photo; the flat's residents get an alert (in-app and
+ *       push) and approve or deny in the app, or ask for a delivery to be
+ *       left at the gate.</li>
+ *   <li>Nobody answers in 2 minutes: the guard sees the flat's mobile numbers,
+ *       phones them, and lets the visitor in or turns them away, noting who
+ *       was called.</li>
+ *   <li>The guard marks exits and collected parcels. The register of any day
+ *       is kept for the retention period (90 days by default).</li>
+ * </ul>
+ *
+ * Residents see only rows for their own flats; anyone else gets 404, as for a
+ * row that does not exist.
+ */
+@Service
+public class GateService {
+
+    static final int DESK_LIMIT = 200;
+    static final int REGISTER_LIMIT = 2000;
+
+    private final SocietyJdbc societyJdbc;
+    private final GateStore store;
+    private final GateMedia media;
+    private final GateAccess access;
+    private final SocietyAlerts alerts;
+
+    public GateService(SocietyJdbc societyJdbc, GateStore store, GateMedia media, GateAccess access,
+                       SocietyAlerts alerts) {
+        this.societyJdbc = societyJdbc;
+        this.store = store;
+        this.media = media;
+        this.access = access;
+        this.alerts = alerts;
+    }
+
+    // ---- guard desk ----
+
+    /** Waiting, inside, parcels and today's latest rows. */
+    public GateDeskResponse desk() {
+        CurrentSociety society = access.requireDesk();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        View v = view(society);
+        LocalDateTime[] today = GateRules.dayInUtc(GateRules.indianDate(v.now()));
+        List<EntryRow> open = store.entriesWithStatus(db, GateStatus.OPEN, DESK_LIMIT);
+        List<EntryRow> latest = store.entriesBetween(db, today[0], today[1], REGISTER_LIMIT);
+        return new GateDeskResponse(
+                open.stream().filter(e -> e.status() == GateStatus.WAITING)
+                        .map(e -> toResponse(v, e, access.residentsOf(society, e.unitPublicId()).isEmpty()))
+                        .toList(),
+                open.stream().filter(e -> e.status() == GateStatus.INSIDE).map(e -> toResponse(v, e)).toList(),
+                open.stream().filter(e -> e.status() == GateStatus.PARCEL_AT_GATE).map(e -> toResponse(v, e)).toList(),
+                latest.reversed().stream().limit(50).map(e -> toResponse(v, e)).toList());
+    }
+
+    /** The guard logs a visitor at the gate and asks the flat. */
+    public GateEntryResponse logVisitor(String kind, String visitorName, String visitorPhone, Integer guestCount,
+                                        String vehiclePlate, String vehicleType, String company, String unitPublicId,
+                                        MultipartFile photo) {
+        CurrentSociety society = access.requireDesk();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        String cleanKind = GateRules.cleanKind(kind);
+        String name = GateRules.cleanName(visitorName, "Visitor name");
+        String phone = GateRules.cleanPhone(visitorPhone);
+        int count = GateRules.cleanCount(guestCount);
+        String plate = GateRules.cleanPlate(vehiclePlate);
+        String type = plate == null ? null : GateRules.cleanVehicleType(vehicleType == null ? "CAR" : vehicleType, true);
+        String cleanCompany = GateRules.optional(company, 60, "Company");
+        UnitRef unit = store.unit(db, unitPublicId).filter(UnitRef::active)
+                .orElseThrow(() -> new IllegalArgumentException("Choose the flat the visitor is going to"));
+        MultipartFile cleanPhoto = media.validate(photo);
+        checkNotBlocked(db, phone, plate);
+
+        LocalDateTime now = LocalDateTime.now();
+        String publicId = UUID.randomUUID().toString();
+        String photoKey = null;
+        if (cleanPhoto != null) {
+            StoredObject stored = media.store(cleanPhoto, society.publicId(), publicId);
+            photoKey = stored.storageKey();
+        }
+        store.insertEntry(db, new NewEntry(publicId, cleanKind, name, phone, count, plate, type, cleanCompany,
+                unit.publicId(), unit.label(), GateStatus.WAITING, null, null, photoKey, society.userId(),
+                access.personName(society.userId()), null, now));
+
+        List<SocietyMembership> residents = access.residentsOf(society, unit.publicId());
+        alerts.alertUsers(residents.stream().map(m -> m.getUser().getUserId()).distinct().toList(),
+                society.name() + ": visitor at the gate",
+                name + " (" + kindLabel(cleanKind) + (cleanCompany == null ? "" : ", " + cleanCompany)
+                        + ") is at the gate for " + unit.label() + ". Open JanNet to let them in or not.");
+        EntryRow saved = store.findEntry(db, publicId).orElseThrow();
+        return toResponse(view(society), saved, residents.isEmpty());
+    }
+
+    /** HTTP 409 when the Society Admin blocked this mobile number or vehicle. */
+    void checkNotBlocked(NamedParameterJdbcTemplate db, String phone, String plate) {
+        String reason = blockedReason(db, phone, plate);
+        if (reason != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Blocked by the Society Admin: " + reason + ". Do not let them in; call the Society Admin.");
+        }
+    }
+
+    /** Why the Society Admin blocked this mobile number or vehicle, or null. */
+    String blockedReason(NamedParameterJdbcTemplate db, String phone, String plate) {
+        return store.matchingBlock(db, phone, plate).map(GateStore.BlockRow::reason).orElse(null);
+    }
+
+    /** One row: for the guard desk, or a resident of that flat (404 otherwise). */
+    public GateEntryResponse detail(String entryPublicId) {
+        CurrentSociety society = SocietyContext.require();
+        EntryRow e = visible(society, societyJdbc.current(), entryPublicId);
+        return toResponse(view(society), e);
+    }
+
+    /** The flat answers: APPROVE, DENY or LEAVE_AT_GATE (deliveries). */
+    public GateEntryResponse residentDecision(String entryPublicId, String decision) {
+        CurrentSociety society = SocietyContext.require();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        EntryRow e = store.findEntry(db, entryPublicId).orElseThrow(GateService::notFound);
+        if (!access.myUnitIds(society).contains(e.unitPublicId())) {
+            throw notFound();
+        }
+        GateRules.requireStatus(e.status(), EnumSet.of(GateStatus.WAITING), "answer");
+        String name = access.personName(society.userId());
+        LocalDateTime now = LocalDateTime.now();
+        String wanted = decision == null ? "" : decision.strip().toUpperCase(Locale.ROOT);
+        switch (wanted) {
+            case "APPROVE" -> change(db, e, "status = 'INSIDE', approved_via = 'RESIDENT', entered_at = :now, "
+                    + "decided_by_user_id = :by, decided_by_name = :name, decided_at = :now, updated_at = :now", society, name, now);
+            case "DENY" -> change(db, e, "status = 'DENIED', decided_by_user_id = :by, decided_by_name = :name, "
+                    + "decided_at = :now, updated_at = :now", society, name, now);
+            case "LEAVE_AT_GATE" -> {
+                if (!"DELIVERY".equals(e.kind())) {
+                    throw new IllegalArgumentException("Only deliveries can be left at the gate");
+                }
+                change(db, e, "status = 'PARCEL_AT_GATE', decided_by_user_id = :by, decided_by_name = :name, "
+                        + "decided_at = :now, updated_at = :now", society, name, now);
+            }
+            default -> throw new IllegalArgumentException("Decision must be APPROVE, DENY or LEAVE_AT_GATE");
+        }
+        return detail(entryPublicId);
+    }
+
+    /**
+     * The guard decides after phoning the flat: LET_IN (note says who agreed),
+     * TURN_AWAY or KEEP_PARCEL (deliveries).
+     */
+    public GateEntryResponse guardDecision(String entryPublicId, String decision, String note) {
+        CurrentSociety society = access.requireDesk();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        EntryRow e = store.findEntry(db, entryPublicId).orElseThrow(GateService::notFound);
+        GateRules.requireStatus(e.status(), EnumSet.of(GateStatus.WAITING), "decide on");
+        String cleanNote = GateRules.optional(note, 200, "Note");
+        String name = access.personName(society.userId());
+        LocalDateTime now = LocalDateTime.now();
+        MapSqlParameterSource params = new MapSqlParameterSource("note", cleanNote);
+        String wanted = decision == null ? "" : decision.strip().toUpperCase(Locale.ROOT);
+        switch (wanted) {
+            case "LET_IN" -> {
+                if (cleanNote == null || cleanNote.length() < 3) {
+                    throw new IllegalArgumentException("Write who agreed on the phone, for example: Mr Sharma said yes");
+                }
+                change(db, e, "status = 'INSIDE', approved_via = 'CALL', entered_at = :now, guard_note = :note, "
+                        + "decided_by_user_id = :by, decided_by_name = :name, decided_at = :now, updated_at = :now",
+                        society, name, now, params);
+            }
+            case "TURN_AWAY" -> change(db, e, "status = 'DENIED', guard_note = :note, decided_by_user_id = :by, "
+                    + "decided_by_name = :name, decided_at = :now, updated_at = :now", society, name, now, params);
+            case "KEEP_PARCEL" -> {
+                if (!"DELIVERY".equals(e.kind())) {
+                    throw new IllegalArgumentException("Only deliveries can be kept at the gate");
+                }
+                change(db, e, "status = 'PARCEL_AT_GATE', guard_note = :note, decided_by_user_id = :by, "
+                        + "decided_by_name = :name, decided_at = :now, updated_at = :now", society, name, now, params);
+            }
+            default -> throw new IllegalArgumentException("Decision must be LET_IN, TURN_AWAY or KEEP_PARCEL");
+        }
+        if (!"LET_IN".equals(wanted)) {
+            return detail(entryPublicId);
+        }
+        alerts.alertUsers(access.residentsOf(society, e.unitPublicId()).stream()
+                        .map(m -> m.getUser().getUserId()).distinct().toList(),
+                society.name() + ": visitor let in",
+                e.visitorName() + " was let in for " + e.unitLabel() + " after the guard's phone call.");
+        return detail(entryPublicId);
+    }
+
+    /**
+     * Mobile numbers of the flat's residents, for the guard to phone when
+     * nobody answers in the app (only while the visitor is waiting).
+     */
+    public List<FlatContact> contacts(String entryPublicId) {
+        CurrentSociety society = access.requireDesk();
+        EntryRow e = store.findEntry(societyJdbc.current(), entryPublicId).orElseThrow(GateService::notFound);
+        GateRules.requireStatus(e.status(), EnumSet.of(GateStatus.WAITING), "call the flat for");
+        return access.residentsOf(society, e.unitPublicId()).stream()
+                .map(m -> new FlatContact(m.getUser().getFullName(), m.getRole().name(), m.getUser().getMobileNumber()))
+                .toList();
+    }
+
+    /** The guard marks that a visitor or vehicle went out. */
+    public GateEntryResponse markExit(String entryPublicId) {
+        CurrentSociety society = access.requireDesk();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        EntryRow e = store.findEntry(db, entryPublicId).orElseThrow(GateService::notFound);
+        GateRules.requireStatus(e.status(), EnumSet.of(GateStatus.INSIDE), "mark the exit of");
+        if (!store.updateEntry(db, e.id(), EnumSet.of(GateStatus.INSIDE), "status = 'LEFT', exited_at = :now, updated_at = :now",
+                new MapSqlParameterSource("now", LocalDateTime.now()))) {
+            throw changedMeanwhile();
+        }
+        return toResponse(view(society), store.findEntry(db, entryPublicId).orElseThrow());
+    }
+
+    /** The resident collected the parcel kept at the gate. */
+    public GateEntryResponse markCollected(String entryPublicId) {
+        CurrentSociety society = access.requireDesk();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        EntryRow e = store.findEntry(db, entryPublicId).orElseThrow(GateService::notFound);
+        GateRules.requireStatus(e.status(), EnumSet.of(GateStatus.PARCEL_AT_GATE), "mark as collected");
+        if (!store.updateEntry(db, e.id(), EnumSet.of(GateStatus.PARCEL_AT_GATE),
+                "status = 'PARCEL_COLLECTED', collected_at = :now, updated_at = :now",
+                new MapSqlParameterSource("now", LocalDateTime.now()))) {
+            throw changedMeanwhile();
+        }
+        return toResponse(view(society), store.findEntry(db, entryPublicId).orElseThrow());
+    }
+
+    /** The register of one Indian calendar day (default today), oldest first; guard desk only. */
+    public List<GateEntryResponse> register(LocalDate day) {
+        View v = view(access.requireDesk());
+        LocalDateTime[] range = GateRules.dayInUtc(day == null ? GateRules.indianDate(v.now()) : day);
+        return store.entriesBetween(societyJdbc.current(), range[0], range[1], REGISTER_LIMIT).stream()
+                .map(e -> toResponse(v, e)).toList();
+    }
+
+    // ---- residents ----
+
+    /** Visitors waiting at the gate for any of my flats (the app checks this every few seconds). */
+    public List<GateEntryResponse> waitingForMe() {
+        View v = view(SocietyContext.require());
+        return store.entriesForUnits(societyJdbc.current(), v.myUnits(), EnumSet.of(GateStatus.WAITING),
+                        v.now().minusDays(1), 50)
+                .stream().map(e -> toResponse(v, e)).toList();
+    }
+
+    /** Everyone who came to my flats in the last {@code days} days (1 to 30, default 7). */
+    public List<GateEntryResponse> myVisitors(Integer days) {
+        CurrentSociety society = SocietyContext.require();
+        int span = days == null ? 7 : days;
+        if (span < 1 || span > 30) {
+            throw new IllegalArgumentException("days must be 1 to 30");
+        }
+        View v = view(society);
+        return store.entriesForUnits(societyJdbc.current(), v.myUnits(), null, v.now().minusDays(span), 500)
+                .stream().map(e -> toResponse(v, e)).toList();
+    }
+
+    // ---- helpers ----
+
+    private void change(NamedParameterJdbcTemplate db, EntryRow e, String setClause, CurrentSociety society,
+                        String name, LocalDateTime now) {
+        change(db, e, setClause, society, name, now, new MapSqlParameterSource());
+    }
+
+    private void change(NamedParameterJdbcTemplate db, EntryRow e, String setClause, CurrentSociety society,
+                        String name, LocalDateTime now, MapSqlParameterSource params) {
+        params.addValue("now", now).addValue("by", society.userId()).addValue("name", name);
+        if (!store.updateEntry(db, e.id(), EnumSet.of(GateStatus.WAITING), setClause, params)) {
+            throw changedMeanwhile();
+        }
+    }
+
+    EntryRow visible(CurrentSociety society, NamedParameterJdbcTemplate db, String entryPublicId) {
+        EntryRow e = store.findEntry(db, entryPublicId).orElseThrow(GateService::notFound);
+        if (!GateRules.isDesk(society.roles()) && !access.myUnitIds(society).contains(e.unitPublicId())) {
+            throw notFound();
+        }
+        return e;
+    }
+
+    /** What the viewer is allowed to see, worked out once per request. */
+    record View(CurrentSociety society, boolean desk, Set<String> myUnits, LocalDateTime now) {
+    }
+
+    View view(CurrentSociety society) {
+        return new View(society, GateRules.isDesk(society.roles()), access.myUnitIds(society), LocalDateTime.now());
+    }
+
+    GateEntryResponse toResponse(View v, EntryRow e) {
+        return toResponse(v, e, false);
+    }
+
+    GateEntryResponse toResponse(View v, EntryRow e, boolean noResidentInApp) {
+        boolean desk = v.desk();
+        boolean ofMyFlat = e.unitPublicId() != null && v.myUnits().contains(e.unitPublicId());
+        long waiting = e.status() == GateStatus.WAITING
+                ? Math.max(0, Duration.between(e.createdAt(), v.now()).getSeconds()) : 0;
+        return new GateEntryResponse(e.publicId(), GateRules.number(e.id()), e.kind(), e.visitorName(),
+                desk ? e.visitorPhone() : null, e.guestCount(), e.vehiclePlate(), e.vehicleType(), e.company(),
+                e.unitPublicId(), e.unitLabel(), e.status().name(), e.approvedVia(), e.decidedByName(), e.guardName(),
+                desk || ofMyFlat ? e.guardNote() : null, media.url(e.photoKey()), e.createdAt(), e.enteredAt(),
+                e.exitedAt(), e.collectedAt(), waiting, noResidentInApp,
+                GateRules.actionsFor(e.status(), e.kind(), ofMyFlat, desk, waiting));
+    }
+
+    static String kindLabel(String kind) {
+        return switch (kind) {
+            case "GUEST" -> "guest";
+            case "DELIVERY" -> "delivery";
+            case "CAB" -> "cab";
+            case "SERVICE" -> "service";
+            default -> "resident vehicle";
+        };
+    }
+
+    static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Gate entry not found");
+    }
+
+    static ResponseStatusException changedMeanwhile() {
+        return new ResponseStatusException(HttpStatus.CONFLICT,
+                "Someone else just answered for this visitor. Refresh and check.");
+    }
+}

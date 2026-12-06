@@ -96,7 +96,7 @@ public class SocietyAccessService {
                 .filter(m -> m.getStatus() != MembershipStatus.REMOVED)
                 .map(m -> new MembershipResponse(m.getPublicId(), m.getSociety().getPublicId(),
                         m.getSociety().getName(), m.getSociety().getStatus(), m.getRole(), m.getStatus(),
-                        m.getUnitLabel()))
+                        m.getUnitLabel(), m.getUnitPublicId()))
                 .toList();
     }
 }

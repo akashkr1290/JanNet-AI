@@ -8,6 +8,9 @@ import 'complaints/screens/department_head_home_screen.dart';
 import 'complaints/screens/officer_home_screen.dart';
 import 'complaints/screens/verification_home_screen.dart';
 import 'settings/settings_api.dart';
+import 'society/mode_picker_screen.dart';
+import 'society/society_api.dart';
+import 'society/society_home_screen.dart';
 
 /// Phase 12 addition: both the app's startup gate (main.dart, an already-
 /// logged-in session) and the post-login navigation (login_screen.dart, a
@@ -47,6 +50,33 @@ Future<Widget> resolveHomeScreen() async {
   // MAINTENANCE_TEAM was removed in V31 (its accounts became officers); kept
   // here only for a session saved before that update, until its next sign-in.
   if (role == 'GOVERNMENT_OFFICER' || role == 'MAINTENANCE_TEAM') return const OfficerHomeScreen();
+  return _citizenHome();
+}
+
+/// JanNet Society: a citizen account opens the mode chosen last time on this
+/// device (Public, or the same society). With no choice yet, a person who
+/// belongs to a society sees the Public/Society picker; everyone else goes
+/// straight to Public. Any failure falls back to Public.
+Future<Widget> _citizenHome() async {
+  final session = SocietySession.instance;
+  try {
+    final mode = await session.lastMode;
+    if (mode == SocietySession.modePublic) return const ComplaintHomeScreen();
+    final lastSociety = await session.lastSocietyId;
+    if (mode == SocietySession.modeSociety && lastSociety != null) {
+      try {
+        await SocietyApi.instance.enter(lastSociety);
+        return const SocietyHomeScreen();
+      } catch (_) {
+        // Membership removed or society suspended: let the person choose.
+        return const ModePickerScreen();
+      }
+    }
+    final mine = await SocietyApi.instance.mine();
+    if (mine.isNotEmpty) return const ModePickerScreen();
+  } catch (_) {
+    // Society features off (503) or offline: Public still works.
+  }
   return const ComplaintHomeScreen();
 }
 

@@ -82,6 +82,16 @@ class Settings(BaseSettings):
     assistant_llm_max_per_minute: int = 8
     # Empty = the same model as the photo check (gemini_model_name).
     assistant_model_name: str = ""
+    # JanNet Society helpdesk (POST /api/v1/ai/society/categorize): a category
+    # below this confidence (0..1) waits for the maintenance team to pick it.
+    society_category_min_confidence: float = 0.6
+    # Photos from inside homes go to Gemini only when this is true (open team
+    # decision on the free tier); false = Gemini reads the text only.
+    society_send_photos_to_gemini: bool = False
+    # JanNet Society gate (POST /api/v1/ai/society/plate): when OCR finds no
+    # number plate, ask Gemini. Off by default because the photo may show the
+    # driver (same free-tier concern as home photos).
+    society_plate_gemini_fallback: bool = False
 
     # --- OCR (SRS 21.4) ---
     ocr_enabled: bool = True

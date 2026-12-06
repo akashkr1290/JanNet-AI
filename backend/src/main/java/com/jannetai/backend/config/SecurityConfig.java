@@ -90,6 +90,9 @@ public class SecurityConfig {
                         // mean "unauthorized": possessing the signed link IS the
                         // authorization, the same trust model a real S3 presigned URL uses.
                         .requestMatchers("/api/v1/images/content").permitAll()
+                        // JanNet Society gate register PDF: a random one-time link valid for
+                        // 5 minutes (GateReportLinks), same trust model as the image link above.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/public/society-reports/*").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/actuator/info").permitAll()
                         // Gap-backlog Patch 17 (Sep 2026 audit): metrics/prometheus expose
                         // operational data (call volumes, latencies) - ADMIN/SUPER_ADMIN only,
@@ -137,6 +140,9 @@ public class SecurityConfig {
                         // JanNet Society: any logged-in person may list and enter their
                         // societies; SocietyAccessService checks membership itself.
                         .requestMatchers("/api/v1/societies/**").authenticated()
+                        // Inside a society: needs a society token (SocietyContext); roles are
+                        // checked by the society services themselves.
+                        .requestMatchers("/api/v1/society/**").authenticated()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(rateLimitingFilter, JwtAuthenticationFilter.class)

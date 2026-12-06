@@ -97,6 +97,19 @@ public class LocalStorageService implements StorageService {
         }
     }
 
+    @Override
+    public void delete(String storageKey) {
+        Path target = baseDir.resolve(storageKey).normalize();
+        if (!target.startsWith(baseDir) || target.equals(baseDir)) {
+            throw new StorageException("Resolved storage path escapes the storage root: " + storageKey, null);
+        }
+        try {
+            Files.deleteIfExists(target);
+        } catch (IOException e) {
+            throw new StorageException("Failed to delete stored file at " + storageKey, e);
+        }
+    }
+
     /**
      * Gap-backlog Patch 6 (Sep 2026 audit): HMAC-signed, time-limited URL
      * against the new {@code ImageContentController} - a local-storage
