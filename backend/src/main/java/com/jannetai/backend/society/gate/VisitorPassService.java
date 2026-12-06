@@ -4,6 +4,7 @@ import com.jannetai.backend.society.SocietyAlerts;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.audit.SocietyRateLimiter;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.gate.GateStore.NewEntry;
 import com.jannetai.backend.society.gate.GateStore.PassRow;
@@ -45,14 +46,16 @@ public class VisitorPassService {
     private final GateAccess access;
     private final GateService gateService;
     private final SocietyAlerts alerts;
+    private final SocietyRateLimiter rateLimiter;
 
     public VisitorPassService(SocietyJdbc societyJdbc, GateStore store, GateAccess access, GateService gateService,
-                              SocietyAlerts alerts) {
+                              SocietyAlerts alerts, SocietyRateLimiter rateLimiter) {
         this.societyJdbc = societyJdbc;
         this.store = store;
         this.access = access;
         this.gateService = gateService;
         this.alerts = alerts;
+        this.rateLimiter = rateLimiter;
     }
 
     /** A resident pre-approves a guest for one of their own flats. */
@@ -76,6 +79,7 @@ public class VisitorPassService {
         if (from.isAfter(now.plusDays(MAX_DAYS_AHEAD))) {
             throw new IllegalArgumentException("Pick a time within the next " + MAX_DAYS_AHEAD + " days");
         }
+        rateLimiter.check(SocietyRateLimiter.Action.VISITOR_PASS);
         if (store.countActivePassesBy(db, society.userId()) >= MAX_ACTIVE_PER_PERSON) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "You already have " + MAX_ACTIVE_PER_PERSON + " codes waiting. Cancel one first.");

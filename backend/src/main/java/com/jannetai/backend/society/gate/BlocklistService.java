@@ -2,6 +2,7 @@ package com.jannetai.backend.society.gate;
 
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.audit.SocietyAudit;
 import com.jannetai.backend.society.gate.GateStore.BlockRow;
 import com.jannetai.backend.society.gate.dto.BlockResponse;
 import org.springframework.http.HttpStatus;
@@ -24,11 +25,13 @@ public class BlocklistService {
     private final SocietyJdbc societyJdbc;
     private final GateStore store;
     private final GateAccess access;
+    private final SocietyAudit audit;
 
-    public BlocklistService(SocietyJdbc societyJdbc, GateStore store, GateAccess access) {
+    public BlocklistService(SocietyJdbc societyJdbc, GateStore store, GateAccess access, SocietyAudit audit) {
         this.societyJdbc = societyJdbc;
         this.store = store;
         this.access = access;
+        this.audit = audit;
     }
 
     /** Active blocks (guard desk). */
@@ -54,6 +57,7 @@ public class BlocklistService {
         BlockRow row = new BlockRow(0, UUID.randomUUID().toString(), name, cleanPhone, cleanPlate, cleanReason,
                 society.userId(), LocalDateTime.now());
         store.insertBlock(db, row);
+        audit.record("BLOCK_ADDED", "BLOCK", row.publicId(), describe(row));
         return toResponse(store.findActiveBlock(db, row.publicId()).orElseThrow());
     }
 
@@ -64,6 +68,22 @@ public class BlocklistService {
         BlockRow block = store.findActiveBlock(db, blockPublicId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Block not found"));
         store.removeBlock(db, block.id(), LocalDateTime.now());
+        audit.record("BLOCK_LIFTED", "BLOCK", block.publicId(), describe(block));
+    }
+
+    /** For the audit log: who or what was blocked and why (the mobile number is shortened to its last 4 digits). */
+    static String describe(BlockRow b) {
+        StringBuilder d = new StringBuilder();
+        if (b.personName() != null) {
+            d.append(b.personName()).append(", ");
+        }
+        if (b.phone() != null) {
+            d.append("mobile ending ").append(b.phone().substring(b.phone().length() - 4)).append(", ");
+        }
+        if (b.vehiclePlate() != null) {
+            d.append(GateRules.displayPlate(b.vehiclePlate())).append(", ");
+        }
+        return d.append(b.reason()).toString();
     }
 
     static BlockResponse toResponse(BlockRow b) {

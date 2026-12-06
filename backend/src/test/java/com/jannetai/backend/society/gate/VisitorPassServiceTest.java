@@ -6,6 +6,7 @@ import com.jannetai.backend.society.SocietyAlerts;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.audit.SocietyRateLimiter;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
@@ -60,6 +61,7 @@ class VisitorPassServiceTest {
     @Mock SocietyMembershipRepository membershipRepository;
     @Mock UserRepository userRepository;
     @Mock SocietyAlerts alerts;
+    @Mock SocietyRateLimiter rateLimiter;
 
     VisitorPassService service;
 
@@ -67,7 +69,7 @@ class VisitorPassServiceTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         service = new VisitorPassService(societyJdbc, store, new GateAccess(membershipRepository, userRepository),
-                gateService, alerts);
+                gateService, alerts, rateLimiter);
         when(societyJdbc.current()).thenReturn(db);
         when(societyJdbc.inTransaction(any())).thenAnswer(inv ->
                 ((Function<NamedParameterJdbcTemplate, Object>) inv.getArgument(0)).apply(db));

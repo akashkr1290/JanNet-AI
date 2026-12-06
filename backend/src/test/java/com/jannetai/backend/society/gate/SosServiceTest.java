@@ -6,6 +6,7 @@ import com.jannetai.backend.society.SocietyAlerts;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.audit.SocietyRateLimiter;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
@@ -55,12 +56,14 @@ class SosServiceTest {
     @Mock SocietyMembershipRepository membershipRepository;
     @Mock UserRepository userRepository;
     @Mock SocietyAlerts alerts;
+    @Mock SocietyRateLimiter rateLimiter;
 
     SosService service;
 
     @BeforeEach
     void setUp() {
-        service = new SosService(societyJdbc, store, new GateAccess(membershipRepository, userRepository), alerts);
+        service = new SosService(societyJdbc, store, new GateAccess(membershipRepository, userRepository), alerts,
+                rateLimiter);
         when(societyJdbc.current()).thenReturn(db);
         User resident = new User();
         resident.setFullName("Asha Kumari");
