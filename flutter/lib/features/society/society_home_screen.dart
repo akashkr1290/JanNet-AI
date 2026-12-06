@@ -8,6 +8,7 @@ import '../../core/widgets/jan_surfaces.dart';
 import '../auth/auth_api.dart';
 import '../auth/screens/login_screen.dart';
 import 'gate/guard_desk_screen.dart';
+import 'gate/resident_visitors_screen.dart';
 import 'helpdesk/helpdesk_queue_screen.dart';
 import 'helpdesk/helpdesk_workers_screen.dart';
 import 'helpdesk/resident_helpdesk_screen.dart';
@@ -20,7 +21,7 @@ import 'society_units_screen.dart';
 /// Home inside a society. Tabs depend on my roles in this society:
 /// everyone gets Home; the maintenance team and Society Admin get Queue (and
 /// the maintenance team Workers); workers get My jobs; other residents get
-/// Helpdesk (their complaints); guards get Gate (the Society Admin opens the
+/// Helpdesk (their complaints) and Visitors (visitors of their flats); guards get Gate (the Society Admin opens the
 /// gate desk from Home); the Society Admin also gets Flats and Members; an
 /// owner gets Requests (tenant and family requests for their flat); everyone
 /// gets My flats. The community tab comes in the next section.
@@ -113,6 +114,14 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             heading: 'Helpdesk',
             builder: (_) => const ResidentHelpdeskScreen(embedded: true),
           ),
+        if (_resident && !_staff)
+          JanDestination(
+            label: 'Visitors',
+            icon: Icons.door_front_door_outlined,
+            selectedIcon: Icons.door_front_door_rounded,
+            heading: 'Visitors',
+            builder: (_) => const ResidentVisitorsScreen(embedded: true),
+          ),
         if (_session.isAdmin) ...[
           JanDestination(
             label: 'Flats',
@@ -173,9 +182,11 @@ class _SocietyOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = SocietySession.instance;
     final roles = session.roles.map((r) => trs(SocietyRole.label(r))).join(', ');
+    final resident = session.roles.any(SocietyRole.residents.contains);
     return ListView(
       padding: const EdgeInsets.all(JanSpace.md),
       children: [
+        if (resident) const GateWaitingBanner(),
         JanCard(
           child: Row(
             children: [
@@ -258,6 +269,17 @@ class _SocietyOverview extends StatelessWidget {
             onTap: () => session.isAdmin || session.hasRole(SocietyRole.maintenance)
                 ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ResidentHelpdeskScreen()))
                 : onOpenTab('Helpdesk'),
+          ),
+        ],
+        if (resident) ...[
+          const JanSectionHeader(title: 'Visitors'),
+          _Step(
+            icon: Icons.door_front_door_outlined,
+            title: 'Visitors and guests',
+            subtitle: 'Let visitors in, give guests a code in advance and list your vehicles.',
+            onTap: () => session.isAdmin || session.hasRole(SocietyRole.maintenance)
+                ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ResidentVisitorsScreen()))
+                : onOpenTab('Visitors'),
           ),
         ],
         const SizedBox(height: JanSpace.md),
