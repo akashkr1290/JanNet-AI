@@ -55,3 +55,36 @@ class SocietyCategorizeResponse(BaseModel):
     )
     source: CategorySource
     fallback_reason: str | None = None
+
+
+# ---- Gate (Section 4): POST /api/v1/ai/society/plate ----
+
+class PlateStatus(str, Enum):
+    FOUND = "FOUND"
+    NO_PLATE = "NO_PLATE"
+    OCR_UNAVAILABLE = "OCR_UNAVAILABLE"
+    NOT_AN_IMAGE = "NOT_AN_IMAGE"
+
+
+class PlateSource(str, Enum):
+    OCR = "OCR"
+    GEMINI = "GEMINI"
+    NONE = "NONE"
+
+
+class PlateReadRequest(BaseModel):
+    image_base64: str = Field(
+        ..., min_length=1,
+        description="Photo of the vehicle's number plate (JPEG/PNG/WebP), base64; a data: prefix is accepted.",
+    )
+
+
+class PlateReadResponse(BaseModel):
+    status: PlateStatus
+    plate: str | None = Field(
+        default=None, description="Capitals and digits only, e.g. UP32AB1234 (null when not found).",
+    )
+    display: str | None = Field(default=None, description="The plate with spaces, e.g. UP 32 AB 1234.")
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    source: PlateSource
+    raw_text: str | None = Field(default=None, description="What OCR read (at most 200 characters), for checks.")

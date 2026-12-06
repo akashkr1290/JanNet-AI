@@ -88,6 +88,10 @@ class Settings(BaseSettings):
     # Photos from inside homes go to Gemini only when this is true (open team
     # decision on the free tier); false = Gemini reads the text only.
     society_send_photos_to_gemini: bool = False
+    # JanNet Society gate (POST /api/v1/ai/society/plate): when OCR finds no
+    # number plate, ask Gemini. Off by default because the photo may show the
+    # driver (same free-tier concern as home photos).
+    society_plate_gemini_fallback: bool = False
 
     # --- OCR (SRS 21.4) ---
     ocr_enabled: bool = True
