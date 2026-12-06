@@ -40,6 +40,14 @@ public class GateStore {
             LocalDateTime enteredAt, LocalDateTime createdAt) {
     }
 
+    /** A visitor code made by a resident. */
+    public record PassRow(
+            long id, String publicId, String code, String unitPublicId, String unitLabel, long createdByUserId,
+            String createdByName, String guestName, String kind, int guestCount, String vehiclePlate,
+            LocalDateTime validFrom, LocalDateTime validUntil, String status, LocalDateTime usedAt,
+            LocalDateTime createdAt) {
+    }
+
     /** A flat of this society. */
     public record UnitRef(String publicId, String label, boolean active) {
     }
@@ -58,6 +66,17 @@ public class GateStore {
             rs.getString("guard_name"), nullableLong(rs, "decided_by_user_id"), rs.getString("decided_by_name"),
             ts(rs, "decided_at"), rs.getString("guard_note"), ts(rs, "entered_at"), ts(rs, "exited_at"),
             ts(rs, "collected_at"), ts(rs, "created_at"));
+
+    static final String PASS_SELECT = "SELECT pass_id, public_id, code, unit_public_id, unit_label, created_by_user_id, "
+            + "created_by_name, guest_name, kind, guest_count, vehicle_plate, valid_from, valid_until, status, used_at, "
+            + "created_at FROM visitor_passes ";
+
+    static final RowMapper<PassRow> PASS = (rs, i) -> new PassRow(
+            rs.getLong("pass_id"), rs.getString("public_id"), rs.getString("code"), rs.getString("unit_public_id"),
+            rs.getString("unit_label"), rs.getLong("created_by_user_id"), rs.getString("created_by_name"),
+            rs.getString("guest_name"), rs.getString("kind"), rs.getInt("guest_count"), rs.getString("vehicle_plate"),
+            ts(rs, "valid_from"), ts(rs, "valid_until"), rs.getString("status"), ts(rs, "used_at"),
+            ts(rs, "created_at"));
 
     // ---- flats ----
 
@@ -146,6 +165,64 @@ public class GateStore {
         params.addValue("entryId", entryId).addValue("expected", names(expected));
         return db.update("UPDATE gate_entries SET " + setClause
                 + " WHERE entry_id = :entryId AND status IN (:expected)", params) == 1;
+    }
+
+    // ---- visitor codes ----
+
+    public long insertPass(NamedParameterJdbcTemplate db, PassRow p) {
+        KeyHolder keys = new GeneratedKeyHolder();
+        db.update("INSERT INTO visitor_passes (public_id, code, unit_public_id, unit_label, created_by_user_id, "
+                        + "created_by_name, guest_name, kind, guest_count, vehicle_plate, valid_from, valid_until, status, "
+                        + "created_at) VALUES (:publicId, :code, :unit, :unitLabel, :by, :byName, :guest, :kind, :count, "
+                        + ":plate, :from, :until, 'ACTIVE', :now)",
+                new MapSqlParameterSource()
+                        .addValue("publicId", p.publicId()).addValue("code", p.code())
+                        .addValue("unit", p.unitPublicId()).addValue("unitLabel", p.unitLabel())
+                        .addValue("by", p.createdByUserId()).addValue("byName", p.createdByName())
+                        .addValue("guest", p.guestName()).addValue("kind", p.kind())
+                        .addValue("count", p.guestCount()).addValue("plate", p.vehiclePlate())
+                        .addValue("from", p.validFrom()).addValue("until", p.validUntil())
+                        .addValue("now", p.createdAt()),
+                keys, new String[]{"pass_id"});
+        Number key = keys.getKey();
+        if (key == null) {
+            throw new IllegalStateException("No id returned for the new visitor code");
+        }
+        return key.longValue();
+    }
+
+    public Optional<PassRow> findPass(NamedParameterJdbcTemplate db, String publicId) {
+        if (publicId == null || publicId.length() != 36) {
+            return Optional.empty();
+        }
+        return db.query(PASS_SELECT + "WHERE public_id = :id", new MapSqlParameterSource("id", publicId), PASS)
+                .stream().findFirst();
+    }
+
+    /** ACTIVE passes with this code (a code is reused only after the old one ends). */
+    public List<PassRow> activePassesWithCode(NamedParameterJdbcTemplate db, String code) {
+        return db.query(PASS_SELECT + "WHERE code = :code AND status = 'ACTIVE' ORDER BY valid_from",
+                new MapSqlParameterSource("code", code), PASS);
+    }
+
+    /** Passes one person made since a time, newest first. */
+    public List<PassRow> passesBy(NamedParameterJdbcTemplate db, long userId, LocalDateTime since, int limit) {
+        return db.query(PASS_SELECT + "WHERE created_by_user_id = :userId AND created_at >= :since "
+                        + "ORDER BY created_at DESC, pass_id DESC LIMIT :limit",
+                new MapSqlParameterSource("userId", userId).addValue("since", since).addValue("limit", limit), PASS);
+    }
+
+    public int countActivePassesBy(NamedParameterJdbcTemplate db, long userId) {
+        Integer n = db.queryForObject("SELECT COUNT(*) FROM visitor_passes WHERE created_by_user_id = :userId "
+                + "AND status = 'ACTIVE'", new MapSqlParameterSource("userId", userId), Integer.class);
+        return n == null ? 0 : n;
+    }
+
+    /** Changes a pass only if it is still ACTIVE (so a code is used once). {@code setClause} is a service constant. */
+    public boolean updateActivePass(NamedParameterJdbcTemplate db, long passId, String setClause, MapSqlParameterSource params) {
+        params.addValue("passId", passId);
+        return db.update("UPDATE visitor_passes SET " + setClause
+                + " WHERE pass_id = :passId AND status = 'ACTIVE'", params) == 1;
     }
 
     // ---- helpers ----
