@@ -1,0 +1,452 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../../core/api/api_client.dart';
+import '../../core/api/api_exception.dart';
+
+/// JanNet Society: roles a person can hold inside a society (backend SocietyRole).
+class SocietyRole {
+  static const admin = 'SOCIETY_ADMIN';
+  static const maintenance = 'MAINTENANCE';
+  static const worker = 'WORKER';
+  static const guard = 'GUARD';
+  static const owner = 'OWNER';
+  static const tenant = 'TENANT';
+  static const family = 'FAMILY';
+
+  static const residents = [owner, tenant, family];
+  static const staff = [admin, maintenance, worker, guard];
+
+  /// English label; the Text widget translates it.
+  static String label(String role) => switch (role) {
+        admin => 'Society Admin',
+        maintenance => 'Maintenance',
+        worker => 'Worker',
+        guard => 'Guard',
+        owner => 'Owner',
+        tenant => 'Tenant',
+        family => 'Family member',
+        _ => role,
+      };
+}
+
+/// One of my memberships or join requests (GET /societies/mine).
+class SocietyMembership {
+  final String membershipId;
+  final String societyId;
+  final String societyName;
+  final String societyStatus;
+  final String role;
+  final String status;
+  final String? unitLabel;
+  final String? unitId;
+
+  const SocietyMembership({
+    required this.membershipId,
+    required this.societyId,
+    required this.societyName,
+    required this.societyStatus,
+    required this.role,
+    required this.status,
+    this.unitLabel,
+    this.unitId,
+  });
+
+  bool get isApproved => status == 'APPROVED';
+  bool get isPending => status == 'PENDING';
+  bool get societyActive => societyStatus == 'ACTIVE';
+
+  factory SocietyMembership.fromJson(Map<String, dynamic> json) => SocietyMembership(
+        membershipId: json['membershipId'] as String? ?? '',
+        societyId: json['societyId'] as String? ?? '',
+        societyName: json['societyName'] as String? ?? '',
+        societyStatus: json['societyStatus'] as String? ?? '',
+        role: json['role'] as String? ?? '',
+        status: json['status'] as String? ?? '',
+        unitLabel: json['unitLabel'] as String?,
+        unitId: json['unitId'] as String?,
+      );
+}
+
+/// A society I can enter: one society, with all my approved roles in it.
+class EnterableSociety {
+  final String societyId;
+  final String name;
+  final List<String> roles;
+
+  const EnterableSociety({required this.societyId, required this.name, required this.roles});
+
+  /// Groups approved memberships of ACTIVE societies by society.
+  static List<EnterableSociety> fromMemberships(List<SocietyMembership> memberships) {
+    final byId = <String, EnterableSociety>{};
+    for (final m in memberships) {
+      if (!m.isApproved || !m.societyActive) continue;
+      final existing = byId[m.societyId];
+      byId[m.societyId] = EnterableSociety(
+        societyId: m.societyId,
+        name: m.societyName,
+        roles: [...?existing?.roles, if (!(existing?.roles.contains(m.role) ?? false)) m.role],
+      );
+    }
+    return byId.values.toList();
+  }
+}
+
+class SocietySearchResult {
+  final String societyId;
+  final String name;
+  final String? city;
+  final String? state;
+  final String? pincode;
+
+  const SocietySearchResult({required this.societyId, required this.name, this.city, this.state, this.pincode});
+
+  String get place => [city, state, pincode].whereType<String>().where((s) => s.isNotEmpty).join(', ');
+
+  factory SocietySearchResult.fromJson(Map<String, dynamic> json) => SocietySearchResult(
+        societyId: json['societyId'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        city: json['city'] as String?,
+        state: json['state'] as String?,
+        pincode: json['pincode'] as String?,
+      );
+}
+
+class UnitOption {
+  final String unitId;
+  final String label;
+  final String? blockName;
+  final String? unitType;
+  final int? floor;
+
+  const UnitOption({required this.unitId, required this.label, this.blockName, this.unitType, this.floor});
+
+  factory UnitOption.fromJson(Map<String, dynamic> json) => UnitOption(
+        unitId: (json['unitId'] as String?) ?? '',
+        label: json['label'] as String? ?? '',
+        blockName: (json['blockName'] as String?),
+        unitType: json['unitType'] as String?,
+        floor: (json['floor'] as num?)?.toInt(),
+      );
+}
+
+class BlockInfo {
+  final String blockId;
+  final String name;
+  final String kind;
+  final int unitCount;
+
+  const BlockInfo({required this.blockId, required this.name, required this.kind, required this.unitCount});
+
+  factory BlockInfo.fromJson(Map<String, dynamic> json) => BlockInfo(
+        blockId: json['blockId'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        kind: json['kind'] as String? ?? 'TOWER',
+        unitCount: (json['unitCount'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class BulkUnitsResult {
+  final int created;
+  final int skipped;
+  final int blocksCreated;
+  final List<String> errors;
+
+  const BulkUnitsResult({required this.created, required this.skipped, required this.blocksCreated, required this.errors});
+
+  factory BulkUnitsResult.fromJson(Map<String, dynamic> json) => BulkUnitsResult(
+        created: (json['created'] as num?)?.toInt() ?? 0,
+        skipped: (json['skipped'] as num?)?.toInt() ?? 0,
+        blocksCreated: (json['blocksCreated'] as num?)?.toInt() ?? 0,
+        errors: (json['errors'] as List?)?.cast<String>() ?? const [],
+      );
+}
+
+class MemberInfo {
+  final String membershipId;
+  final int? userId;
+  final String fullName;
+  final String? mobileLast4;
+  final String role;
+  final String status;
+  final String? unitLabel;
+
+  const MemberInfo({
+    required this.membershipId,
+    this.userId,
+    required this.fullName,
+    this.mobileLast4,
+    required this.role,
+    required this.status,
+    this.unitLabel,
+  });
+
+  factory MemberInfo.fromJson(Map<String, dynamic> json) => MemberInfo(
+        membershipId: json['membershipId'] as String? ?? '',
+        userId: (json['userId'] as num?)?.toInt(),
+        fullName: json['fullName'] as String? ?? '',
+        mobileLast4: json['mobileLast4'] as String?,
+        role: json['role'] as String? ?? '',
+        status: json['status'] as String? ?? '',
+        unitLabel: json['unitLabel'] as String?,
+      );
+}
+
+class SocietyInfo {
+  final String societyId;
+  final String name;
+  final String slug;
+  final String status;
+  final String? city;
+
+  const SocietyInfo({required this.societyId, required this.name, required this.slug, required this.status, this.city});
+
+  factory SocietyInfo.fromJson(Map<String, dynamic> json) => SocietyInfo(
+        societyId: json['societyId'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        slug: json['slug'] as String? ?? '',
+        status: json['status'] as String? ?? '',
+        city: json['city'] as String?,
+      );
+}
+
+/// Preview of the unit generator, same rule as the backend's UnitLabelGenerator:
+/// floors give prefix + floor + 2-digit number (floor 0 is G), series give prefix + number.
+class UnitLabelPreview {
+  static List<String> floors(String prefix, int fromFloor, int toFloor, int perFloor) {
+    final labels = <String>[];
+    for (var f = fromFloor; f <= toFloor; f++) {
+      for (var n = 1; n <= perFloor; n++) {
+        labels.add('$prefix${f == 0 ? 'G' : f}${n.toString().padLeft(2, '0')}');
+      }
+    }
+    return labels;
+  }
+
+  static List<String> series(String prefix, int start, int end) =>
+      [for (var n = start; n <= end; n++) '$prefix$n'];
+}
+
+/// The society the app is working in, with its society token. The token is
+/// kept in memory; the society id and the last Public/Society choice are kept
+/// on the device so the app can open the same mode next time.
+class SocietySession {
+  SocietySession._();
+  static final SocietySession instance = SocietySession._();
+
+  static const _modeKey = 'jannet_mode';
+  static const _societyKey = 'jannet_society_id';
+  static const modePublic = 'PUBLIC';
+  static const modeSociety = 'SOCIETY';
+
+  final _storage = const FlutterSecureStorage();
+
+  String? societyId;
+  String? societyName;
+  List<String> roles = const [];
+  String? _token;
+
+  bool hasRole(String role) => roles.contains(role);
+  bool get isAdmin => hasRole(SocietyRole.admin);
+  bool get isOwner => hasRole(SocietyRole.owner);
+
+  Future<String?> get lastMode => _storage.read(key: _modeKey);
+  Future<String?> get lastSocietyId => _storage.read(key: _societyKey);
+
+  Future<void> rememberPublic() async {
+    clear();
+    await _storage.write(key: _modeKey, value: modePublic);
+  }
+
+  Future<void> _remember(String id) async {
+    await _storage.write(key: _modeKey, value: modeSociety);
+    await _storage.write(key: _societyKey, value: id);
+  }
+
+  /// On logout: forget the society and the last mode, so the next person
+  /// to sign in on this device starts from the picker.
+  Future<void> forget() async {
+    clear();
+    await _storage.delete(key: _modeKey);
+    await _storage.delete(key: _societyKey);
+  }
+
+  void clear() {
+    societyId = null;
+    societyName = null;
+    roles = const [];
+    _token = null;
+  }
+}
+
+/// Calls for JanNet Society. Calls "inside a society" carry the society token
+/// and enter the society again once if it has expired.
+class SocietyApi {
+  SocietyApi._();
+  static final SocietyApi instance = SocietyApi._();
+
+  final ApiClient _api = ApiClient.instance;
+  final SocietySession _session = SocietySession.instance;
+
+  // ---- before entering a society (normal login token) ----
+
+  Future<List<SocietyMembership>> mine() async {
+    final json = await _api.get('/societies/mine') as List<dynamic>;
+    return json.map((e) => SocietyMembership.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<List<SocietySearchResult>> search(String query) async {
+    final json = await _api.get('/societies/search', query: {'q': query}) as List<dynamic>;
+    return json.map((e) => SocietySearchResult.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<List<UnitOption>> joinableUnits(String societyId, String query) async {
+    final json = await _api.get('/societies/$societyId/units', query: {'q': query}) as List<dynamic>;
+    return json.map((e) => UnitOption.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<SocietyMembership> join(String societyId, String unitId, String role) async {
+    final json = await _api.post('/societies/$societyId/join', body: {'unitId': unitId, 'role': role});
+    return SocietyMembership.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<void> cancelRequest(String membershipId) async {
+    await _api.post('/societies/memberships/$membershipId/cancel');
+  }
+
+  /// Enters a society: gets its token and remembers it as the last choice.
+  Future<void> enter(String societyId) async {
+    final json = await _api.post('/societies/$societyId/enter') as Map<String, dynamic>;
+    _session
+      ..societyId = json['societyId'] as String? ?? societyId
+      ..societyName = json['societyName'] as String?
+      ..roles = (json['roles'] as List?)?.cast<String>() ?? const []
+      .._token = json['accessToken'] as String?;
+    await _session._remember(societyId);
+  }
+
+  // ---- inside the current society (society token) ----
+
+  Future<List<BlockInfo>> blocks() async {
+    final json = await _inside((t) => _api.get('/society/blocks', bearer: t)) as List<dynamic>;
+    return json.map((e) => BlockInfo.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> createBlock(String name, String kind) async {
+    await _inside((t) => _api.post('/society/blocks', body: {'name': name, 'kind': kind}, bearer: t));
+  }
+
+  Future<List<UnitOption>> units({String? blockId, String? query}) async {
+    final json = await _inside(
+        (t) => _api.get('/society/units', query: {'blockId': blockId, 'q': query}, bearer: t)) as List<dynamic>;
+    return json.map((e) => UnitOption.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<BulkUnitsResult> generateFloors({
+    String? blockId,
+    required String prefix,
+    required int fromFloor,
+    required int toFloor,
+    required int unitsPerFloor,
+  }) async {
+    final json = await _inside((t) => _api.post('/society/units/generate', bearer: t, body: {
+          'mode': 'FLOORS',
+          'blockId': blockId,
+          'prefix': prefix,
+          'fromFloor': fromFloor,
+          'toFloor': toFloor,
+          'unitsPerFloor': unitsPerFloor,
+          'unitType': 'FLAT',
+        }));
+    return BulkUnitsResult.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<BulkUnitsResult> generateSeries({
+    String? blockId,
+    required String prefix,
+    required int startNumber,
+    required int endNumber,
+    required String unitType,
+  }) async {
+    final json = await _inside((t) => _api.post('/society/units/generate', bearer: t, body: {
+          'mode': 'SERIES',
+          'blockId': blockId,
+          'prefix': prefix,
+          'startNumber': startNumber,
+          'endNumber': endNumber,
+          'unitType': unitType,
+        }));
+    return BulkUnitsResult.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<BulkUnitsResult> importCsv(String csv) async {
+    final json = await _inside((t) => _api.post('/society/units/import', body: {'csv': csv}, bearer: t));
+    return BulkUnitsResult.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<List<MemberInfo>> members(String status) async {
+    final json = await _inside((t) => _api.get('/society/members', query: {'status': status}, bearer: t))
+        as List<dynamic>;
+    return json.map((e) => MemberInfo.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> approve(String membershipId) =>
+      _inside((t) => _api.post('/society/members/$membershipId/approve', bearer: t));
+
+  Future<void> reject(String membershipId) =>
+      _inside((t) => _api.post('/society/members/$membershipId/reject', bearer: t));
+
+  Future<void> remove(String membershipId) =>
+      _inside((t) => _api.post('/society/members/$membershipId/remove', bearer: t));
+
+  Future<void> addStaff(String mobileNumber, String role) => _inside(
+      (t) => _api.post('/society/members/staff', body: {'mobileNumber': mobileNumber, 'role': role}, bearer: t));
+
+  // ---- Super Admin ----
+
+  Future<List<SocietyInfo>> adminList() async {
+    final json = await _api.get('/admin/societies') as List<dynamic>;
+    return json.map((e) => SocietyInfo.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<SocietyInfo> adminCreate({
+    required String name,
+    required String slug,
+    String? city,
+    String? state,
+    String? pincode,
+  }) async {
+    final json = await _api.post('/admin/societies', body: {
+      'name': name,
+      'slug': slug,
+      if (city != null && city.isNotEmpty) 'city': city,
+      if (state != null && state.isNotEmpty) 'state': state,
+      if (pincode != null && pincode.isNotEmpty) 'pincode': pincode,
+    });
+    return SocietyInfo.fromJson(json as Map<String, dynamic>);
+  }
+
+  Future<void> adminAddSocietyAdmin(String societyId, int userId) async {
+    await _api.post('/admin/societies/$societyId/admins', body: {'userId': userId});
+  }
+
+  /// For other society features (helpdesk, gate): runs [call] with the
+  /// current society token, entering the society again once on 401.
+  Future<dynamic> inSociety(Future<dynamic> Function(String token) call) => _inside(call);
+
+  /// Runs a society call with the society token; on 401 enters the society
+  /// again once (token expired) and retries.
+  Future<dynamic> _inside(Future<dynamic> Function(String token) call) async {
+    final id = _session.societyId;
+    if (id == null) {
+      throw ApiException(status: 403, error: 'NO_SOCIETY', message: 'Enter a society first');
+    }
+    if (_session._token == null) await enter(id);
+    try {
+      return await call(_session._token!);
+    } on ApiException catch (e) {
+      if (e.status != 401) rethrow;
+      await enter(id);
+      return call(_session._token!);
+    }
+  }
+}

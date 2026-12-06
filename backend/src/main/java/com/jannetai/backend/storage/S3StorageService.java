@@ -8,6 +8,7 @@ import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -97,6 +98,16 @@ public class S3StorageService implements StorageService {
             return s3Client.getObjectAsBytes(request).asByteArray();
         } catch (S3Exception e) {
             throw new StorageException("Failed to read object from S3 at " + storageKey, e);
+        }
+    }
+
+    /** Needs s3:DeleteObject on the bucket (S3 answers success for a key that is already gone). */
+    @Override
+    public void delete(String storageKey) {
+        try {
+            s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(storageKey).build());
+        } catch (S3Exception e) {
+            throw new StorageException("Failed to delete object from S3 at " + storageKey, e);
         }
     }
 

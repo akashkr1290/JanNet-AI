@@ -10,6 +10,7 @@ import '../../dashboard/screens/citizen_dashboard_screen.dart';
 import '../../dashboard/screens/community_heatmap_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
 import '../../settings/screens/personal_settings_screen.dart';
+import '../../society/mode_picker_screen.dart';
 import '../pending_submission_sync.dart';
 import 'complaint_list_screen.dart';
 import 'complaint_submission_screen.dart';
@@ -59,6 +60,9 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
     );
   }
 
+  void _openSocietyPicker() => Navigator.of(context)
+      .pushReplacement(MaterialPageRoute(builder: (_) => const ModePickerScreen()));
+
   void _openNotifications() =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
 
@@ -94,6 +98,8 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
             onPressed: _openAssistant,
           ),
           actions: [
+            // JanNet Society: switch to a society (or join one).
+            JanShellAction(icon: Icons.apartment_outlined, tooltip: trs('My society'), onPressed: _openSocietyPicker),
             JanShellAction(icon: Icons.notifications_outlined, tooltip: trs('Notifications'), onPressed: _openNotifications),
             JanShellAction(icon: Icons.settings_outlined, tooltip: trs(AppStrings.of('nav_settings')), onPressed: _openSettings),
           ],

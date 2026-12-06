@@ -1,0 +1,59 @@
+package com.jannetai.backend.society.web;
+
+import com.jannetai.backend.society.SocietyMemberService;
+import com.jannetai.backend.society.dto.AddStaffRequest;
+import com.jannetai.backend.society.dto.MemberResponse;
+import com.jannetai.backend.society.entity.MembershipStatus;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/** Inside the current society: join requests and members (Society Admin; owners for their own flats). */
+@RestController
+@RequestMapping("/api/v1/society/members")
+@Tag(name = "Society members", description = "JanNet Society: join requests and members")
+public class SocietyMemberController {
+
+    private final SocietyMemberService memberService;
+
+    public SocietyMemberController(SocietyMemberService memberService) {
+        this.memberService = memberService;
+    }
+
+    @GetMapping
+    public List<MemberResponse> list(@RequestParam(value = "status", required = false) MembershipStatus status) {
+        return memberService.list(status);
+    }
+
+    @PostMapping("/{membershipId}/approve")
+    public MemberResponse approve(@PathVariable String membershipId) {
+        return memberService.approve(membershipId);
+    }
+
+    @PostMapping("/{membershipId}/reject")
+    public MemberResponse reject(@PathVariable String membershipId) {
+        return memberService.reject(membershipId);
+    }
+
+    /** Society Admin gives an existing JanNet account a staff role (by mobile number). */
+    @PostMapping("/staff")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MemberResponse addStaff(@Valid @RequestBody AddStaffRequest request) {
+        return memberService.addStaff(request);
+    }
+
+    @PostMapping("/{membershipId}/remove")
+    public MemberResponse remove(@PathVariable String membershipId) {
+        return memberService.remove(membershipId);
+    }
+}
