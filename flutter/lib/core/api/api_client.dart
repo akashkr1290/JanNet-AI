@@ -84,6 +84,11 @@ class ApiClient {
         ));
   }
 
+  /// JanNet Society: DELETE (e.g. remove a vehicle), optionally with a society token.
+  Future<dynamic> delete(String path, {String? bearer}) async {
+    return _send(() async => _http.delete(_uri(path), headers: await _authHeaders(bearer: bearer)));
+  }
+
   /// Multipart POST - used by complaint creation (photo + form fields).
   /// [fields] values are stringified as-is; [photo] is attached as `photo`.
   /// Post-UI gap fix: the photo is sent as bytes with its real content type
