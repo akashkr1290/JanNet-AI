@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import time
+from datetime import datetime, timedelta, timezone
 
 import cv2
 import numpy as np
@@ -328,10 +329,13 @@ class TestBackendWireContract:
 
     def test_duplicate_check_with_backend_auto_merge_threshold(self):
         img = _b64(_checkerboard(640, 480))
+        # A day old, so the candidate stays inside the duplicate time window
+        # whenever the test runs (a fixed date aged out of it).
+        created_at = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S")
         body = {
             "complaint_id": 1, "image_base64": img, "latitude": 12.9716, "longitude": 77.5946,
             "candidates": [{"complaint_id": 2, "reference_number": "JN-2", "image_base64": img,
-                            "latitude": 12.97162, "longitude": 77.59461, "created_at": "2026-09-25T10:00:00"}],
+                            "latitude": 12.97162, "longitude": 77.59461, "created_at": created_at}],
             "auto_merge_threshold": 70.0,
         }
         r = client.post("/api/v1/ai/duplicate-check", json=body, headers=AUTH)
