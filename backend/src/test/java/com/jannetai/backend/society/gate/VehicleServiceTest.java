@@ -39,6 +39,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -196,8 +197,9 @@ class VehicleServiceTest {
         when(aiServiceClient.readNumberPlate(anyString())).thenThrow(new AiServiceCallException("AI_SERVICE_UNREACHABLE", "down", null));
         assertThat(service.readPlate(photo).readStatus()).isEqualTo("UNAVAILABLE");
 
-        when(aiServiceClient.readNumberPlate(anyString())).thenReturn(
-                new AiPlateReadResult("NO_PLATE", null, null, 0, "NONE", null));
+        // doReturn, not when(...): calling the mock inside when() would hit the throwing stub above.
+        doReturn(new AiPlateReadResult("NO_PLATE", null, null, 0, "NONE", null))
+                .when(aiServiceClient).readNumberPlate(anyString());
         assertThat(service.readPlate(photo).readStatus()).isEqualTo("NO_PLATE");
 
         aiProperties.setEnabled(false);
