@@ -1,0 +1,15 @@
+# Secret scanning (Section 7). The default gitleaks rules, minus places that
+# hold only placeholders or test-only values.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures and documented placeholders"
+paths = [
+  '''backend/src/test/''',
+  '''ai-service/tests/''',
+  '''flutter/test/''',
+  '''(^|/)\.env\.example$''',
+  '''postman/''',
+  '''docs/''',
+]
