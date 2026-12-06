@@ -9,6 +9,7 @@ import '../auth/auth_api.dart';
 import '../auth/screens/login_screen.dart';
 import 'gate/guard_desk_screen.dart';
 import 'gate/resident_visitors_screen.dart';
+import 'gate/sos_screen.dart';
 import 'helpdesk/helpdesk_queue_screen.dart';
 import 'helpdesk/helpdesk_workers_screen.dart';
 import 'helpdesk/resident_helpdesk_screen.dart';
@@ -166,6 +167,11 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
       onDestinationSelected: (i) => setState(() => _tab = i),
       onLogout: _logout,
       actions: [
+        JanShellAction(
+          icon: Icons.sos_rounded,
+          tooltip: trs('SOS'),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SosScreen())),
+        ),
         JanShellAction(icon: Icons.swap_horiz_rounded, tooltip: trs('Switch to Public or another society'), onPressed: _switchMode),
       ],
       destinations: destinations,

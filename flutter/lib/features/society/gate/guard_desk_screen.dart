@@ -7,6 +7,7 @@ import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
+import 'blocklist_screen.dart';
 import 'gate_api.dart';
 import 'gate_sheets.dart';
 import 'gate_widgets.dart';
@@ -229,6 +230,11 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
                   onPressed: _busy ? null : _todayPdf,
                   icon: const Icon(Icons.picture_as_pdf_outlined),
                   label: const Text("Today's PDF"),
+                ),
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlocklistScreen())),
+                  icon: const Icon(Icons.block_rounded),
+                  label: const Text('Block list'),
                 ),
               ],
             ),
