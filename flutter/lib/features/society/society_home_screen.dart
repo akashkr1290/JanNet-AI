@@ -7,6 +7,7 @@ import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
 import '../auth/auth_api.dart';
 import '../auth/screens/login_screen.dart';
+import 'gate/guard_desk_screen.dart';
 import 'helpdesk/helpdesk_queue_screen.dart';
 import 'helpdesk/helpdesk_workers_screen.dart';
 import 'helpdesk/resident_helpdesk_screen.dart';
@@ -19,9 +20,10 @@ import 'society_units_screen.dart';
 /// Home inside a society. Tabs depend on my roles in this society:
 /// everyone gets Home; the maintenance team and Society Admin get Queue (and
 /// the maintenance team Workers); workers get My jobs; other residents get
-/// Helpdesk (their complaints); the Society Admin also gets Flats and Members; an owner gets Requests (tenant and family
-/// requests for their flat); everyone gets My flats. Gate and community tabs
-/// come in the next sections.
+/// Helpdesk (their complaints); guards get Gate (the Society Admin opens the
+/// gate desk from Home); the Society Admin also gets Flats and Members; an
+/// owner gets Requests (tenant and family requests for their flat); everyone
+/// gets My flats. The community tab comes in the next section.
 class SocietyHomeScreen extends StatefulWidget {
   const SocietyHomeScreen({super.key});
 
@@ -86,6 +88,14 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             selectedIcon: Icons.engineering_rounded,
             heading: 'Workers',
             builder: (_) => const HelpdeskWorkersScreen(embedded: true),
+          ),
+        if (_session.hasRole(SocietyRole.guard))
+          JanDestination(
+            label: 'Gate',
+            icon: Icons.door_front_door_outlined,
+            selectedIcon: Icons.door_front_door_rounded,
+            heading: 'Gate',
+            builder: (_) => const GuardDeskScreen(embedded: true),
           ),
         if (_session.hasRole(SocietyRole.worker))
           JanDestination(
@@ -218,6 +228,17 @@ class _SocietyOverview extends StatelessWidget {
             subtitle: 'Approve the people who live in your flat.',
             onTap: () => onOpenTab('Requests'),
           ),
+        if (session.isAdmin || session.hasRole(SocietyRole.guard)) ...[
+          const JanSectionHeader(title: 'Gate'),
+          _Step(
+            icon: Icons.door_front_door_outlined,
+            title: 'Gate desk',
+            subtitle: 'Log visitors, ask the flat, let in guests with a code and check vehicles.',
+            onTap: () => session.hasRole(SocietyRole.guard)
+                ? onOpenTab('Gate')
+                : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GuardDeskScreen())),
+          ),
+        ],
         if (session.isAdmin || session.hasRole(SocietyRole.maintenance)) ...[
           const JanSectionHeader(title: 'Helpdesk'),
           _Step(
@@ -240,9 +261,7 @@ class _SocietyOverview extends StatelessWidget {
           ),
         ],
         const SizedBox(height: JanSpace.md),
-        const JanBanner(
-          message: 'Visitor approval at the gate and the community board are coming in the next updates.',
-        ),
+        const JanBanner(message: 'The community board is coming in the next update.'),
       ],
     );
   }
