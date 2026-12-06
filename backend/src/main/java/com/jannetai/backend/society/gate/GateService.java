@@ -133,9 +133,9 @@ public class GateService {
         }
     }
 
-    /** Why this mobile number or vehicle is blocked, or null (the block list fills this in). */
+    /** Why the Society Admin blocked this mobile number or vehicle, or null. */
     String blockedReason(NamedParameterJdbcTemplate db, String phone, String plate) {
-        return null;
+        return store.matchingBlock(db, phone, plate).map(GateStore.BlockRow::reason).orElse(null);
     }
 
     /** One row: for the guard desk, or a resident of that flat (404 otherwise). */

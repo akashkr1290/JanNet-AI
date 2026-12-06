@@ -54,6 +54,11 @@ public class GateStore {
                              String vehicleType, String note, long addedByUserId, LocalDateTime createdAt) {
     }
 
+    /** A person or vehicle the Society Admin blocked. */
+    public record BlockRow(long id, String publicId, String personName, String phone, String vehiclePlate,
+                           String reason, long addedByUserId, LocalDateTime createdAt) {
+    }
+
     /** A flat of this society. */
     public record UnitRef(String publicId, String label, boolean active) {
     }
@@ -293,6 +298,54 @@ public class GateStore {
         return db.query(ENTRY_SELECT + "WHERE vehicle_plate = :plate AND status = 'INSIDE' "
                         + "ORDER BY created_at DESC, entry_id DESC LIMIT 1",
                 new MapSqlParameterSource("plate", plate), ENTRY).stream().findFirst();
+    }
+
+    // ---- block list ----
+
+    static final RowMapper<BlockRow> BLOCK = (rs, i) -> new BlockRow(
+            rs.getLong("block_id"), rs.getString("public_id"), rs.getString("person_name"), rs.getString("phone"),
+            rs.getString("vehicle_plate"), rs.getString("reason"), rs.getLong("added_by_user_id"),
+            ts(rs, "created_at"));
+
+    static final String BLOCK_SELECT = "SELECT block_id, public_id, person_name, phone, vehicle_plate, reason, "
+            + "added_by_user_id, created_at FROM gate_blocklist ";
+
+    public void insertBlock(NamedParameterJdbcTemplate db, BlockRow b) {
+        db.update("INSERT INTO gate_blocklist (public_id, person_name, phone, vehicle_plate, reason, added_by_user_id, "
+                        + "created_at) VALUES (:publicId, :name, :phone, :plate, :reason, :by, :now)",
+                new MapSqlParameterSource()
+                        .addValue("publicId", b.publicId()).addValue("name", b.personName())
+                        .addValue("phone", b.phone()).addValue("plate", b.vehiclePlate())
+                        .addValue("reason", b.reason()).addValue("by", b.addedByUserId())
+                        .addValue("now", b.createdAt()));
+    }
+
+    public List<BlockRow> activeBlocks(NamedParameterJdbcTemplate db) {
+        return db.query(BLOCK_SELECT + "WHERE is_active = TRUE ORDER BY created_at DESC LIMIT 1000",
+                new MapSqlParameterSource(), BLOCK);
+    }
+
+    public Optional<BlockRow> findActiveBlock(NamedParameterJdbcTemplate db, String publicId) {
+        if (publicId == null || publicId.length() != 36) {
+            return Optional.empty();
+        }
+        return db.query(BLOCK_SELECT + "WHERE public_id = :id AND is_active = TRUE",
+                new MapSqlParameterSource("id", publicId), BLOCK).stream().findFirst();
+    }
+
+    public void removeBlock(NamedParameterJdbcTemplate db, long blockId, LocalDateTime now) {
+        db.update("UPDATE gate_blocklist SET is_active = FALSE, removed_at = :now WHERE block_id = :id",
+                new MapSqlParameterSource("id", blockId).addValue("now", now));
+    }
+
+    /** An active block on this mobile number or vehicle number (either may be null). */
+    public Optional<BlockRow> matchingBlock(NamedParameterJdbcTemplate db, String phone, String plate) {
+        if (phone == null && plate == null) {
+            return Optional.empty();
+        }
+        return db.query(BLOCK_SELECT + "WHERE is_active = TRUE AND ((:phone IS NOT NULL AND phone = :phone) "
+                        + "OR (:plate IS NOT NULL AND vehicle_plate = :plate)) ORDER BY created_at DESC LIMIT 1",
+                new MapSqlParameterSource("phone", phone).addValue("plate", plate), BLOCK).stream().findFirst();
     }
 
     // ---- helpers ----
