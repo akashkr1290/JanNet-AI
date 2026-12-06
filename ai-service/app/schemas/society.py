@@ -88,3 +88,39 @@ class PlateReadResponse(BaseModel):
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     source: PlateSource
     raw_text: str | None = Field(default=None, description="What OCR read (at most 200 characters), for checks.")
+
+
+# --- Community board check (Section 5) ---------------------------------------
+
+
+class ModerationVerdict(str, Enum):
+    ALLOW = "ALLOW"
+    HOLD = "HOLD"
+
+
+class ModerationReason(str, Enum):
+    ABUSE = "ABUSE"
+    THREAT = "THREAT"
+    SPAM = "SPAM"
+    PERSONAL_DATA = "PERSONAL_DATA"
+    SEXUAL = "SEXUAL"
+    HATE = "HATE"
+
+
+class ModerationSource(str, Enum):
+    RULES = "RULES"
+    GEMINI = "GEMINI"
+
+
+class ModerationRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2600,
+                      description="Title and body of a post, or a comment, in any language.")
+
+
+class ModerationResponse(BaseModel):
+    verdict: ModerationVerdict = Field(
+        ..., description="ALLOW = show it now. HOLD = keep it for the Society Admin to review.")
+    reasons: list[ModerationReason] = Field(default_factory=list)
+    note: str | None = Field(default=None, description="Short reason for the Society Admin (at most 200 characters).")
+    source: ModerationSource
+    fallback_reason: str | None = None

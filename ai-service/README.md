@@ -65,12 +65,14 @@ app/
       assistant.py         POST /api/v1/ai/assistant/compose (JanNet Sahayak v1)
       society.py           POST /api/v1/ai/society/categorize (JanNet Society helpdesk)
                            POST /api/v1/ai/society/plate (JanNet Society gate)
+                           POST /api/v1/ai/society/moderate (community board)
       health.py             GET /health (addition, not SRS-named)
   schemas/
     classify.py            ClassifyRequest/ClassifyResponse
     assistant.py           ComposeRequest/ComposeResponse (assistant)
     society.py             SocietyCategorizeRequest/Response (helpdesk category),
-                           PlateReadRequest/Response (gate number plate)
+                           PlateReadRequest/Response (gate number plate),
+                           ModerationRequest/Response (community board)
     common.py               ErrorResponse (SRS 20.6 envelope)
   services/
     preprocessing.py        OpenCV quality gate + normalization (SRS 21.3)
@@ -83,6 +85,8 @@ app/
                              with a keyword fallback (English, Hindi, Hinglish)
     society_plate_service.py   Gate number plate: OCR + Indian plate rules,
                              Gemini only if SOCIETY_PLATE_GEMINI_FALLBACK=true
+    society_moderation_service.py  Community board check: fixed rules, Gemini
+                             second opinion only if SOCIETY_MODERATION_USE_GEMINI=true
     pipeline.py                Orchestration + confidence scoring/routing (SRS 15.4)
   core/
     exceptions.py             Custom errors -> SRS 20.6 error envelope
@@ -144,3 +148,22 @@ PARKING, WATER, OTHER.
   it before saving.
 - Tests: `tests/test_society_plate.py` (the real-OCR test is skipped when
   `tesseract` is not installed).
+
+## JanNet Society community board: post check
+
+`POST /api/v1/ai/society/moderate` (internal API key) takes `{"text"}` (a
+post's title and body, or a comment, at most 2600 characters) and returns
+`{"verdict": "ALLOW"|"HOLD", "reasons": [...], "note", "source":
+"RULES"|"GEMINI", "fallback_reason"}`.
+
+- Fixed rules always run first: abusive words (English, Hindi, Hinglish),
+  threats, spam (many links, link shorteners, money offers, shouting,
+  repeated letters) and ID numbers (Aadhaar, card, PAN). A 10-digit mobile
+  number is fine. Everyday words that are also insults in some contexts
+  (`kutta`, `sala`) are not on the list.
+- When the rules find nothing and `SOCIETY_MODERATION_USE_GEMINI=true`
+  (default off), Gemini reads the text as a second opinion. Any Gemini error
+  keeps the rules' answer, so a post is never lost.
+- HOLD does not delete anything: the backend keeps the post for the Society
+  Admin to approve or hide.
+- Tests: `tests/test_society_moderation.py`.
