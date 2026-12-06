@@ -10745,6 +10745,1239 @@
           "response": []
         }
       ]
+    },
+    {
+      "name": "23. JanNet Society gate (Section 4)",
+      "description": "Gate register, visitor approvals, visitor codes, residents' vehicles, block list, daily PDF and SOS. Every request (except opening a PDF link) needs the society token from 'Enter society'. See docs/SOCIETY_GATE.md.",
+      "item": [
+        {
+          "name": "Guard desk (guard)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/desk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "desk"
+              ]
+            },
+            "description": "Guard or Society Admin. Waiting (with waitingSeconds; actions.canCallFlat after 2 minutes), inside, parcels at the gate and today's latest rows.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Log a visitor (guard)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "entries"
+              ]
+            },
+            "description": "Guard or Society Admin. kind GUEST, DELIVERY, CAB or SERVICE; visitorName 2-80 characters; visitorPhone optional 10-digit mobile; guestCount 1-20; vehiclePlate optional; vehicleType CAR, BIKE or OTHER; company optional (Swiggy); unitId the flat (GET /society/units?q=A-101); photo optional JPEG/PNG/WebP up to 5 MB. The flat's residents are alerted. Copy entryId into {{gateEntryId}}. 409 if the number or vehicle is blocked.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "kind",
+                  "value": "DELIVERY",
+                  "type": "text"
+                },
+                {
+                  "key": "visitorName",
+                  "value": "Ravi",
+                  "type": "text"
+                },
+                {
+                  "key": "visitorPhone",
+                  "value": "9123456780",
+                  "type": "text"
+                },
+                {
+                  "key": "guestCount",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "vehiclePlate",
+                  "value": "UP32AB1234",
+                  "type": "text"
+                },
+                {
+                  "key": "vehicleType",
+                  "value": "BIKE",
+                  "type": "text"
+                },
+                {
+                  "key": "company",
+                  "value": "Swiggy",
+                  "type": "text"
+                },
+                {
+                  "key": "unitId",
+                  "value": "{{unitId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Waiting for my flats (resident)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/waiting",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "waiting"
+              ]
+            },
+            "description": "Resident. Visitors waiting at the gate for my flats (the app checks every few seconds).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Approve or deny (resident)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/entries/{{gateEntryId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "entries",
+                "{{gateEntryId}}",
+                "decision"
+              ]
+            },
+            "description": "Resident of that flat. decision APPROVE, DENY or LEAVE_AT_GATE (deliveries). 409 if someone already answered.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"APPROVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Flat's numbers (guard)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/entries/{{gateEntryId}}/contacts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "entries",
+                "{{gateEntryId}}",
+                "contacts"
+              ]
+            },
+            "description": "Guard or Society Admin, only while the visitor is WAITING: residents' names and mobile numbers to phone.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Decide after a call (guard)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/entries/{{gateEntryId}}/guard-decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "entries",
+                "{{gateEntryId}}",
+                "guard-decision"
+              ]
+            },
+            "description": "Guard or Society Admin, while WAITING. decision LET_IN (note required: who agreed), TURN_AWAY or KEEP_PARCEL (deliveries).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"LET_IN\",\n  \"note\": \"Mrs Asha said yes on the phone\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Entry detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/entries/{{gateEntryId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "entries",
+                "{{gateEntryId}}"
+              ]
+            },
+            "description": "Guard desk, or a resident of that flat (404 for others).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Mark exit (guard)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/entries/{{gateEntryId}}/exit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "entries",
+                "{{gateEntryId}}",
+                "exit"
+              ]
+            },
+            "description": "Guard or Society Admin. INSIDE -> LEFT.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Parcel collected (guard)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/entries/{{gateEntryId}}/collected",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "entries",
+                "{{gateEntryId}}",
+                "collected"
+              ]
+            },
+            "description": "Guard or Society Admin. PARCEL_AT_GATE -> PARCEL_COLLECTED.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My visitors (resident)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/my-visitors?days=7",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "my-visitors"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "7"
+                }
+              ]
+            },
+            "description": "Resident. Everyone who came to my flats in the last days (1-30, default 7).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register of a day (guard)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/register?date=2026-12-06",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "register"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-06"
+                }
+              ]
+            },
+            "description": "Guard or Society Admin. Indian calendar day (default today), oldest first.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register PDF (guard)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/register.pdf?date=2026-12-06",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "register.pdf"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-06"
+                }
+              ]
+            },
+            "description": "Guard or Society Admin. The day's register as a PDF (Send and Download in Postman). Visitors' mobile numbers are not printed.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register PDF link (guard)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/register/pdf-link?date=2026-12-06",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "register",
+                "pdf-link"
+              ],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "2026-12-06"
+                }
+              ]
+            },
+            "description": "Guard or Society Admin. A one-time link (5 minutes). Copy the token at the end of path into {{gateReportToken}}.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Open PDF link (no login)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/society-reports/{{gateReportToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "society-reports",
+                "{{gateReportToken}}"
+              ]
+            },
+            "description": "No login. Works once, within 5 minutes.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Pre-approve a guest (resident)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/passes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "passes"
+              ]
+            },
+            "description": "Resident of the flat. validFrom in Indian time (optional, default now, at most 30 days ahead); validHours 1-72 (default 12). The answer has the 6-digit code and shareText. Copy passId into {{gatePassId}} and code into {{gatePassCode}}.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitId\": \"{{unitId}}\",\n  \"guestName\": \"Meera\",\n  \"kind\": \"GUEST\",\n  \"guestCount\": 2,\n  \"vehiclePlate\": null,\n  \"validFrom\": \"2026-12-06T18:00:00\",\n  \"validHours\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My codes (resident)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/passes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "passes"
+              ]
+            },
+            "description": "Resident. My codes of the last 30 days, waiting ones first.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel a code (resident)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/passes/{{gatePassId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "passes",
+                "{{gatePassId}}",
+                "cancel"
+              ]
+            },
+            "description": "The resident who made it, until it is used.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Check a code (guard)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/passes/check?code={{gatePassCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "passes",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "{{gatePassCode}}"
+                }
+              ]
+            },
+            "description": "Guard or Society Admin. 404 when the code does not work now (from 30 minutes before its window).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Let in with a code (guard)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/passes/use",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "passes",
+                "use"
+              ]
+            },
+            "description": "Guard or Society Admin. The code is used up; the resident is told. 409 if used twice.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{gatePassCode}}\",\n  \"vehiclePlate\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My vehicles (resident)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/vehicles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "vehicles"
+              ]
+            },
+            "description": "Vehicles of my flats (Society Admin: all).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add a vehicle (resident)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/vehicles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "vehicles"
+              ]
+            },
+            "description": "Resident of the flat. vehicleType CAR, BIKE or OTHER; at most 6 per flat; 409 if the number is already listed. Copy vehicleId into {{gateVehicleId}}.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unitId\": \"{{unitId}}\",\n  \"plate\": \"UP32AB1234\",\n  \"vehicleType\": \"CAR\",\n  \"note\": \"White Swift\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove a vehicle",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/vehicles/{{gateVehicleId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "vehicles",
+                "{{gateVehicleId}}"
+              ]
+            },
+            "description": "A resident of that flat or the Society Admin.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Check a vehicle number (guard)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/vehicles/check?plate=UP32AB1234",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "vehicles",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "plate",
+                  "value": "UP32AB1234"
+                }
+              ]
+            },
+            "description": "Guard or Society Admin. Resident vehicle?, blocked?, inside now (to mark its exit)?",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Read a plate photo (guard)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/vehicles/read-plate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "vehicles",
+                "read-plate"
+              ]
+            },
+            "description": "Guard or Society Admin. photo of the number plate (JPEG/PNG/WebP, 5 MB); ai-service reads it; the photo is not stored. readStatus FOUND, NO_PLATE or UNAVAILABLE.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Resident vehicle in (guard)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/vehicles/enter",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "vehicles",
+                "enter"
+              ]
+            },
+            "description": "Guard or Society Admin. Only a listed resident vehicle; written in the register. Mark its exit with 'Mark exit'.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plate\": \"UP32AB1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Block list (guard)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/blocklist",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "blocklist"
+              ]
+            },
+            "description": "Guard or Society Admin.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Block a number (Society Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/gate/blocklist",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "gate",
+                "blocklist"
+              ]
+            },
+            "description": "Society Admin. A mobile number and/or a vehicle number, with a reason guards will see.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"personName\": \"Raju\",\n  \"phone\": \"9123456780\",\n  \"vehiclePlate\": null,\n  \"reason\": \"Stole a cycle from the parking\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Raise SOS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/sos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "sos"
+              ]
+            },
+            "description": "Any member. Guards and the Society Admin are alerted at once (in-app, and push when configured). Pressing again returns the open alert. Copy alertId into {{sosAlertId}}.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Smoke in the corridor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "SOS alerts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/sos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "sos"
+              ]
+            },
+            "description": "Guards and Society Admin: open and recent alerts; others: their own.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Acknowledge SOS (guard)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/sos/{{sosAlertId}}/acknowledge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "sos",
+                "{{sosAlertId}}",
+                "acknowledge"
+              ]
+            },
+            "description": "Guard or Society Admin. The person who raised it is told help is coming.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Resolve SOS (guard)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/sos/{{sosAlertId}}/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "sos",
+                "{{sosAlertId}}",
+                "resolve"
+              ]
+            },
+            "description": "Guard or Society Admin.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Kitchen smoke, no fire. All fine.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
     }
   ],
   "variable": [
@@ -10891,6 +12124,30 @@
     },
     {
       "key": "societyComplaintId",
+      "value": ""
+    },
+    {
+      "key": "gateEntryId",
+      "value": ""
+    },
+    {
+      "key": "gatePassId",
+      "value": ""
+    },
+    {
+      "key": "gatePassCode",
+      "value": ""
+    },
+    {
+      "key": "gateVehicleId",
+      "value": ""
+    },
+    {
+      "key": "gateReportToken",
+      "value": ""
+    },
+    {
+      "key": "sosAlertId",
       "value": ""
     }
   ]

@@ -8,9 +8,9 @@ Say "CONTINUE" to resume from the first unchecked item.
 | # | Section | Status |
 | --- | --- | --- |
 | 1 | Foundation: per-society database and user, society router, society token, isolation tests | Done (merged to main 3a7d6d0) |
-| 2 | Society onboarding: blocks/units generator and CSV, join request and approval, Public/Society picker | Patches ready (14 commits), applied together with Section 3 |
-| 3 | Helpdesk complaints: AI category, maintenance queue, worker assignment, close/reopen, time limits (Figma UI) | Patches ready (17 commits) |
-| 4 | Gate and visitors | Not started |
+| 2 | Society onboarding: blocks/units generator and CSV, join request and approval, Public/Society picker | Patches ready (14 commits), applied together with Sections 3 and 4 |
+| 3 | Helpdesk complaints: AI category, maintenance queue, worker assignment, close/reopen, time limits (Figma UI) | Patches ready (17 commits), applied together with Sections 2 and 4 |
+| 4 | Gate and visitors: visitor approval, phone-call fallback, visitor codes, resident vehicles and plate reading, block list, SOS, daily PDF, push, 90-day clean-up (Figma UI) | Patches ready (18 commits), applied together with Sections 2 and 3 |
 | 5 | Workers and community | Not started |
 | 6 | Oracle Cloud hosting | Not started |
 | 7 | Security hardening and pilot launch | Not started |
@@ -76,6 +76,32 @@ Applied together with Section 2. Apply order: Shivangi, Nandini, Akash, Sonu
 | 16 | flutter: workers see their jobs and mark them fixed | Sonu | [ ] | [ ] |
 | 17 | flutter: helpdesk text in six Indian languages | Sonu | [ ] | [ ] |
 
+## Section 4 commits
+
+Applied together with Sections 2 and 3. Apply order: Shivangi, Nandini, Akash,
+Sonu (one patch file each, Section 2, 3 and 4 commits combined).
+
+| # | Commit | Owner | Applied | Tests on laptop |
+| --- | --- | --- | --- | --- |
+| 01 | db: gate tables in every society database (society V3) | Shivangi | [ ] | [ ] |
+| 02 | ai: read vehicle number plates for the society gate | Nandini | [ ] | [ ] |
+| 03 | backend: ai-service client for number plates | Akash | [ ] | [ ] |
+| 04 | backend: phone push for urgent society alerts | Akash | [ ] | [ ] |
+| 05 | backend: guard logs visitors and the flat approves or denies | Akash | [ ] | [ ] |
+| 06 | backend: residents pre-approve guests with one-time codes | Akash | [ ] | [ ] |
+| 07 | backend: residents' own vehicles and number plates at the gate | Akash | [ ] | [ ] |
+| 08 | backend: Society Admin block list at the gate | Akash | [ ] | [ ] |
+| 09 | backend: SOS button alerts guards and the Society Admin | Akash | [ ] | [ ] |
+| 10 | backend: daily gate register PDF | Akash | [ ] | [ ] |
+| 11 | backend: gate clean-up: unanswered visitors, ended codes and 90-day deletion | Akash | [ ] | [ ] |
+| 12 | test: gate SQL against a real society database | Akash | [ ] | [ ] |
+| 13 | docs: society gate guide, Postman requests and progress | Akash | [ ] | [ ] |
+| 14 | flutter: gate API client and models | Sonu | [ ] | [ ] |
+| 15 | flutter: guard desk: log visitors, call the flat, codes and vehicles | Sonu | [ ] | [ ] |
+| 16 | flutter: residents let visitors in, pre-approve guests and list vehicles | Sonu | [ ] | [ ] |
+| 17 | flutter: SOS button and gate block list | Sonu | [ ] | [ ] |
+| 18 | flutter: gate text in six Indian languages | Sonu | [ ] | [ ] |
+
 ## Decisions in force (team may change)
 
 - One server; one database and one MySQL user per society.
@@ -86,11 +112,15 @@ Applied together with Section 2. Apply order: Shivangi, Nandini, Akash, Sonu
 - UI: Figma file "JanNet Society - App screens" (team "jennet ai", Starter plan: about 20 Figma tool calls a month); Flutter follows it with the JanNet tokens.
 - Helpdesk: home photos are not sent to Gemini unless SOCIETY_SEND_PHOTOS_TO_GEMINI=true; photos only (no video) in Section 3.
 - Helpdesk: fixed complaints close automatically after 3 days; a complaint can be reopened at most 3 times.
-- Helpdesk notifications are in-app only (push comes with the gate in Section 4).
+- Helpdesk notifications are in-app only.
+- Gate: visitor alerts and SOS are in-app plus push (Firebase, when configured on the server). The app does not register Firebase devices yet; it checks for waiting visitors every few seconds while open, and the guard phones the flat after 2 minutes.
+- Gate: no ID card scans; one optional visitor photo; register rows, photos, used codes and resolved SOS alerts are deleted after 90 days; residents never see a visitor's mobile number.
+- Gate: plate photos are read by Tesseract OCR and never stored; Gemini reads plates only if SOCIETY_PLATE_GEMINI_FALLBACK=true.
+- Gate: offline guard phone (store and sync later) and daily help attendance are not in Section 4 (daily help comes with workers in Section 5).
 
 ## Next
 
-Apply Sections 2 and 3 together; merge after backend tests, ai-service tests,
-`flutter analyze` and `flutter test` pass on the laptops and in CI. Then
-Section 4 (gate and visitors). Guides: docs/SOCIETY_ONBOARDING.md,
-docs/SOCIETY_HELPDESK.md.
+Apply Sections 2, 3 and 4 together; merge after backend tests, ai-service
+tests, `flutter analyze` and `flutter test` pass on the laptops and in CI.
+Then Section 5 (workers and community). Guides: docs/SOCIETY_ONBOARDING.md,
+docs/SOCIETY_HELPDESK.md, docs/SOCIETY_GATE.md.
