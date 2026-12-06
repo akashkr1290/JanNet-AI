@@ -124,11 +124,18 @@ public class GateService {
         return toResponse(view(society), saved, residents.isEmpty());
     }
 
-    /**
-     * Hook for the Society Admin's block list (a later change fills it in);
-     * HTTP 409 when the visitor or vehicle is blocked.
-     */
+    /** HTTP 409 when the Society Admin blocked this mobile number or vehicle. */
     void checkNotBlocked(NamedParameterJdbcTemplate db, String phone, String plate) {
+        String reason = blockedReason(db, phone, plate);
+        if (reason != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Blocked by the Society Admin: " + reason + ". Do not let them in; call the Society Admin.");
+        }
+    }
+
+    /** Why this mobile number or vehicle is blocked, or null (the block list fills this in). */
+    String blockedReason(NamedParameterJdbcTemplate db, String phone, String plate) {
+        return null;
     }
 
     /** One row: for the guard desk, or a resident of that flat (404 otherwise). */

@@ -1,5 +1,6 @@
 package com.jannetai.backend.society.gate;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -48,6 +49,11 @@ public class GateStore {
             LocalDateTime createdAt) {
     }
 
+    /** A resident's own vehicle. */
+    public record VehicleRow(long id, String publicId, String unitPublicId, String unitLabel, String plate,
+                             String vehicleType, String note, long addedByUserId, LocalDateTime createdAt) {
+    }
+
     /** A flat of this society. */
     public record UnitRef(String publicId, String label, boolean active) {
     }
@@ -77,6 +83,14 @@ public class GateStore {
             rs.getString("guest_name"), rs.getString("kind"), rs.getInt("guest_count"), rs.getString("vehicle_plate"),
             ts(rs, "valid_from"), ts(rs, "valid_until"), rs.getString("status"), ts(rs, "used_at"),
             ts(rs, "created_at"));
+
+    static final String VEHICLE_SELECT = "SELECT vehicle_id, public_id, unit_public_id, unit_label, plate, vehicle_type, "
+            + "note, added_by_user_id, created_at FROM resident_vehicles ";
+
+    static final RowMapper<VehicleRow> VEHICLE = (rs, i) -> new VehicleRow(
+            rs.getLong("vehicle_id"), rs.getString("public_id"), rs.getString("unit_public_id"),
+            rs.getString("unit_label"), rs.getString("plate"), rs.getString("vehicle_type"), rs.getString("note"),
+            rs.getLong("added_by_user_id"), ts(rs, "created_at"));
 
     // ---- flats ----
 
@@ -223,6 +237,62 @@ public class GateStore {
         params.addValue("passId", passId);
         return db.update("UPDATE visitor_passes SET " + setClause
                 + " WHERE pass_id = :passId AND status = 'ACTIVE'", params) == 1;
+    }
+
+    // ---- residents' vehicles ----
+
+    /** Saves a vehicle; false when the plate is already registered in this society. */
+    public boolean insertVehicle(NamedParameterJdbcTemplate db, VehicleRow v) {
+        try {
+            db.update("INSERT INTO resident_vehicles (public_id, unit_public_id, unit_label, plate, vehicle_type, note, "
+                            + "added_by_user_id, created_at) VALUES (:publicId, :unit, :unitLabel, :plate, :type, :note, "
+                            + ":by, :now)",
+                    new MapSqlParameterSource()
+                            .addValue("publicId", v.publicId()).addValue("unit", v.unitPublicId())
+                            .addValue("unitLabel", v.unitLabel()).addValue("plate", v.plate())
+                            .addValue("type", v.vehicleType()).addValue("note", v.note())
+                            .addValue("by", v.addedByUserId()).addValue("now", v.createdAt()));
+            return true;
+        } catch (DuplicateKeyException e) {
+            return false;
+        }
+    }
+
+    public Optional<VehicleRow> findVehicle(NamedParameterJdbcTemplate db, String publicId) {
+        if (publicId == null || publicId.length() != 36) {
+            return Optional.empty();
+        }
+        return db.query(VEHICLE_SELECT + "WHERE public_id = :id", new MapSqlParameterSource("id", publicId), VEHICLE)
+                .stream().findFirst();
+    }
+
+    public Optional<VehicleRow> findVehicleByPlate(NamedParameterJdbcTemplate db, String plate) {
+        return db.query(VEHICLE_SELECT + "WHERE plate = :plate", new MapSqlParameterSource("plate", plate), VEHICLE)
+                .stream().findFirst();
+    }
+
+    public List<VehicleRow> vehiclesForUnits(NamedParameterJdbcTemplate db, Collection<String> unitPublicIds) {
+        if (unitPublicIds.isEmpty()) {
+            return List.of();
+        }
+        return db.query(VEHICLE_SELECT + "WHERE unit_public_id IN (:units) ORDER BY unit_label, plate",
+                new MapSqlParameterSource("units", unitPublicIds), VEHICLE);
+    }
+
+    public List<VehicleRow> allVehicles(NamedParameterJdbcTemplate db, int limit) {
+        return db.query(VEHICLE_SELECT + "ORDER BY unit_label, plate LIMIT :limit",
+                new MapSqlParameterSource("limit", limit), VEHICLE);
+    }
+
+    public void deleteVehicle(NamedParameterJdbcTemplate db, long vehicleId) {
+        db.update("DELETE FROM resident_vehicles WHERE vehicle_id = :id", new MapSqlParameterSource("id", vehicleId));
+    }
+
+    /** The latest row of this vehicle that is still inside, if any. */
+    public Optional<EntryRow> insideWithPlate(NamedParameterJdbcTemplate db, String plate) {
+        return db.query(ENTRY_SELECT + "WHERE vehicle_plate = :plate AND status = 'INSIDE' "
+                        + "ORDER BY created_at DESC, entry_id DESC LIMIT 1",
+                new MapSqlParameterSource("plate", plate), ENTRY).stream().findFirst();
     }
 
     // ---- helpers ----
