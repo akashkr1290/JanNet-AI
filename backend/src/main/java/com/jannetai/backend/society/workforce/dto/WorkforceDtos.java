@@ -1,0 +1,73 @@
+package com.jannetai.backend.society.workforce.dto;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/** Requests and responses for worker duty, the live map and daily help (Section 5). */
+public final class WorkforceDtos {
+
+    private WorkforceDtos() {
+    }
+
+    /** A phone location. accuracyM is the GPS accuracy in metres, optional. */
+    public record LocationRequest(Double latitude, Double longitude, Double accuracyM) {
+    }
+
+    public record GeofenceRequest(Double latitude, Double longitude, Integer radiusM) {
+    }
+
+    /** The society boundary; configured=false when neither the Society Admin nor the society record set a centre. */
+    public record GeofenceResponse(boolean configured, Double latitude, Double longitude, int radiusM, boolean setByAdmin) {
+    }
+
+    public record DutyStatusResponse(boolean onDuty, String dutyId, LocalDateTime startedAt, String startedVia,
+                                     String startedByName, int minutesToday, int daysThisMonth, int openJobs,
+                                     boolean locationSharing, GeofenceResponse geofence) {
+    }
+
+    /** stored = the point was kept; inside = it is inside the society boundary. */
+    public record LocationAck(boolean stored, boolean inside, String message) {
+    }
+
+    public record StaffAtGateResponse(String membershipId, String name, String role, List<String> trades, boolean onDuty,
+                                      LocalDateTime since, String startedVia) {
+    }
+
+    public record WorkerLiveResponse(String membershipId, String name, String role, List<String> trades, int openJobs,
+                                     boolean onDuty, LocalDateTime dutySince, Double latitude, Double longitude,
+                                     Integer accuracyM, LocalDateTime lastSeenAt, boolean live) {
+    }
+
+    public record WorkersLiveResponse(GeofenceResponse geofence, int onDuty, List<WorkerLiveResponse> workers) {
+    }
+
+    // ----- daily help -----
+
+    public record AddHelperRequest(String unitId, String name, String phone, String kind) {
+    }
+
+    public record NotifyRequest(Boolean notify) {
+    }
+
+    public record HelperFlat(String unitId, String unitLabel, boolean notify) {
+    }
+
+    /** For residents: their own flats only, the gate code and this month's days. */
+    public record HelperResponse(String helperId, String name, String phone, String kind, String gateCode,
+                                 List<HelperFlat> flats, boolean inside, LocalDateTime insideSince,
+                                 LocalDateTime lastOutAt, int daysThisMonth) {
+    }
+
+    /** For guards: every flat the person works in, whether they are inside, and a block reason. */
+    public record GateHelperResponse(String helperId, String name, String kind, List<String> flats, boolean inside,
+                                     LocalDateTime insideSince, String blockedReason) {
+    }
+
+    public record VisitResponse(LocalDateTime inAt, String inByName, LocalDateTime outAt, String outByName) {
+    }
+
+    public record AttendanceResponse(String helperId, String name, String kind, String month, int daysPresent,
+                                     List<LocalDate> presentDates, List<VisitResponse> visits) {
+    }
+}
