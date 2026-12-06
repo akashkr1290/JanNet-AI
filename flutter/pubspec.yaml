@@ -31,6 +31,9 @@ dependencies:
   # V33: browser canvas re-encode of a photo picked at full size on Flutter Web
   # (the original is needed to read its EXIF location first).
   web: ^1.1.0
+  # JanNet Society gate: open the gate register PDF link in the browser, phone
+  # a flat (tel:) and share a visitor code on WhatsApp.
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
