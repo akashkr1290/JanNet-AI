@@ -51,6 +51,14 @@ jobs:
         with:
           lfs: true
 
+      # Section 6: the Oracle Cloud Always Free server is an Ampere A1 (arm64)
+      # machine, while the AWS pilot is x86_64. QEMU lets this x86 runner
+      # build both; the image tags are multi-arch, so each server pulls its own.
+      - name: Set up QEMU (arm64 builds)
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -73,6 +81,7 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile.backend
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.BACKEND_IMAGE }}:${{ steps.ver.outputs.tag }}
@@ -85,6 +94,7 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile.ai-service
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.AI_SERVICE_IMAGE }}:${{ steps.ver.outputs.tag }}
