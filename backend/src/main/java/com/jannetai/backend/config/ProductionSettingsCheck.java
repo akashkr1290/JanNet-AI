@@ -78,6 +78,29 @@ public final class ProductionSettingsCheck {
             }
         }
 
+        // --- JanNet Society (Section 7): per-society databases, only checked when society features are on
+        String provisioner = trim(property.apply("app.society.provisioner-username"));
+        if (!provisioner.isEmpty()) {
+            String secret = property.apply("app.society.credential-secret");
+            if (blank(secret) || secret.length() < 32) {
+                errors.add("SOCIETY_DB_CREDENTIAL_SECRET must be a random value of at least 32 characters "
+                        + "while SOCIETY_PROVISIONER_USERNAME is set (it derives every society database password)");
+            }
+            if ("root".equalsIgnoreCase(provisioner)) {
+                warnings.add("SOCIETY_PROVISIONER_USERNAME is root - use a separate provisioner account "
+                        + "(docs/SOCIETY_SECURITY.md)");
+            }
+            if ("%".equals(trim(property.apply("app.society.db-user-host")))) {
+                warnings.add("SOCIETY_DB_USER_HOST is '%' - narrow it to the Docker network, e.g. 172.18.%");
+            }
+            String host = lower(property.apply("app.society.db-host"));
+            if (lower(property.apply("app.society.db-url-options")).contains("usessl=false") && host.contains(".")
+                    && !host.startsWith("127.")) {
+                warnings.add("SOCIETY_DB_URL_OPTIONS has useSSL=false while SOCIETY_DB_HOST (" + host + ") is another "
+                        + "machine - turn TLS on, or run the society MySQL on the same Docker network");
+            }
+        }
+
         // --- notification channels: switched on means fully configured
         if ("true".equalsIgnoreCase(property.apply("app.notification.email.enabled"))) {
             String host = property.apply("spring.mail.host");
