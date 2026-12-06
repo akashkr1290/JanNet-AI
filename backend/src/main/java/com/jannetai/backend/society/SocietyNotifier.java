@@ -63,6 +63,14 @@ public class SocietyNotifier {
      * person who caused it.
      */
     public void notifyRoles(Long societyId, Collection<SocietyRole> roles, Long exceptUserId, String message) {
+        members(societyId, roles, exceptUserId).forEach(id -> notifyUser(id, message));
+    }
+
+    /**
+     * User ids of approved members holding one of the roles, except one person
+     * (empty when they cannot be read; the failure is logged).
+     */
+    public Set<Long> members(Long societyId, Collection<SocietyRole> roles, Long exceptUserId) {
         Set<Long> people = new LinkedHashSet<>();
         try {
             for (SocietyMembership m : membershipRepository.findInSociety(societyId, MembershipStatus.APPROVED)) {
@@ -72,8 +80,7 @@ public class SocietyNotifier {
             }
         } catch (RuntimeException ex) {
             log.warn("Society notification recipients for society {} not found: {}", societyId, ex.getMessage());
-            return;
         }
-        people.forEach(id -> notifyUser(id, message));
+        return people;
     }
 }
