@@ -3,6 +3,8 @@ package com.jannetai.backend.society.gate;
 import com.jannetai.backend.storage.ImageValidationService;
 import com.jannetai.backend.storage.StorageService;
 import com.jannetai.backend.storage.StoredObject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -17,6 +19,8 @@ import java.util.Set;
  */
 @Component
 public class GateMedia {
+
+    private static final Logger log = LoggerFactory.getLogger(GateMedia.class);
 
     public static final long MAX_BYTES = 5L * 1024 * 1024;
     private static final Set<String> TYPES = Set.of("image/jpeg", "image/png", "image/webp");
@@ -50,5 +54,16 @@ public class GateMedia {
 
     public String url(String storageKey) {
         return storageKey == null ? null : storageService.presignedUrl(storageKey, URL_TTL);
+    }
+
+    /** Deletes a photo at the end of the retention period; false (logged) when storage refuses. */
+    public boolean delete(String storageKey) {
+        try {
+            storageService.delete(storageKey);
+            return true;
+        } catch (RuntimeException e) {
+            log.warn("Gate photo {} was not deleted: {}", storageKey, e.getMessage());
+            return false;
+        }
     }
 }

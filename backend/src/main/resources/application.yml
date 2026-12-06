@@ -244,6 +244,14 @@ app:
       # HelpdeskSweepJob every sweep-interval-ms in every ACTIVE society.
       auto-close-days: ${SOCIETY_HELPDESK_AUTO_CLOSE_DAYS:3}
       sweep-interval-ms: ${SOCIETY_HELPDESK_SWEEP_INTERVAL_MS:900000}
+    gate:
+      # Section 4: gate register rows, visitor photos, used or ended visitor
+      # codes and resolved SOS alerts are deleted after retention-days. A
+      # visitor nobody answered for no-answer-minutes is marked NO_ANSWER.
+      # GateSweepJob runs every sweep-interval-ms in every ACTIVE society.
+      retention-days: ${SOCIETY_GATE_RETENTION_DAYS:90}
+      no-answer-minutes: ${SOCIETY_GATE_NO_ANSWER_MINUTES:30}
+      sweep-interval-ms: ${SOCIETY_GATE_SWEEP_INTERVAL_MS:300000}
   ai-service:
     # Phase 8: AI Analysis Module integration (SRS 15.4/20.3). apiKey must
     # match ai-service's own AI_SERVICE_API_KEY exactly (shared secret,

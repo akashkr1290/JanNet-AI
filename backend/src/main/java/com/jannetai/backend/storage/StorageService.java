@@ -83,4 +83,14 @@ public interface StorageService {
      * @param ttl         how long the returned URL should remain valid
      */
     String presignedUrl(String storageKey, Duration ttl);
+
+    /**
+     * JanNet Society gate: removes a stored object when its row reaches the end
+     * of the retention period. Deleting an object that is already gone is not
+     * an error.
+     *
+     * @param storageKey the opaque key/path returned by a prior {@link #store} call
+     * @throws StorageException if the object exists but cannot be deleted
+     */
+    void delete(String storageKey);
 }

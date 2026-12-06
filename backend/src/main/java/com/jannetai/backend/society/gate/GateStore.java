@@ -406,6 +406,48 @@ public class GateStore {
                 params) == 1;
     }
 
+    // ---- clean-up (GateSweep) ----
+
+    /** WAITING rows created before the cutoff become NO_ANSWER; returns how many. */
+    public int markNoAnswer(NamedParameterJdbcTemplate db, LocalDateTime cutoff, LocalDateTime now) {
+        return db.update("UPDATE gate_entries SET status = 'NO_ANSWER', updated_at = :now "
+                + "WHERE status = 'WAITING' AND created_at < :cutoff",
+                new MapSqlParameterSource("cutoff", cutoff).addValue("now", now));
+    }
+
+    /** ACTIVE codes whose window is over become EXPIRED; returns how many. */
+    public int expirePasses(NamedParameterJdbcTemplate db, LocalDateTime now) {
+        return db.update("UPDATE visitor_passes SET status = 'EXPIRED' WHERE status = 'ACTIVE' AND valid_until <= :now",
+                new MapSqlParameterSource("now", now));
+    }
+
+    /** Photo keys of register rows created before the cutoff (at most {@code limit}). */
+    public List<String> photoKeysBefore(NamedParameterJdbcTemplate db, LocalDateTime cutoff, int limit) {
+        return db.queryForList("SELECT photo_key FROM gate_entries WHERE created_at < :cutoff AND photo_key IS NOT NULL "
+                        + "ORDER BY entry_id LIMIT :limit",
+                new MapSqlParameterSource("cutoff", cutoff).addValue("limit", limit), String.class);
+    }
+
+    /** Clears a photo key once the photo is deleted. */
+    public void clearPhotoKey(NamedParameterJdbcTemplate db, String photoKey) {
+        db.update("UPDATE gate_entries SET photo_key = NULL WHERE photo_key = :key",
+                new MapSqlParameterSource("key", photoKey));
+    }
+
+    /**
+     * Deletes register rows, used or ended codes and resolved SOS alerts
+     * created before the cutoff, except register rows whose photo is still
+     * stored (they go once the photo is deleted). Returns the register rows
+     * deleted.
+     */
+    public int deleteBefore(NamedParameterJdbcTemplate db, LocalDateTime cutoff) {
+        MapSqlParameterSource params = new MapSqlParameterSource("cutoff", cutoff);
+        int entries = db.update("DELETE FROM gate_entries WHERE created_at < :cutoff AND photo_key IS NULL", params);
+        db.update("DELETE FROM visitor_passes WHERE created_at < :cutoff AND status <> 'ACTIVE'", params);
+        db.update("DELETE FROM sos_alerts WHERE created_at < :cutoff AND status = 'RESOLVED'", params);
+        return entries;
+    }
+
     // ---- helpers ----
 
     static List<String> names(Collection<? extends Enum<?>> values) {
