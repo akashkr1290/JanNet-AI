@@ -1,17 +1,22 @@
 package com.jannetai.backend.society.web;
 
+import com.jannetai.backend.society.gate.GateReportService;
 import com.jannetai.backend.society.gate.GateService;
 import com.jannetai.backend.society.gate.dto.FlatContact;
 import com.jannetai.backend.society.gate.dto.GateDeskResponse;
 import com.jannetai.backend.society.gate.dto.GateEntryResponse;
 import com.jannetai.backend.society.gate.dto.GuardDecisionRequest;
+import com.jannetai.backend.society.gate.dto.ReportLinkResponse;
 import com.jannetai.backend.society.gate.dto.ResidentDecisionRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,9 +41,11 @@ import java.util.List;
 public class GateController {
 
     private final GateService gateService;
+    private final GateReportService reportService;
 
-    public GateController(GateService gateService) {
+    public GateController(GateService gateService, GateReportService reportService) {
         this.gateService = gateService;
+        this.reportService = reportService;
     }
 
     @Operation(summary = "Guard desk: waiting, inside, parcels and today's latest entries")
@@ -103,6 +110,29 @@ public class GateController {
     public List<GateEntryResponse> register(
             @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return gateService.register(date);
+    }
+
+    @Operation(summary = "The register of one day as a PDF (guard desk)")
+    @GetMapping(value = "/register.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    public ResponseEntity<byte[]> registerPdf(
+            @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return pdf(reportService.download(date));
+    }
+
+    @Operation(summary = "A one-time link (5 minutes) to the register PDF, for the app to open in a browser")
+    @PostMapping("/register/pdf-link")
+    public ReportLinkResponse registerPdfLink(
+            @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return reportService.link(date);
+    }
+
+    static ResponseEntity<byte[]> pdf(GateReportService.Report report) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(report.fileName()).build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(report.bytes());
     }
 
     @Operation(summary = "Resident: visitors waiting at the gate for my flats")
