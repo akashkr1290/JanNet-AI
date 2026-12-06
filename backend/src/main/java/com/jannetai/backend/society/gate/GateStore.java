@@ -59,6 +59,13 @@ public class GateStore {
                            String reason, long addedByUserId, LocalDateTime createdAt) {
     }
 
+    /** A panic button alert. */
+    public record SosRow(long id, String publicId, long raisedByUserId, String raisedByName, String raisedByRole,
+                         String unitLabel, String message, String status, String acknowledgedByName,
+                         LocalDateTime acknowledgedAt, String resolvedByName, LocalDateTime resolvedAt,
+                         String resolutionNote, LocalDateTime createdAt) {
+    }
+
     /** A flat of this society. */
     public record UnitRef(String publicId, String label, boolean active) {
     }
@@ -346,6 +353,57 @@ public class GateStore {
         return db.query(BLOCK_SELECT + "WHERE is_active = TRUE AND ((:phone IS NOT NULL AND phone = :phone) "
                         + "OR (:plate IS NOT NULL AND vehicle_plate = :plate)) ORDER BY created_at DESC LIMIT 1",
                 new MapSqlParameterSource("phone", phone).addValue("plate", plate), BLOCK).stream().findFirst();
+    }
+
+    // ---- SOS ----
+
+    static final String SOS_SELECT = "SELECT alert_id, public_id, raised_by_user_id, raised_by_name, raised_by_role, "
+            + "unit_label, message, status, acknowledged_by_name, acknowledged_at, resolved_by_name, resolved_at, "
+            + "resolution_note, created_at FROM sos_alerts ";
+
+    static final RowMapper<SosRow> SOS = (rs, i) -> new SosRow(
+            rs.getLong("alert_id"), rs.getString("public_id"), rs.getLong("raised_by_user_id"),
+            rs.getString("raised_by_name"), rs.getString("raised_by_role"), rs.getString("unit_label"),
+            rs.getString("message"), rs.getString("status"), rs.getString("acknowledged_by_name"),
+            ts(rs, "acknowledged_at"), rs.getString("resolved_by_name"), ts(rs, "resolved_at"),
+            rs.getString("resolution_note"), ts(rs, "created_at"));
+
+    public void insertSos(NamedParameterJdbcTemplate db, SosRow a) {
+        db.update("INSERT INTO sos_alerts (public_id, raised_by_user_id, raised_by_name, raised_by_role, unit_label, "
+                        + "message, status, created_at) VALUES (:publicId, :by, :name, :role, :unit, :message, 'OPEN', :now)",
+                new MapSqlParameterSource()
+                        .addValue("publicId", a.publicId()).addValue("by", a.raisedByUserId())
+                        .addValue("name", a.raisedByName()).addValue("role", a.raisedByRole())
+                        .addValue("unit", a.unitLabel()).addValue("message", a.message())
+                        .addValue("now", a.createdAt()));
+    }
+
+    public Optional<SosRow> findSos(NamedParameterJdbcTemplate db, String publicId) {
+        if (publicId == null || publicId.length() != 36) {
+            return Optional.empty();
+        }
+        return db.query(SOS_SELECT + "WHERE public_id = :id", new MapSqlParameterSource("id", publicId), SOS)
+                .stream().findFirst();
+    }
+
+    /** Alerts with the given statuses, newest first. */
+    public List<SosRow> sosWithStatus(NamedParameterJdbcTemplate db, Collection<String> statuses, int limit) {
+        return db.query(SOS_SELECT + "WHERE status IN (:statuses) ORDER BY created_at DESC, alert_id DESC LIMIT :limit",
+                new MapSqlParameterSource("statuses", statuses).addValue("limit", limit), SOS);
+    }
+
+    /** One person's alerts, newest first. */
+    public List<SosRow> sosBy(NamedParameterJdbcTemplate db, long userId, int limit) {
+        return db.query(SOS_SELECT + "WHERE raised_by_user_id = :userId ORDER BY created_at DESC, alert_id DESC LIMIT :limit",
+                new MapSqlParameterSource("userId", userId).addValue("limit", limit), SOS);
+    }
+
+    /** Changes an alert only if it is still in one of the expected statuses. {@code setClause} is a service constant. */
+    public boolean updateSos(NamedParameterJdbcTemplate db, long alertId, Collection<String> expected, String setClause,
+                             MapSqlParameterSource params) {
+        params.addValue("alertId", alertId).addValue("expected", expected);
+        return db.update("UPDATE sos_alerts SET " + setClause + " WHERE alert_id = :alertId AND status IN (:expected)",
+                params) == 1;
     }
 
     // ---- helpers ----
