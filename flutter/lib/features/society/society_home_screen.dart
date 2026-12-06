@@ -7,6 +7,8 @@ import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
 import '../auth/auth_api.dart';
 import '../auth/screens/login_screen.dart';
+import 'audit/society_audit_screen.dart';
+import 'community/community_board_screen.dart';
 import 'gate/guard_desk_screen.dart';
 import 'gate/resident_visitors_screen.dart';
 import 'gate/sos_screen.dart';
@@ -18,14 +20,19 @@ import 'mode_picker_screen.dart';
 import 'society_api.dart';
 import 'society_members_screen.dart';
 import 'society_units_screen.dart';
+import 'workforce/duty_screen.dart';
+import 'workforce/my_daily_help_screen.dart';
+import 'workforce/staff_gate_screen.dart';
+import 'workforce/workers_live_screen.dart';
 
 /// Home inside a society. Tabs depend on my roles in this society:
 /// everyone gets Home; the maintenance team and Society Admin get Queue (and
 /// the maintenance team Workers); workers get My jobs; other residents get
 /// Helpdesk (their complaints) and Visitors (visitors of their flats); guards get Gate (the Society Admin opens the
 /// gate desk from Home); the Society Admin also gets Flats and Members; an
-/// owner gets Requests (tenant and family requests for their flat); everyone
-/// gets My flats. The community tab comes in the next section.
+/// owner gets Requests (tenant and family requests for their flat); workers
+/// get Duty; residents get Community (the others open it from Home); everyone
+/// gets My flats.
 class SocietyHomeScreen extends StatefulWidget {
   const SocietyHomeScreen({super.key});
 
@@ -107,6 +114,14 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             heading: 'My jobs',
             builder: (_) => const WorkerJobsScreen(embedded: true),
           ),
+        if (_session.hasRole(SocietyRole.worker))
+          JanDestination(
+            label: 'Duty',
+            icon: Icons.location_on_outlined,
+            selectedIcon: Icons.location_on_rounded,
+            heading: 'Duty',
+            builder: (_) => const DutyScreen(embedded: true),
+          ),
         if (_resident && !_staff)
           JanDestination(
             label: 'Helpdesk',
@@ -122,6 +137,14 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             selectedIcon: Icons.door_front_door_rounded,
             heading: 'Visitors',
             builder: (_) => const ResidentVisitorsScreen(embedded: true),
+          ),
+        if (_resident && !_staff)
+          JanDestination(
+            label: 'Community',
+            icon: Icons.campaign_outlined,
+            selectedIcon: Icons.campaign_rounded,
+            heading: 'Community',
+            builder: (_) => const CommunityBoardScreen(embedded: true),
           ),
         if (_session.isAdmin) ...[
           JanDestination(
@@ -238,6 +261,12 @@ class _SocietyOverview extends StatelessWidget {
             subtitle: 'Set the work each worker does, so the right one is suggested.',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpdeskWorkersScreen())),
           ),
+          _Step(
+            icon: Icons.history_rounded,
+            title: 'Audit log',
+            subtitle: 'Who changed the block list, the boundary or the board, and who was marked in at the gate.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocietyAuditScreen())),
+          ),
         ] else if (session.isOwner)
           _Step(
             icon: Icons.how_to_reg_outlined,
@@ -254,6 +283,32 @@ class _SocietyOverview extends StatelessWidget {
             onTap: () => session.hasRole(SocietyRole.guard)
                 ? onOpenTab('Gate')
                 : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GuardDeskScreen())),
+          ),
+          _Step(
+            icon: Icons.badge_outlined,
+            title: 'Staff and daily help',
+            subtitle: 'Mark maids, cooks, drivers and society staff in and out.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffGateScreen())),
+          ),
+        ],
+        if (session.roles.any((r) => r == SocietyRole.worker || r == SocietyRole.maintenance || r == SocietyRole.guard)) ...[
+          const JanSectionHeader(title: 'Duty'),
+          _Step(
+            icon: Icons.location_on_outlined,
+            title: 'My duty',
+            subtitle: 'Start duty when you reach the society and end it when you leave.',
+            onTap: () => session.hasRole(SocietyRole.worker)
+                ? onOpenTab('Duty')
+                : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DutyScreen())),
+          ),
+        ],
+        if (session.isAdmin || session.hasRole(SocietyRole.maintenance)) ...[
+          const JanSectionHeader(title: 'Workers'),
+          _Step(
+            icon: Icons.map_outlined,
+            title: 'Workers now',
+            subtitle: 'See who is on duty inside the society, their trade and open jobs.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WorkersLiveScreen())),
           ),
         ],
         if (session.isAdmin || session.hasRole(SocietyRole.maintenance)) ...[
@@ -278,6 +333,15 @@ class _SocietyOverview extends StatelessWidget {
           ),
         ],
         if (resident) ...[
+          const JanSectionHeader(title: 'Daily help'),
+          _Step(
+            icon: Icons.cleaning_services_outlined,
+            title: 'Maid, cook and driver',
+            subtitle: 'Add your daily help, see when they come and their days this month.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyDailyHelpScreen())),
+          ),
+        ],
+        if (resident) ...[
           const JanSectionHeader(title: 'Visitors'),
           _Step(
             icon: Icons.door_front_door_outlined,
@@ -288,8 +352,15 @@ class _SocietyOverview extends StatelessWidget {
                 : onOpenTab('Visitors'),
           ),
         ],
-        const SizedBox(height: JanSpace.md),
-        const JanBanner(message: 'The community board is coming in the next update.'),
+        const JanSectionHeader(title: 'Community'),
+        _Step(
+          icon: Icons.campaign_outlined,
+          title: 'Community board',
+          subtitle: 'Notices from the Society Admin, polls and posts from neighbours.',
+          onTap: () => resident && !session.isAdmin && !session.hasRole(SocietyRole.maintenance)
+              ? onOpenTab('Community')
+              : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityBoardScreen())),
+        ),
       ],
     );
   }
