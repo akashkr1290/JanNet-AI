@@ -1,5 +1,7 @@
 package com.jannetai.backend.society.workforce.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -47,10 +49,10 @@ public final class WorkforceDtos {
     public record AddHelperRequest(String unitId, String name, String phone, String kind) {
     }
 
-    public record NotifyRequest(Boolean notify) {
+    public record NotifyRequest(@JsonProperty("notify") Boolean alertsOn) {
     }
 
-    public record HelperFlat(String unitId, String unitLabel, boolean notify) {
+    public record HelperFlat(String unitId, String unitLabel, @JsonProperty("notify") boolean alertsOn) {
     }
 
     /** For residents: their own flats only, the gate code and this month's days. */

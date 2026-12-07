@@ -58,7 +58,7 @@ public class DailyHelpController {
     @PutMapping("/{helperId}/flats/{unitId}/notify")
     public HelperResponse notify(@PathVariable String helperId, @PathVariable String unitId,
                                  @RequestBody NotifyRequest request) {
-        return dailyHelpService.setNotify(helperId, unitId, request.notify());
+        return dailyHelpService.setNotify(helperId, unitId, request.alertsOn());
     }
 
     @Operation(summary = "Days present in one month (month=2026-12, default this month)")

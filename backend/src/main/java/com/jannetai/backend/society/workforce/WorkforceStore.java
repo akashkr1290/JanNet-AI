@@ -35,7 +35,7 @@ public class WorkforceStore {
                             String status, long addedByUserId, LocalDateTime createdAt) {
     }
 
-    public record HelperUnitRow(long helperId, String unitId, String unitLabel, boolean notify) {
+    public record HelperUnitRow(long helperId, String unitId, String unitLabel, boolean alertsOn) {
     }
 
     public record VisitRow(long id, long helperId, LocalDateTime inAt, String inByName, LocalDateTime outAt,

@@ -236,7 +236,7 @@ public class DailyHelpService {
     private void tellFlats(CurrentSociety society, NamedParameterJdbcTemplate db, HelperRow h, String message) {
         Set<Long> users = new LinkedHashSet<>();
         for (HelperUnitRow u : store.helperUnits(db, List.of(h.id())).getOrDefault(h.id(), List.of())) {
-            if (u.notify()) {
+            if (u.alertsOn()) {
                 access.residentsOf(society, u.unitId()).forEach(m -> {
                     if (m.getUser() != null) {
                         users.add(m.getUser().getUserId());
@@ -260,7 +260,7 @@ public class DailyHelpService {
         for (HelperRow h : helpers) {
             List<HelperFlat> flats = units.getOrDefault(h.id(), List.of()).stream()
                     .filter(u -> myUnits.contains(u.unitId()))
-                    .map(u -> new HelperFlat(u.unitId(), u.unitLabel(), u.notify()))
+                    .map(u -> new HelperFlat(u.unitId(), u.unitLabel(), u.alertsOn()))
                     .toList();
             List<VisitRow> mine = visits.stream().filter(v -> v.helperId() == h.id()).toList();
             Optional<VisitRow> inside = store.openVisit(db, h.id());
