@@ -137,6 +137,19 @@ put_param CORS_ALLOWED_ORIGINS
 # nginx sets X-Real-IP (real client IP via the Worker) - the only header the backend trusts.
 put RATE_LIMIT_CLIENT_IP_HEADER X-Real-IP
 
+# JanNet Society (Sections 1-7). Off until "pilot.sh society-setup" has stored the
+# provisioner account and the credential secret in SSM. The society databases
+# (jn_soc_*) live in the same MySQL container (SOCIETY_DB_HOST falls back to DB_HOST);
+# each society's MySQL user is limited to the Docker network (SOCIETY_DB_USER_HOST).
+SOCIETY_PROVISIONER_USERNAME=$(get_param "SOCIETY_PROVISIONER_USERNAME")
+if [ -n "$SOCIETY_PROVISIONER_USERNAME" ]; then
+  put SOCIETY_PROVISIONER_USERNAME "$SOCIETY_PROVISIONER_USERNAME"
+  put_param SOCIETY_PROVISIONER_PASSWORD
+  put_param SOCIETY_DB_CREDENTIAL_SECRET
+  put_param SOCIETY_DB_USER_HOST
+  put SOCIETY_DB_URL_OPTIONS "useSSL=true&requireSSL=true&verifyServerCertificate=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8"
+fi
+
 # V34: Google search / address (server key, restricted to Places API (New) + Geocoding).
 # Missing parameter = Google stays off and the app uses the LGD lists only.
 GOOGLE_MAPS_SERVER_KEY=$(get_param "GOOGLE_MAPS_SERVER_KEY")

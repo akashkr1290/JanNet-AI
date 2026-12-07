@@ -53,6 +53,7 @@ values.
 | After an EC2 stop/start (new IP) | `deployment/scripts/pilot.sh sync-ip` |
 | Rebuild and publish the web app | `deployment/scripts/pilot.sh deploy-web` |
 | Rotate the Worker/nginx key | `deployment/scripts/pilot.sh set-proxy-key` then `redeploy` |
+| Turn on JanNet Society (once) | `deployment/scripts/pilot.sh backup`, then `society-setup`, then `redeploy <tag>` |
 | Database backup (to your machine) | `deployment/scripts/pilot.sh backup` |
 
 `redeploy` renders `deployment/scripts/ec2-user-data-pilot.sh.tpl`, runs it
@@ -129,6 +130,10 @@ String: `BOOTSTRAP_SUPER_ADMIN_EMAIL`, `BOOTSTRAP_SUPER_ADMIN_MOBILE`,
 `CORS_ALLOWED_ORIGINS`, `NOTIFICATION_EMAIL_ENABLED`, `NOTIFICATION_EMAIL_FROM`,
 `OTP_MFA_EMAIL_FALLBACK`, `SMTP_HOST`, `SMTP_PORT`, and optionally `ACME_EMAIL`
 (the certificate account e-mail, needed only for the ZeroSSL fallback).
+Society, written by `pilot.sh society-setup`: `SOCIETY_PROVISIONER_USERNAME` and
+`SOCIETY_DB_USER_HOST` (String), `SOCIETY_PROVISIONER_PASSWORD` and
+`SOCIETY_DB_CREDENTIAL_SECRET` (SecureString). The society databases (`jn_soc_*`)
+live in the same MySQL container. Without these parameters society features stay off.
 
 Anything else falls back to the application default. The backend refuses to
 start under the `prod` profile if a required value is missing or unsafe

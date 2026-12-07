@@ -6,6 +6,7 @@
 #   deployment/scripts/pilot.sh sync-ip         after an EC2 stop/start: point the Worker at the new public IP
 #   deployment/scripts/pilot.sh deploy-web      rebuild the Flutter web app and publish it to Cloudflare Pages
 #   deployment/scripts/pilot.sh set-proxy-key   (re)generate the Worker <-> nginx shared key, then redeploy
+#   deployment/scripts/pilot.sh society-setup   turn on JanNet Society: provisioner account + secrets, then redeploy
 #   deployment/scripts/pilot.sh backup          mysqldump of the pilot database to ~/jannet-ai-backups
 #   deployment/scripts/pilot.sh render [TAG]    print the rendered bootstrap script (debugging)
 #
@@ -188,6 +189,53 @@ cmd_set_proxy_key() {
   echo "nginx picks it up on the next: $0 redeploy"
 }
 
+# JanNet Society on the pilot: a provisioner MySQL account in the existing MySQL
+# container (rights only on jn_soc_* databases, like
+# deployment/oracle/mysql-society-init/01-provisioner.sh), its password and the
+# credential secret in SSM (SecureString), and the Docker network as the host of
+# every society user. Idempotent: values already in SSM are kept. Secrets go to
+# the server only on stdin, never on a command line, and are never printed.
+cmd_society_setup() {
+  HOST=$(public_ip)
+  local user=jannet_provisioner subnet userhost pass secret
+  subnet=$(ssh_ 'sudo docker network inspect docker_jannet-network -f "{{(index .IPAM.Config 0).Subnet}}"') \
+    || die "cannot read the Docker network (is the stack running?)"
+  echo "$subnet" | grep -qE '^[0-9]+\.[0-9]+\.0\.0/16$' || die "unexpected Docker network $subnet"
+  userhost="$(echo "$subnet" | cut -d. -f1-2).%"
+
+  pass=$(aws_ ssm get-parameter --with-decryption --name "$SSM_PATH/SOCIETY_PROVISIONER_PASSWORD" \
+         --query Parameter.Value --output text 2>/dev/null || true)
+  [ -n "$pass" ] && [ "$pass" != None ] || pass=$(openssl rand -hex 24)
+  secret=$(aws_ ssm get-parameter --with-decryption --name "$SSM_PATH/SOCIETY_DB_CREDENTIAL_SECRET" \
+           --query Parameter.Value --output text 2>/dev/null || true)
+  [ -n "$secret" ] && [ "$secret" != None ] || secret=$(openssl rand -hex 48)
+
+  echo "Provisioner account $user in jannet-mysql (society users limited to $userhost)"
+  # Quoted here-document: the backticks and backslashes reach MySQL as written.
+  local sql
+  sql=$(cat <<'SQL'
+CREATE USER IF NOT EXISTS '__USER__'@'%' IDENTIFIED BY '__PASS__';
+ALTER USER '__USER__'@'%' IDENTIFIED BY '__PASS__';
+GRANT CREATE USER ON *.* TO '__USER__'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON `jn\_soc\_%`.* TO '__USER__'@'%' WITH GRANT OPTION;
+FLUSH PRIVILEGES;
+SQL
+)
+  sql=${sql//__USER__/$user}
+  sql=${sql//__PASS__/$pass}
+  printf '%s\n' "$sql" \
+    | ssh_ 'sudo docker exec -i jannet-mysql sh -c "MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\" mysql -uroot"' \
+    || die "could not create the provisioner account"
+
+  aws_ ssm put-parameter --name "$SSM_PATH/SOCIETY_PROVISIONER_USERNAME" --type String --overwrite --value "$user" >/dev/null \
+    && aws_ ssm put-parameter --name "$SSM_PATH/SOCIETY_PROVISIONER_PASSWORD" --type SecureString --overwrite --value "$pass" >/dev/null \
+    && aws_ ssm put-parameter --name "$SSM_PATH/SOCIETY_DB_CREDENTIAL_SECRET" --type SecureString --overwrite --value "$secret" >/dev/null \
+    && aws_ ssm put-parameter --name "$SSM_PATH/SOCIETY_DB_USER_HOST" --type String --overwrite --value "$userhost" >/dev/null \
+    || die "could not store the society settings in SSM"
+  unset pass secret sql
+  echo "Society settings stored in SSM ($SSM_PATH/SOCIETY_*). Next: $0 redeploy <tag>"
+}
+
 cmd_backup() {
   HOST=$(public_ip)
   local dir="${PILOT_BACKUP_DIR:-$HOME/jannet-ai-backups}" f
@@ -214,6 +262,7 @@ case "${1:-}" in
   sync-ip)       cmd_sync_ip ;;
   deploy-web)    cmd_deploy_web ;;
   set-proxy-key) cmd_set_proxy_key ;;
+  society-setup) cmd_society_setup ;;
   backup)        cmd_backup ;;
   render)        render "${2:-${PILOT_TAG:-v0.1.2-pilot}}" ;;
   *)             sed -n '2,14p' "$0"; exit 1 ;;
