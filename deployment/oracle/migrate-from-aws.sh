@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
-# JanNet AI: move the pilot from AWS EC2 to the Oracle Cloud server (Section 6).
+# JanNet AI: move the pilot from the old AWS EC2 to the new server: the Oracle
+# Cloud server (Section 6) or the t4g.small in the new AWS account
+# (docs/AWS_JANNET_ACCOUNT.md). Both run Ubuntu with the "ubuntu" user.
 # Run on YOUR laptop (WSL), from the repository root, with the same tools as
 # deployment/scripts/pilot.sh (aws CLI logged in, the EC2 SSH key, npx).
 #
-#   migrate-from-aws.sh copy <oracle-ip> [oracle-ssh-key]
+#   migrate-from-aws.sh copy <new-server-ip> [ssh-key]
+#       (default key: ~/.ssh/jannet-server/jannet-server.key if it exists, else the Oracle key)
 #       1. database backup of the AWS pilot (pilot.sh backup, checked for "Dump completed")
 #       2. the complaint photos from the EC2 Docker volume
 #       3. the pilot's settings (.env on EC2, plus WORKER_PROXY_KEY and ACME_EMAIL from SSM)
-#       and copies all three to ~/migrate on the Oracle server (chmod 600). Nothing secret is printed.
+#       and copies all three to ~/migrate on the new server (chmod 600). Nothing secret is printed.
 #
-#   migrate-from-aws.sh switch-worker <oracle-ip>
-#       points the Cloudflare Worker at https://<oracle-ip>.sslip.io after Oracle answers there.
+#   migrate-from-aws.sh switch-worker <new-server-ip>
+#       points the Cloudflare Worker at https://<ip>.sslip.io after the new server answers there.
 #
-# The AWS server is not changed. Stop it yourself only after Oracle has run for a few days.
+# The old AWS server is not changed. Stop it yourself only after the new one has run for a few days.
+# The old account is read with your default AWS CLI profile (or AWS_PROFILE).
 
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -35,8 +39,12 @@ aws_ip() {
 
 cmd_copy() {
   local oracle="${1:?Usage: migrate-from-aws.sh copy <oracle-ip> [oracle-ssh-key]}"
-  local okey="${2:-$HOME/.ssh/jannet-oracle/jannet-oracle.key}"
-  [ -f "$okey" ] || die "Oracle SSH key $okey not found"
+  local okey="${2:-}"
+  if [ -z "$okey" ]; then
+    okey="$HOME/.ssh/jannet-server/jannet-server.key"
+    [ -f "$okey" ] || okey="$HOME/.ssh/jannet-oracle/jannet-oracle.key"
+  fi
+  [ -f "$okey" ] || die "SSH key $okey not found"
   local ec2 work
   ec2=$(aws_ip)
   work=$(mktemp -d)
@@ -69,13 +77,13 @@ cmd_copy() {
   chmod 600 "$work"/*
   echo "    $(grep -c '=' "$work/aws.env") settings"
 
-  say "Copying to the Oracle server (ubuntu@$oracle:~/migrate)"
+  say "Copying to the new server (ubuntu@$oracle:~/migrate)"
   ssh -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new -i "$okey" "ubuntu@$oracle" 'mkdir -p ~/migrate && chmod 700 ~/migrate' \
-    || die "cannot reach the Oracle server"
+    || die "cannot reach the new server (SSH allowed from your IP? key right?)"
   scp -q -i "$okey" "$work/platform.sql.gz" "$work/storage.tar.gz" "$work/aws.env" "ubuntu@$oracle:migrate/" \
     || die "copy failed"
   ssh -i "$okey" "ubuntu@$oracle" 'chmod 600 ~/migrate/*'
-  say "Done. On the Oracle server continue with docs/ORACLE_CLOUD.md, step 5."
+  say "Done. On the new server continue with the guide (docs/AWS_JANNET_ACCOUNT.md or docs/ORACLE_CLOUD.md)."
 }
 
 cmd_switch_worker() {
@@ -83,15 +91,15 @@ cmd_switch_worker() {
   local want="https://${oracle//./-}.sslip.io"
   local health
   health=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$want/actuator/health")
-  [ "$health" = 200 ] || die "$want/actuator/health answered $health - deploy on Oracle first"
+  [ "$health" = 200 ] || die "$want/actuator/health answered $health - deploy on the new server first"
   sed -i -E "s#^ORIGIN_URL *= *\".*\"#ORIGIN_URL = \"$want\"#" "$WORKER_DIR/wrangler.toml"
   (cd "$WORKER_DIR" && npx --yes wrangler@4 deploy) || die "wrangler deploy failed"
-  say "The Worker now sends the app's API calls to Oracle ($want)."
-  say "Commit deployment/cloudflare/worker/wrangler.toml. Keep AWS running for a few days, then stop it."
+  say "The Worker now sends the app's API calls to the new server ($want)."
+  say "Commit deployment/cloudflare/worker/wrangler.toml. Keep the old server for a few days, then stop it."
 }
 
 case "${1:-}" in
   copy) cmd_copy "${2:-}" "${3:-}" ;;
   switch-worker) cmd_switch_worker "${2:-}" ;;
-  *) sed -n '2,16p' "$0"; exit 1 ;;
+  *) sed -n '2,20p' "$0"; exit 1 ;;
 esac

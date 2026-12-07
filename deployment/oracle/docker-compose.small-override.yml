@@ -1,0 +1,67 @@
+# JanNet AI - one small server (about 2 GB RAM, e.g. AWS EC2 t4g.small).
+#
+# Used instead of docker-compose.oracle-override.yml when the server has less
+# than 6 GB of RAM (jannet-oracle.sh picks it, see JANNET_HOST_PROFILE):
+#
+#   docker compose --env-file .env -f docker/docker-compose.yml \
+#     -f deployment/docker-compose.pilot-override.yml \
+#     -f deployment/oracle/docker-compose.small-override.yml up -d
+#
+# Differences from the Oracle (24 GB) layout:
+# - One MySQL server. The society databases (jn_soc_<slug>) live next to the
+#   platform database in "mysql". The provisioner account can only touch
+#   jn_soc_* databases (mysql-society-init/01-provisioner.sh), and each
+#   society's MySQL user is limited to the Docker network (172.28.%).
+# - Memory limits for 2 GB of RAM plus 4 GB of swap (made by
+#   "jannet-oracle.sh setup"). The limits add up to more than 2 GB on
+#   purpose: the three services rarely peak together, and swap covers it.
+# - MySQL is tuned down (small buffer pool, no performance schema).
+# - The JVM gets 60 % of its container limit and the serial collector.
+
+x-json-logging: &json-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  mysql:
+    mem_limit: 512m
+    command:
+      - "--innodb-buffer-pool-size=128M"
+      - "--performance-schema=OFF"
+      - "--max-connections=80"
+      - "--table-open-cache=400"
+    environment:
+      SOCIETY_PROVISIONER_USERNAME: ${SOCIETY_PROVISIONER_USERNAME}
+      SOCIETY_PROVISIONER_PASSWORD: ${SOCIETY_PROVISIONER_PASSWORD}
+    volumes:
+      # Runs only when the data volume is empty (a new server), before the
+      # AWS pilot dump is loaded. Relative paths start from docker/.
+      - ../deployment/oracle/mysql-society-init:/docker-entrypoint-initdb.d:ro
+
+  ai-service:
+    mem_limit: 1g
+    environment:
+      # One PyTorch / OpenCV thread pool per core is plenty on 2 vCPUs.
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+
+  backend:
+    mem_limit: 900m
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k"
+      SOCIETY_DB_HOST: mysql
+      SOCIETY_DB_PORT: "3306"
+    depends_on: !override
+      mysql:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+# Same fixed subnet as the Oracle layout, so SOCIETY_DB_USER_HOST=172.28.% works.
+networks:
+  jannet-network:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

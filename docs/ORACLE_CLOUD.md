@@ -189,5 +189,6 @@ forward-only: restore the last backup instead.
 | `deployment/oracle/jannet-oracle.sh` | server script: setup, config, deploy, status, backup, restore |
 | `deployment/oracle/docker-compose.oracle-override.yml` | second MySQL, memory limits, fixed subnet |
 | `deployment/oracle/mysql-society-init/01-provisioner.sh` | creates the society provisioner account on first start |
+| `deployment/oracle/docker-compose.small-override.yml` | the same server script on a 2 GB machine (one MySQL), see `docs/AWS_JANNET_ACCOUNT.md` |
 | `deployment/oracle/migrate-from-aws.sh` | laptop script: copy from AWS, switch the Worker |
 | `.github/workflows/deploy-oracle.yml` | deploy a tag over SSH |

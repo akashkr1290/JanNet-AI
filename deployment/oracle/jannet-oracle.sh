@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
-# JanNet AI on an Oracle Cloud Always Free server (Section 6).
-# Run ON the server (Ubuntu 22.04/24.04, Ampere A1 arm64 or x86) as the
-# default "ubuntu" user. Uses sudo where needed.
+# JanNet AI on one Ubuntu server: Oracle Cloud Always Free (Section 6) or a
+# small AWS EC2 such as t4g.small (docs/AWS_JANNET_ACCOUNT.md).
+# Run ON the server (Ubuntu 22.04/24.04, arm64 or x86) as the default
+# "ubuntu" user. Uses sudo where needed.
+#
+# Two sizes, picked once by "config" from the server's memory and kept in the
+# settings file as JANNET_HOST_PROFILE:
+#   large (6 GB RAM or more): a second MySQL server for society databases,
+#         deployment/oracle/docker-compose.oracle-override.yml
+#   small (under 6 GB, e.g. 2 GB t4g.small): one MySQL server for everything,
+#         tight memory limits, 4 GB swap,
+#         deployment/oracle/docker-compose.small-override.yml
 #
 #   jannet-oracle.sh setup                 packages, Docker, firewall, nginx, certbot, repo
 #   jannet-oracle.sh config [aws.env]      create /opt/jannet-ai/config/jannet.env (secrets made here;
@@ -11,7 +20,7 @@
 #   jannet-oracle.sh backup                dump both MySQL servers and the photos, encrypted, kept 14 days
 #   jannet-oracle.sh install-backup-timer  nightly backup at 02:30 India time (and upload if configured)
 #   jannet-oracle.sh open-backup <file.enc>          decrypt a backup into a folder
-#   jannet-oracle.sh restore-platform <file.sql.gz>   load a platform database dump (AWS pilot backup)
+#   jannet-oracle.sh restore-platform <file.sql.gz>   replace the platform database with a dump (AWS pilot backup)
 #   jannet-oracle.sh restore-societies <file.sql.gz>  load society databases from a backup
 #   jannet-oracle.sh restore-storage <file.tar.gz>    load complaint and society photos
 #
@@ -34,11 +43,24 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
 
 compose() {
+  local override=deployment/oracle/docker-compose.oracle-override.yml
+  if is_small; then override=deployment/oracle/docker-compose.small-override.yml; fi
   (cd "$REPO_DIR" && sudo --preserve-env=BACKEND_IMAGE,AI_SERVICE_IMAGE docker compose --env-file .env \
     -f docker/docker-compose.yml \
     -f deployment/docker-compose.pilot-override.yml \
-    -f deployment/oracle/docker-compose.oracle-override.yml "$@")
+    -f "$override" "$@")
 }
+
+mem_kb() { awk '/^MemTotal:/ { print $2 }' /proc/meminfo; }
+# Under 6 GB of RAM counts as small (t4g.small has 2 GB, the Oracle A1 24 GB).
+ram_is_small() { [ "$(mem_kb)" -lt 6000000 ]; }
+is_small() {
+  local p
+  p=$(env_get JANNET_HOST_PROFILE)
+  if [ -n "$p" ]; then [ "$p" = small ]; else ram_is_small; fi
+}
+# Container that holds the society databases (jn_soc_*).
+society_container() { if is_small; then echo jannet-mysql; else echo jannet-mysql-society; fi; }
 
 # value of KEY in the env file (root-only file, read with sudo)
 env_get() { sudo awk -F= -v k="$1" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "$CONFIG" 2>/dev/null || true; }
@@ -96,9 +118,15 @@ cmd_setup() {
   sudo systemctl enable --now fail2ban
 
   if [ ! -f /swapfile ]; then
-    say "2 GB swap"
-    sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile > /dev/null && sudo swapon /swapfile
+    # Small servers (2 GB) run MySQL, the JVM and PyTorch together: 4 GB swap keeps them alive.
+    local swap=2G
+    if ram_is_small; then swap=4G; fi
+    say "$swap swap"
+    sudo fallocate -l "$swap" /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile > /dev/null && sudo swapon /swapfile
     echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab > /dev/null
+    # Use swap only when memory is really short.
+    echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/90-jannet-swap.conf > /dev/null
+    sudo sysctl -q -p /etc/sysctl.d/90-jannet-swap.conf || true
   fi
   sudo timedatectl set-timezone Asia/Kolkata || true
 
@@ -146,13 +174,19 @@ cmd_config() {
   env_set_if_missing SOCIETY_PROVISIONER_PASSWORD "$(random_secret 24)"
   env_set_if_missing SOCIETY_DB_CREDENTIAL_SECRET "$(random_secret 48)"
 
+  if [ -z "$(env_get JANNET_HOST_PROFILE)" ]; then
+    if ram_is_small; then env_force JANNET_HOST_PROFILE small; else env_force JANNET_HOST_PROFILE large; fi
+  fi
+  say "Server size: $(env_get JANNET_HOST_PROFILE) ($(( $(mem_kb) / 1024 )) MB RAM)"
+
   say "Fixed settings for this server"
   env_force DB_NAME jannet_ai
   env_force DB_USERNAME jannet_user
   env_force DB_HOST mysql
   env_force DB_PORT 3306
   env_force SPRING_DATASOURCE_URL "jdbc:mysql://mysql:3306/jannet_ai?useSSL=true&requireSSL=true&verifyServerCertificate=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8"
-  env_force SOCIETY_DB_HOST mysql-society
+  # small: the society databases live in the same MySQL server as the platform database
+  if is_small; then env_force SOCIETY_DB_HOST mysql; else env_force SOCIETY_DB_HOST mysql-society; fi
   env_force SOCIETY_DB_PORT 3306
   env_force SOCIETY_DB_USER_HOST "172.28.%"
   env_force SOCIETY_DB_URL_OPTIONS "useSSL=true&requireSSL=true&verifyServerCertificate=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8"
@@ -209,19 +243,23 @@ cmd_deploy() {
   export BACKEND_IMAGE="$IMAGE_PREFIX/backend:$tag"
   export AI_SERVICE_IMAGE="$IMAGE_PREFIX/ai-service:$tag"
   say "Images $tag (this machine: $(uname -m))"
-  compose pull mysql mysql-society ai-service backend
-  compose up -d mysql mysql-society ai-service backend
+  local services=(mysql mysql-society ai-service backend)
+  if is_small; then services=(mysql ai-service backend); fi
+  compose pull "${services[@]}"
+  compose up -d --remove-orphans "${services[@]}"
 
-  say "Waiting for the backend"
+  say "Waiting for the backend (a 2 GB server can take several minutes)"
   local i
-  for i in $(seq 1 60); do
+  for i in $(seq 1 120); do
     if curl -fsS http://127.0.0.1:8080/actuator/health 2> /dev/null | grep -q '"UP"'; then
       say "Backend is UP"
       break
     fi
-    [ "$i" = 60 ] && die "backend did not become healthy in 5 minutes: sudo docker logs jannet-backend --tail 100"
+    [ "$i" = 120 ] && die "backend did not become healthy in 10 minutes: sudo docker logs jannet-backend --tail 100"
     sleep 5
   done
+  # Old release images fill a small disk quickly.
+  sudo docker image prune -af > /dev/null || true
   setup_https
   echo "$tag" | sudo tee "$APP_DIR/DEPLOYED_TAG" > /dev/null
   say "Deployed $tag. API origin: https://$(origin_host)/api/v1"
@@ -378,6 +416,8 @@ cmd_status() {
     echo "No TLS certificate for $host yet"
   fi
   echo "Disk: $(df -h / | awk 'NR==2 { print $3 " used of " $2 }')"
+  echo "Memory: $(free -m | awk '/^Mem:/ { print $3 " MB used of " $2 }'), swap $(free -m | awk '/^Swap:/ { print $3 " MB used of " $2 }')"
+  echo "Server size: $(env_get JANNET_HOST_PROFILE)"
   echo "Last backup: $(sudo ls -1t "$BACKUP_DIR" 2> /dev/null | head -n 1 || true)"
 }
 
@@ -403,11 +443,13 @@ cmd_backup() {
     | gzip > "$work/platform.sql.gz"
   say "Society databases"
   local dbs
-  dbs=$(docker exec jannet-mysql-society sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -e "SHOW DATABASES LIKE '"'"'jn\\_soc\\_%'"'"'"' | tr '\n' ' ')
+  local soc
+  soc=$(society_container)
+  dbs=$(docker exec "$soc" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -e "SHOW DATABASES LIKE '"'"'jn\\_soc\\_%'"'"'"' | tr '\n' ' ')
   if [ -n "${dbs// /}" ]; then
     # Only the society databases: their MySQL users are made again from SOCIETY_DB_CREDENTIAL_SECRET
     # by the backend (SocietyProvisioner) after a restore.
-    docker exec jannet-mysql-society sh -c "MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\" mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces --databases $dbs" \
+    docker exec "$soc" sh -c "MYSQL_PWD=\"\$MYSQL_ROOT_PASSWORD\" mysqldump -uroot --single-transaction --routines --triggers --no-tablespaces --databases $dbs" \
       | gzip > "$work/societies.sql.gz"
   fi
   say "Photos"
@@ -477,9 +519,22 @@ cmd_restore_platform() {
   gzip -t "$file" || die "$file is not a complete gzip file"
   say "Loading $file into jannet_ai (the backend is stopped meanwhile)"
   compose stop backend
+  # Start from an empty database: the first deploy already ran the newest Flyway
+  # migrations, and an older dump would leave those tables behind while its
+  # flyway_schema_history says they were never made (the next start would fail
+  # with "table already exists"). The backend runs the missing migrations at start.
+  # jannet_user keeps its rights: MySQL does not drop grants with the database.
+  sudo docker exec jannet-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "DROP DATABASE IF EXISTS jannet_ai; CREATE DATABASE jannet_ai"'
   # A pilot dump made without --databases has no CREATE DATABASE/USE lines.
   gzip -dc "$file" | sudo docker exec -i jannet-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot jannet_ai'
   compose start backend
+  say "Waiting for the backend to apply the newer migrations"
+  local i
+  for i in $(seq 1 120); do
+    if curl -fsS http://127.0.0.1:8080/actuator/health 2> /dev/null | grep -q '"UP"'; then break; fi
+    [ "$i" = 120 ] && die "backend did not come back in 10 minutes: sudo docker logs jannet-backend --tail 100"
+    sleep 5
+  done
   say "Restored. Check: jannet-oracle.sh status"
 }
 
@@ -489,7 +544,7 @@ cmd_restore_societies() {
   gzip -t "$file" || die "$file is not a complete gzip file"
   say "Loading society databases (the backend is stopped meanwhile)"
   compose stop backend
-  gzip -dc "$file" | sudo docker exec -i jannet-mysql-society sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot'
+  gzip -dc "$file" | sudo docker exec -i "$(society_container)" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot'
   # The backend re-creates each society's MySQL user and grants at start (SocietyMigrationsOnStartup).
   compose start backend
   say "Restored"
@@ -514,5 +569,5 @@ case "${1:-}" in
   restore-platform) cmd_restore_platform "${2:-}" ;;
   restore-societies) cmd_restore_societies "${2:-}" ;;
   restore-storage) cmd_restore_storage "${2:-}" ;;
-  *) sed -n '2,19p' "$0"; exit 1 ;;
+  *) sed -n '2,29p' "$0"; exit 1 ;;
 esac
