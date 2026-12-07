@@ -11,7 +11,7 @@
 #   jannet-oracle.sh backup                dump both MySQL servers and the photos, encrypted, kept 14 days
 #   jannet-oracle.sh install-backup-timer  nightly backup at 02:30 India time (and upload if configured)
 #   jannet-oracle.sh open-backup <file.enc>          decrypt a backup into a folder
-#   jannet-oracle.sh restore-platform <file.sql.gz>   load a platform database dump (AWS pilot backup)
+#   jannet-oracle.sh restore-platform <file.sql.gz>   replace the platform database with a dump (AWS pilot backup)
 #   jannet-oracle.sh restore-societies <file.sql.gz>  load society databases from a backup
 #   jannet-oracle.sh restore-storage <file.tar.gz>    load complaint and society photos
 #
@@ -477,9 +477,22 @@ cmd_restore_platform() {
   gzip -t "$file" || die "$file is not a complete gzip file"
   say "Loading $file into jannet_ai (the backend is stopped meanwhile)"
   compose stop backend
+  # Start from an empty database: the first deploy already ran the newest Flyway
+  # migrations, and an older dump would leave those tables behind while its
+  # flyway_schema_history says they were never made (the next start would fail
+  # with "table already exists"). The backend runs the missing migrations at start.
+  # jannet_user keeps its rights: MySQL does not drop grants with the database.
+  sudo docker exec jannet-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "DROP DATABASE IF EXISTS jannet_ai; CREATE DATABASE jannet_ai"'
   # A pilot dump made without --databases has no CREATE DATABASE/USE lines.
   gzip -dc "$file" | sudo docker exec -i jannet-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot jannet_ai'
   compose start backend
+  say "Waiting for the backend to apply the newer migrations"
+  local i
+  for i in $(seq 1 120); do
+    if curl -fsS http://127.0.0.1:8080/actuator/health 2> /dev/null | grep -q '"UP"'; then break; fi
+    [ "$i" = 120 ] && die "backend did not come back in 10 minutes: sudo docker logs jannet-backend --tail 100"
+    sleep 5
+  done
   say "Restored. Check: jannet-oracle.sh status"
 }
 
