@@ -5,6 +5,7 @@ import com.jannetai.backend.society.SocietyAlerts;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.audit.SocietyAudit;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.gate.GateStore.BlockRow;
 import com.jannetai.backend.society.gate.GateStore.UnitRef;
@@ -48,6 +49,7 @@ class BlocklistServiceTest {
     @Mock SocietyMembershipRepository membershipRepository;
     @Mock UserRepository userRepository;
     @Mock SocietyAlerts alerts;
+    @Mock SocietyAudit audit;
 
     BlocklistService service;
     GateService gate;
@@ -55,7 +57,7 @@ class BlocklistServiceTest {
     @BeforeEach
     void setUp() {
         GateAccess access = new GateAccess(membershipRepository, userRepository);
-        service = new BlocklistService(societyJdbc, store, access);
+        service = new BlocklistService(societyJdbc, store, access, audit);
         gate = new GateService(societyJdbc, store, media, access, alerts);
         when(societyJdbc.current()).thenReturn(db);
         when(store.findActiveBlock(eq(db), anyString())).thenAnswer(inv -> Optional.of(block()));

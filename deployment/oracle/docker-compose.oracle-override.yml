@@ -1,0 +1,82 @@
+# JanNet AI - Oracle Cloud Always Free server (Section 6).
+#
+# Used on top of docker/docker-compose.yml and
+# deployment/docker-compose.pilot-override.yml (GHCR images, JSON logs, ports
+# bound to 127.0.0.1, no frontend container: the web app stays on Cloudflare
+# Pages):
+#
+#   docker compose --env-file .env -f docker/docker-compose.yml \
+#     -f deployment/docker-compose.pilot-override.yml \
+#     -f deployment/oracle/docker-compose.oracle-override.yml up -d
+#
+# What it adds:
+# - mysql-society: a second MySQL server only for society databases
+#   (jn_soc_<slug>). The platform database (accounts, civic complaints) stays
+#   in "mysql". A fault or a mistake in one cannot touch the other's files,
+#   and each has its own root password. Neither is published outside the
+#   Docker network.
+# - memory limits sized for the Ampere A1 Always Free shape (4 OCPU, 24 GB).
+# - backups: both MySQL servers are dumped by deployment/oracle/jannet-oracle.sh.
+
+x-json-logging: &json-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  mysql:
+    mem_limit: 3g
+    command: ["--innodb-buffer-pool-size=1G"]
+
+  mysql-society:
+    image: mysql:8.0
+    container_name: jannet-mysql-society
+    restart: unless-stopped
+    mem_limit: 3g
+    command: ["--innodb-buffer-pool-size=1G"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SOCIETY_MYSQL_ROOT_PASSWORD}
+      SOCIETY_PROVISIONER_USERNAME: ${SOCIETY_PROVISIONER_USERNAME}
+      SOCIETY_PROVISIONER_PASSWORD: ${SOCIETY_PROVISIONER_PASSWORD}
+    volumes:
+      - mysql_society_data:/var/lib/mysql
+      # Relative paths start from docker/ (the folder of the first compose file).
+      - ../deployment/oracle/mysql-society-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - jannet-network
+    logging:
+      <<: *json-logging
+
+  ai-service:
+    mem_limit: 6g
+
+  backend:
+    mem_limit: 4g
+    environment:
+      SOCIETY_DB_HOST: mysql-society
+      SOCIETY_DB_PORT: "3306"
+    depends_on: !override
+      mysql:
+        condition: service_healthy
+      mysql-society:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+volumes:
+  mysql_society_data:
+
+# A fixed subnet, so each society's MySQL user can be limited to it
+# (SOCIETY_DB_USER_HOST=172.28.%) instead of '%'.
+networks:
+  jannet-network:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

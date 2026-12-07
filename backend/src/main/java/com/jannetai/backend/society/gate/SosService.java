@@ -4,6 +4,7 @@ import com.jannetai.backend.society.SocietyAlerts;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.audit.SocietyRateLimiter;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.gate.GateStore.SosRow;
@@ -38,12 +39,15 @@ public class SosService {
     private final GateStore store;
     private final GateAccess access;
     private final SocietyAlerts alerts;
+    private final SocietyRateLimiter rateLimiter;
 
-    public SosService(SocietyJdbc societyJdbc, GateStore store, GateAccess access, SocietyAlerts alerts) {
+    public SosService(SocietyJdbc societyJdbc, GateStore store, GateAccess access, SocietyAlerts alerts,
+                      SocietyRateLimiter rateLimiter) {
         this.societyJdbc = societyJdbc;
         this.store = store;
         this.access = access;
         this.alerts = alerts;
+        this.rateLimiter = rateLimiter;
     }
 
     public SosResponse raise(String message) {
@@ -54,6 +58,7 @@ public class SosService {
         if (open.isPresent()) {
             return toResponse(society, open.get());
         }
+        rateLimiter.check(SocietyRateLimiter.Action.SOS);
         String role = ROLE_ORDER.stream().filter(society::hasRole).findFirst().map(Enum::name).orElse("MEMBER");
         String unit = access.myFlats(society).stream().map(SocietyMembership::getUnitLabel).findFirst().orElse(null);
         String name = access.personName(society.userId());

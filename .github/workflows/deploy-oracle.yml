@@ -1,0 +1,103 @@
+# JanNet AI - deploy a release to the Oracle Cloud server (Section 6).
+#
+# Runs on a v*.*.* tag (after release-image-publish.yml has pushed the
+# multi-arch images) or by hand with a tag. It connects over SSH and runs
+# deployment/oracle/jannet-oracle.sh deploy <tag> on the server, then checks
+# the API through HTTPS.
+#
+# Needs (repository Settings):
+#   variable ORACLE_HOST     - the server's public IPv4
+#   secret   ORACLE_SSH_KEY  - a private key whose public half is in
+#                              ~ubuntu/.ssh/authorized_keys on the server
+#                              (a separate deploy key, not your own)
+#   secret   ORACLE_SSH_KNOWN_HOSTS - output of: ssh-keyscan -t ed25519 <ORACLE_HOST>
+# Without ORACLE_HOST the job is skipped, so tags keep working before the move.
+name: Deploy to Oracle Cloud
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: "Release tag to deploy (the images must exist in GHCR), e.g. v0.8.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: deploy-oracle
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to the Oracle server
+    runs-on: ubuntu-latest
+    if: ${{ vars.ORACLE_HOST != '' }}
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve the tag
+        id: ver
+        run: |
+          tag="${{ inputs.version_tag }}"
+          [ -n "$tag" ] || tag="${GITHUB_REF_NAME}"
+          case "$tag" in v*.*.*) ;; *) echo "::error::not a release tag: $tag"; exit 1 ;; esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Only backend and ai-service run on the server (the web app is on Cloudflare Pages).
+      - name: Wait for the release images (arm64 builds take longer)
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          prefix="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          deadline=$(( $(date +%s) + 5400 ))
+          for image in backend ai-service; do
+            until docker manifest inspect "$prefix/$image:$TAG" 2> /dev/null | grep -q '"arm64"'; do
+              [ "$(date +%s)" -lt "$deadline" ] || { echo "::error::$prefix/$image:$TAG (arm64) not published"; exit 1; }
+              echo "Waiting for $prefix/$image:$TAG (arm64) ..."
+              sleep 30
+            done
+            echo "Found $prefix/$image:$TAG"
+          done
+
+      - name: Deploy over SSH
+        env:
+          SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.ORACLE_SSH_KNOWN_HOSTS }}
+          HOST: ${{ vars.ORACLE_HOST }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          [ -n "$SSH_KEY" ] && [ -n "$KNOWN_HOSTS" ] || { echo "::error::ORACLE_SSH_KEY or ORACLE_SSH_KNOWN_HOSTS secret is missing"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/oracle && chmod 600 ~/.ssh/oracle
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/oracle -o BatchMode=yes "ubuntu@$HOST" \
+            "sudo git -C /opt/jannet-ai/repo fetch --quiet --tags origin && \
+             sudo git -C /opt/jannet-ai/repo show 'refs/tags/$TAG:deployment/oracle/jannet-oracle.sh' > /tmp/jannet-oracle.sh && \
+             bash /tmp/jannet-oracle.sh deploy '$TAG'"
+          rm -f ~/.ssh/oracle
+
+      - name: Check the API through HTTPS
+        env:
+          HOST: ${{ vars.ORACLE_HOST }}
+        run: |
+          url="https://${HOST//./-}.sslip.io/actuator/health"
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 10 "$url" | grep -q '"UP"'; then echo "UP: $url"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$url did not answer UP"; exit 1

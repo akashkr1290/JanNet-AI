@@ -92,6 +92,10 @@ class Settings(BaseSettings):
     # number plate, ask Gemini. Off by default because the photo may show the
     # driver (same free-tier concern as home photos).
     society_plate_gemini_fallback: bool = False
+    # JanNet Society community board (POST /api/v1/ai/society/moderate): fixed
+    # rules always run; when this is true and the rules find nothing, Gemini
+    # reads the post as a second opinion. Off by default (free-tier inputs).
+    society_moderation_use_gemini: bool = False
 
     # --- OCR (SRS 21.4) ---
     ocr_enabled: bool = True

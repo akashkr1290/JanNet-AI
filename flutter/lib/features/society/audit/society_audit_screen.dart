@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart' hide Text;
+
+import '../../../core/api/api_client.dart';
+import '../../../core/api/api_time.dart';
+import '../../../core/l10n/tr_text.dart';
+import '../../../core/theme/jan_tokens.dart';
+import '../../../core/widgets/jan_states.dart';
+import '../../../core/widgets/jan_surfaces.dart';
+import '../gate/gate_widgets.dart';
+import '../society_api.dart';
+
+/// One row of the society audit log (Section 7).
+class AuditEntry {
+  final int auditId;
+  final String actorName;
+  final String actorRole;
+  final String action;
+  final String targetType;
+  final String? detail;
+  final DateTime? createdAt;
+
+  const AuditEntry({required this.auditId, required this.actorName, required this.actorRole, required this.action,
+      required this.targetType, this.detail, this.createdAt});
+
+  factory AuditEntry.fromJson(Map<String, dynamic> json) => AuditEntry(
+        auditId: (json['auditId'] as num).toInt(),
+        actorName: json['actorName'] as String? ?? '',
+        actorRole: json['actorRole'] as String? ?? '',
+        action: json['action'] as String? ?? '',
+        targetType: json['targetType'] as String? ?? '',
+        detail: json['detail'] as String?,
+        createdAt: parseApiTimestamp(json['createdAt']),
+      );
+
+  /// English label of an action code; the Text widget translates it.
+  static String actionLabel(String action) => switch (action) {
+        'BLOCK_ADDED' => 'Blocked at the gate',
+        'BLOCK_LIFTED' => 'Block lifted',
+        'GEOFENCE_CHANGED' => 'Society boundary changed',
+        'STAFF_IN' => 'Staff marked in',
+        'STAFF_OUT' => 'Staff marked out',
+        'DAILY_HELP_IN' => 'Daily help marked in',
+        'DAILY_HELP_OUT' => 'Daily help marked out',
+        'DAILY_HELP_REMOVED' => 'Daily help removed from a flat',
+        'NOTICE_POSTED' => 'Notice posted',
+        'POST_APPROVED' => 'Post approved',
+        'POST_HIDDEN' => 'Post hidden',
+        'POST_DELETED' => 'Post deleted',
+        'POST_PINNED' => 'Post pinned',
+        'POST_UNPINNED' => 'Post unpinned',
+        'COMMENT_APPROVED' => 'Comment approved',
+        'COMMENT_HIDDEN' => 'Comment hidden',
+        'COMMENT_DELETED' => 'Comment deleted',
+        _ => action,
+      };
+}
+
+Future<List<AuditEntry>> fetchAudit({int? before}) async {
+  final json = await SocietyApi.instance.inSociety((t) => ApiClient.instance
+      .get('/society/audit', query: {if (before != null) 'before': '$before'}, bearer: t)) as List<dynamic>;
+  return json.map((e) => AuditEntry.fromJson(e as Map<String, dynamic>)).toList();
+}
+
+/// Society Admin: who did what, newest first, 50 at a time.
+class SocietyAuditScreen extends StatefulWidget {
+  const SocietyAuditScreen({super.key});
+
+  @override
+  State<SocietyAuditScreen> createState() => _SocietyAuditScreenState();
+}
+
+class _SocietyAuditScreenState extends State<SocietyAuditScreen> {
+  final List<AuditEntry> _rows = [];
+  bool _loading = true;
+  bool _more = true;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _next();
+  }
+
+  Future<void> _next() async {
+    setState(() => _loading = true);
+    try {
+      final page = await fetchAudit(before: _rows.isEmpty ? null : _rows.last.auditId);
+      if (!mounted) return;
+      setState(() {
+        _rows.addAll(page);
+        _more = page.length == 50;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget body;
+    if (_rows.isEmpty && _error != null) {
+      body = JanErrorState(message: _error.toString(), onRetry: _next);
+    } else if (_rows.isEmpty && _loading) {
+      body = const JanLoadingView();
+    } else if (_rows.isEmpty) {
+      body = const JanEmptyState(
+        icon: Icons.history_rounded,
+        title: 'Nothing recorded yet',
+        message: 'Block list changes, community moderation and gate actions on staff and daily help appear here.',
+      );
+    } else {
+      body = ListView(
+        padding: const EdgeInsets.all(JanSpace.md),
+        children: [
+          for (final r in _rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: JanSpace.xs),
+              child: JanCard(
+                padding: const EdgeInsets.all(12),
+                borderRadius: JanRadius.mdAll,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(AuditEntry.actionLabel(r.action),
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
+                    if (r.detail != null) Text(r.detail!),
+                    Text(
+                      [
+                        '${r.actorName} (${trs(SocietyRole.label(r.actorRole))})',
+                        if (r.createdAt != null) '${r.createdAt!.day}/${r.createdAt!.month}, ${clockTime(r.createdAt)}',
+                      ].join('  |  '),
+                      style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (_more)
+            Center(
+              child: TextButton(onPressed: _loading ? null : _next, child: const Text('Show older')),
+            ),
+        ],
+      );
+    }
+    return JanPage(title: 'Audit log', body: body, maxWidth: 760);
+  }
+}

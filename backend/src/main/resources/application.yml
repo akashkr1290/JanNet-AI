@@ -244,6 +244,13 @@ app:
       # HelpdeskSweepJob every sweep-interval-ms in every ACTIVE society.
       auto-close-days: ${SOCIETY_HELPDESK_AUTO_CLOSE_DAYS:3}
       sweep-interval-ms: ${SOCIETY_HELPDESK_SWEEP_INTERVAL_MS:900000}
+    housekeeping:
+      # Sections 5 and 7: every interval-ms in every ACTIVE society, duties open
+      # for 16 hours are ended, daily help still inside after 14 hours are marked
+      # out, worker location points older than 24 hours are deleted, and
+      # attendance rows and the audit log older than retention-days are deleted.
+      interval-ms: ${SOCIETY_HOUSEKEEPING_INTERVAL_MS:600000}
+      retention-days: ${SOCIETY_RETENTION_DAYS:400}
     gate:
       # Section 4: gate register rows, visitor photos, used or ended visitor
       # codes and resolved SOS alerts are deleted after retention-days. A

@@ -100,4 +100,33 @@ class ProductionSettingsCheckTest {
         assertThat(result.errors()).isEmpty();
         assertThat(result.warnings()).noneMatch(w -> w.startsWith("OTP_MFA_EMAIL_FALLBACK"));
     }
+    @Test
+    void societySettingsAreCheckedOnlyWhenSocietyFeaturesAreOn() {
+        Map<String, String> p = good();
+        p.put("app.society.credential-secret", "");
+        assertThat(ProductionSettingsCheck.check(p::get).errors()).noneMatch(e -> e.startsWith("SOCIETY_"));
+
+        p.put("app.society.provisioner-username", "root");
+        p.put("app.society.db-user-host", "%");
+        p.put("app.society.db-host", "db.example.internal");
+        p.put("app.society.db-url-options", "useSSL=false&serverTimezone=UTC");
+        var result = ProductionSettingsCheck.check(p::get);
+        assertThat(result.errors()).anyMatch(e -> e.startsWith("SOCIETY_DB_CREDENTIAL_SECRET"));
+        assertThat(result.warnings()).anyMatch(w -> w.startsWith("SOCIETY_PROVISIONER_USERNAME is root"));
+        assertThat(result.warnings()).anyMatch(w -> w.startsWith("SOCIETY_DB_USER_HOST"));
+        assertThat(result.warnings()).anyMatch(w -> w.startsWith("SOCIETY_DB_URL_OPTIONS"));
+    }
+
+    @Test
+    void aSocietyDatabaseOnTheSameDockerNetworkPasses() {
+        Map<String, String> p = good();
+        p.put("app.society.provisioner-username", "jannet_provisioner");
+        p.put("app.society.credential-secret", "0123456789abcdef0123456789abcdef-more");
+        p.put("app.society.db-user-host", "172.18.%");
+        p.put("app.society.db-host", "mysql-society");
+        p.put("app.society.db-url-options", "useSSL=false&serverTimezone=UTC");
+        var result = ProductionSettingsCheck.check(p::get);
+        assertThat(result.errors()).noneMatch(e -> e.startsWith("SOCIETY_"));
+        assertThat(result.warnings()).noneMatch(w -> w.startsWith("SOCIETY_"));
+    }
 }

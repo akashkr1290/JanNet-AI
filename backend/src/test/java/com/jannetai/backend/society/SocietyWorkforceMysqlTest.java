@@ -1,0 +1,202 @@
+package com.jannetai.backend.society;
+
+import com.jannetai.backend.society.audit.SocietyAuditService;
+import com.jannetai.backend.society.community.CommunityStore;
+import com.jannetai.backend.society.community.CommunityStore.CommentRow;
+import com.jannetai.backend.society.community.CommunityStore.PostRow;
+import com.jannetai.backend.society.workforce.WorkforceStore;
+import com.jannetai.backend.society.workforce.WorkforceStore.DutyRow;
+import com.jannetai.backend.society.workforce.WorkforceStore.HelperRow;
+import com.jannetai.backend.society.workforce.WorkforceStore.LocationRow;
+import com.jannetai.backend.society.workforce.WorkforceSweep;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+/**
+ * Section 5 and 7 SQL (society migrations V4 and V5) against a real society database, as the society's own
+ * MySQL user. Same setup and skip rule as SocietyIsolationTest.
+ */
+class SocietyWorkforceMysqlTest {
+
+    private static final String SECRET = "test-only-society-credential-secret-32-bytes-plus";
+
+    private SocietyProvisioner provisioner;
+    private SocietyDataSourceRegistry registry;
+    private SocietyJdbc jdbc;
+    private WorkforceStore store;
+    private CommunityStore community;
+    private NamedParameterJdbcTemplate db;
+    private String dbName;
+    private final String unit = UUID.randomUUID().toString();
+
+    @BeforeEach
+    void setUp() {
+        String user = System.getenv("SOCIETY_PROVISIONER_USERNAME");
+        assumeTrue(user != null && !user.isBlank(), "SOCIETY_PROVISIONER_USERNAME not set: society MySQL test skipped");
+        SocietyProperties properties = new SocietyProperties();
+        properties.setDbHost(env("DB_HOST", "localhost"));
+        properties.setDbPort(Integer.parseInt(env("DB_PORT", "3306")));
+        properties.setProvisionerUsername(user);
+        properties.setProvisionerPassword(env("SOCIETY_PROVISIONER_PASSWORD", ""));
+        properties.setCredentialSecret(SECRET);
+        SocietyCredentials credentials = new SocietyCredentials(properties);
+        provisioner = new SocietyProvisioner(properties, credentials);
+        registry = new SocietyDataSourceRegistry(properties, credentials);
+        jdbc = new SocietyJdbc(registry);
+        store = new WorkforceStore();
+        community = new CommunityStore();
+        dbName = SocietyNames.dbNameFor("it_w_" + UUID.randomUUID().toString().replace("-", "").substring(0, 8));
+        provisioner.provisionNew(dbName);
+        db = jdbc.forDatabase(dbName);
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (registry != null) {
+            registry.destroy();
+        }
+        if (provisioner != null) {
+            provisioner.dropForTests(dbName);
+        }
+    }
+
+    private static String env(String name, String fallback) {
+        String value = System.getenv(name);
+        return value == null || value.isBlank() ? fallback : value;
+    }
+
+    @Test
+    void settingsAreUpserted() {
+        store.putSetting(db, "geofence.radius_m", "300", 1L);
+        store.putSetting(db, "geofence.radius_m", "450", 2L);
+        assertThat(store.setting(db, "geofence.radius_m")).contains("450");
+        assertThat(store.setting(db, "missing")).isEmpty();
+    }
+
+    @Test
+    void dutyLocationsAndTheSweep() {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        store.insertDuty(db, new DutyRow(0, UUID.randomUUID().toString(), 9L, "m-9", "Ramesh", "WORKER",
+                now.minusHours(20), "SELF", "Ramesh", null, null, null));
+        DutyRow old = store.openDuty(db, 9L).orElseThrow();
+        store.insertLocation(db, new LocationRow(old.id(), 9L, 26.8467, 80.9462, 8, now.minusHours(30)));
+        store.insertDuty(db, new DutyRow(0, UUID.randomUUID().toString(), 10L, "m-10", "Suresh", "WORKER",
+                now.minusHours(1), "GUARD", "Gopal", null, null, null));
+        DutyRow fresh = store.openDuty(db, 10L).orElseThrow();
+        store.insertLocation(db, new LocationRow(fresh.id(), 10L, 26.8470, 80.9465, null, now.minusMinutes(3)));
+        store.insertLocation(db, new LocationRow(fresh.id(), 10L, 26.8471, 80.9466, 5, now.minusMinutes(1)));
+
+        assertThat(store.openDuties(db)).hasSize(2);
+        assertThat(store.latestOnDuty(db).get(10L).latitude()).isEqualTo(26.8471);
+        assertThat(store.dutiesBetween(db, 10L, now.minusDays(1), now.plusMinutes(1))).hasSize(1);
+
+        WorkforceSweep sweep = new WorkforceSweep(jdbc, store, community, 400);
+        WorkforceSweep.Result r = sweep.run(dbName, now);
+        assertThat(r.dutiesEnded()).isEqualTo(1);
+        assertThat(r.locationsDeleted()).isEqualTo(1);
+        assertThat(store.openDuty(db, 9L)).isEmpty();
+        assertThat(store.endDuty(db, fresh.id(), now, "SELF", "Suresh")).isTrue();
+        assertThat(store.endDuty(db, fresh.id(), now, "SELF", "Suresh")).as("only once").isFalse();
+        assertThat(store.deleteLocationsOfDuty(db, fresh.id())).isEqualTo(2);
+    }
+
+    @Test
+    void dailyHelpIsSharedByFlatsAndVisitsAreCounted() {
+        long id = store.insertHelper(db, new HelperRow(0, UUID.randomUUID().toString(), "Sunita Devi", "9876543210",
+                "MAID", "527318", "ACTIVE", 7L, null));
+        assertThat(store.linkUnit(db, id, unit, "A-101", 7L)).isTrue();
+        assertThat(store.linkUnit(db, id, unit, "A-101", 7L)).as("already linked").isFalse();
+        String other = UUID.randomUUID().toString();
+        store.linkUnit(db, id, other, "B-204", 8L);
+        assertThat(store.helperByPhone(db, "9876543210")).isPresent();
+        assertThat(store.activeHelperByCode(db, "527318")).isPresent();
+        assertThat(store.searchActiveHelpers(db, "Dev")).hasSize(1);
+        assertThat(store.searchActiveHelpers(db, "100%")).isEmpty();
+        assertThat(store.helpersForUnits(db, Set.of(unit))).hasSize(1);
+        assertThat(store.helperUnits(db, List.of(id)).get(id)).hasSize(2);
+        assertThat(store.unitCount(db, unit)).isEqualTo(1);
+        assertThat(store.gateCodeInUse(db, "527318")).isTrue();
+        assertThat(store.setNotify(db, id, unit, false)).isTrue();
+
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        store.insertVisit(db, id, now.minusHours(15), "Gopal");
+        assertThat(store.openVisits(db)).hasSize(1);
+        assertThat(store.closeStaleVisits(db, now.minusHours(14), 14)).isEqualTo(1);
+        store.insertVisit(db, id, now.minusHours(1), "Gopal");
+        var open = store.openVisit(db, id).orElseThrow();
+        assertThat(store.closeVisit(db, open.id(), now, "Gopal")).isTrue();
+        assertThat(store.visitsBetween(db, List.of(id), now.minusDays(1), now.plusMinutes(1))).hasSize(2);
+
+        assertThat(store.unlinkUnit(db, id, other)).isTrue();
+        assertThat(store.linkedUnitCount(db, id)).isEqualTo(1);
+        store.unlinkUnit(db, id, unit);
+        store.removeHelper(db, id);
+        assertThat(store.activeHelperByCode(db, "527318")).isEmpty();
+        assertThat(store.gateCodeInUse(db, "527318")).as("code freed").isFalse();
+        store.reactivateHelper(db, id, "Sunita", "COOK", "111222");
+        assertThat(store.helperByPhone(db, "9876543210").orElseThrow().kind()).isEqualTo("COOK");
+    }
+
+    @Test
+    void postsPollsVotesAndComments() {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        String pollId = UUID.randomUUID().toString();
+        long poll = community.insertPost(db, new PostRow(0, pollId, "POLL", "Which day?", "", 7L, "Asha", "B-204",
+                "VISIBLE", null, false, now.plusDays(3), 0, now));
+        community.insertOption(db, poll, 1, "31 Dec");
+        community.insertOption(db, poll, 2, "1 Jan");
+        var options = community.options(db, List.of(poll)).get(poll);
+        community.vote(db, poll, 7L, options.get(0).id());
+        community.vote(db, poll, 7L, options.get(1).id());
+        community.vote(db, poll, 8L, options.get(1).id());
+        assertThat(community.voteCounts(db, List.of(poll)).get(options.get(1).id())).isEqualTo(2);
+        assertThat(community.myVotes(db, List.of(poll), 7L)).containsEntry(poll, options.get(1).id());
+
+        String heldId = UUID.randomUUID().toString();
+        community.insertPost(db, new PostRow(0, heldId, "POST", null, "you idiot", 8L, "Rahul", null, "HELD",
+                "Held: abusive words", false, null, 0, now.plusSeconds(1)));
+        assertThat(community.feed(db, null, 7L, false, 0, 30)).extracting(PostRow::publicId).containsExactly(pollId);
+        assertThat(community.feed(db, null, 8L, false, 0, 30)).hasSize(2);
+        assertThat(community.held(db, 10)).hasSize(1);
+        assertThat(community.updatePost(db, poll, Set.of("VISIBLE"), "pinned = :pin",
+                new MapSqlParameterSource("pin", true))).isTrue();
+        assertThat(community.feed(db, "POLL", 7L, false, 0, 30).get(0).pinned()).isTrue();
+
+        community.insertComment(db, new CommentRow(0, UUID.randomUUID().toString(), poll, 8L, "Rahul", null, "31st please",
+                "VISIBLE", now));
+        String heldComment = UUID.randomUUID().toString();
+        community.insertComment(db, new CommentRow(0, heldComment, poll, 8L, "Rahul", null, "bc", "HELD", now));
+        community.refreshCommentCount(db, poll);
+        assertThat(community.post(db, pollId).orElseThrow().commentCount()).isEqualTo(1);
+        assertThat(community.comments(db, poll)).hasSize(2);
+        assertThat(community.heldComments(db, 10)).hasSize(1);
+        long heldCommentId = community.comment(db, heldComment).orElseThrow().id();
+        assertThat(community.updateComment(db, heldCommentId, Set.of("HELD"), "HIDDEN")).isTrue();
+        assertThat(community.commentsByAuthorSince(db, 8L, now.minusMinutes(1))).isEqualTo(2);
+        assertThat(community.postsByAuthorSince(db, 7L, now.minusMinutes(1))).isEqualTo(1);
+    }
+
+    @Test
+    void theAuditLogIsWrittenAndTrimmed() {
+        db.update("INSERT INTO society_audit_log (actor_user_id, actor_name, actor_role, action, target_type, target_id, "
+                        + "detail, created_at) VALUES (1, 'Admin', 'SOCIETY_ADMIN', 'BLOCK_ADDED', 'BLOCK', 'b-1', 'x', :at)",
+                new MapSqlParameterSource("at", LocalDateTime.now().minusDays(500)));
+        db.update("INSERT INTO society_audit_log (actor_user_id, actor_name, actor_role, action, target_type) "
+                + "VALUES (1, 'Admin', 'SOCIETY_ADMIN', 'POST_HIDDEN', 'POST')", new MapSqlParameterSource());
+        assertThat(SocietyAuditService.deleteOlderThan(db, LocalDateTime.now().minusDays(400))).isEqualTo(1);
+        Integer left = db.queryForObject("SELECT COUNT(*) FROM society_audit_log", new MapSqlParameterSource(), Integer.class);
+        assertThat(left).isEqualTo(1);
+    }
+}

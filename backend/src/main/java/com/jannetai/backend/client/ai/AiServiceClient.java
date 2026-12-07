@@ -51,6 +51,7 @@ public class AiServiceClient {
     private static final String ASSISTANT_COMPOSE_PATH = "/api/v1/ai/assistant/compose"; // JanNet Sahayak v1
     private static final String SOCIETY_CATEGORIZE_PATH = "/api/v1/ai/society/categorize"; // JanNet Society helpdesk
     private static final String SOCIETY_PLATE_PATH = "/api/v1/ai/society/plate"; // JanNet Society gate
+    private static final String SOCIETY_MODERATE_PATH = "/api/v1/ai/society/moderate"; // JanNet Society community
     private static final String API_KEY_HEADER = "X-Internal-Api-Key";
 
     private final RestTemplate restTemplate;
@@ -436,6 +437,42 @@ public class AiServiceClient {
             } catch (Exception e) {
                 throw new AiServiceCallException("RESPONSE_PARSE_FAILED",
                         "Failed to parse ai-service plate response.", e);
+            }
+        });
+    }
+
+    /**
+     * JanNet Society community board: should this post or comment be shown at
+     * once (ALLOW) or held for the Society Admin (HOLD)? Text only.
+     */
+    public AiModerationResult moderateText(String text) {
+        return timed("society_moderate", () -> {
+            String url = properties.getBaseUrl() + SOCIETY_MODERATE_PATH;
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set(API_KEY_HEADER, properties.getApiKey());
+            withRequestId(headers);
+            String requestBody;
+            try {
+                requestBody = aiServiceObjectMapper.writeValueAsString(java.util.Map.of("text", text));
+            } catch (Exception e) {
+                throw new AiServiceCallException("REQUEST_SERIALIZATION_FAILED",
+                        "Failed to serialize the ai-service moderation request.", e);
+            }
+            ResponseEntity<String> response;
+            try {
+                response = restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(requestBody, headers), String.class);
+            } catch (HttpStatusCodeException e) {
+                throw translateErrorEnvelope(e);
+            } catch (ResourceAccessException e) {
+                throw new AiServiceCallException("AI_SERVICE_UNREACHABLE",
+                        "Could not reach ai-service at " + url + ": " + e.getMessage(), e);
+            }
+            try {
+                return aiServiceObjectMapper.readValue(response.getBody(), AiModerationResult.class);
+            } catch (Exception e) {
+                throw new AiServiceCallException("RESPONSE_PARSE_FAILED",
+                        "Failed to parse ai-service moderation response.", e);
             }
         });
     }
