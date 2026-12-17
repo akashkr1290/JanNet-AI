@@ -23,9 +23,9 @@ class StatusVisual {
       case ComplaintStatus.aiProcessing:
         return const StatusVisual(JanColors.amberDark, JanColors.amberLight, Icons.auto_awesome_outlined);
       case ComplaintStatus.verified:
-        return const StatusVisual(JanColors.navy, Color(0xFFE3E9F2), Icons.verified_outlined);
+        return const StatusVisual(JanColors.navy, JanColors.inset, Icons.verified_outlined);
       case ComplaintStatus.assigned:
-        return const StatusVisual(JanColors.navy, Color(0xFFE3E9F2), Icons.assignment_ind_outlined);
+        return const StatusVisual(JanColors.navy, JanColors.inset, Icons.assignment_ind_outlined);
       case ComplaintStatus.inProgress:
         return const StatusVisual(JanColors.primary, JanColors.infoLight, Icons.construction_outlined);
       case ComplaintStatus.reopened:

@@ -26,8 +26,12 @@ class JanColors {
   static const Color navyDeep = Color(0xFF24272B);
   static const Color electricGlow = Color(0xFF7FDCD6); // glows and highlights only, never text
   static const Color tealBrand = Color(0xFF0EA5A0); // bright brand teal (decorative)
-  static const Color teal = Color(0xFF0A7570); // accessible teal surface (5.54:1 with white)
-  static const Color tealLight = Color(0xFFD2F1EE);
+  // "Done" colour. Across the app `teal` has always meant resolved /
+  // approved / completed (and `primary` meant action), so it is a clear
+  // green here to stay apart from the teal brand: 6.08:1 with white,
+  // 5.23:1 on [tealLight], 5.05:1 on the page.
+  static const Color teal = Color(0xFF1B7046);
+  static const Color tealLight = Color(0xFFDDF3E7);
   static const Color amber = Color(0xFFF3A83F); // use dark text on it
   static const Color amberDark = Color(0xFF8A5A0B); // amber-family text (4.91:1 on the page)
   static const Color amberLight = Color(0xFFFDF1DF);
@@ -49,8 +53,8 @@ class JanColors {
   static const Color skeleton = Color(0xFFDDE0E5);
 
   // Semantic
-  static const Color success = Color(0xFF1F7A4D); // green, kept apart from the teal brand
-  static const Color successLight = Color(0xFFDDF3E7);
+  static const Color success = teal;
+  static const Color successLight = tealLight;
   static const Color warning = amberDark;
   static const Color warningLight = amberLight;
   static const Color error = Color(0xFFB3261E);

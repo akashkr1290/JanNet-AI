@@ -28,7 +28,7 @@ class CategoryVisual {
       case 'OPEN_MANHOLE':
         return const CategoryVisual('Open Manhole', Icons.radio_button_checked_rounded, JanColors.slate, Color(0xFFE7ECF2));
       case 'ILLEGAL_CONSTRUCTION':
-        return const CategoryVisual('Illegal Construction', Icons.domain_disabled_outlined, JanColors.navy, Color(0xFFE3E9F2));
+        return const CategoryVisual('Illegal Construction', Icons.domain_disabled_outlined, JanColors.navy, JanColors.inset);
       default:
         return CategoryVisual(
           _titleCase(category ?? 'General'),

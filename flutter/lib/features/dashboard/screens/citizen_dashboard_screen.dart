@@ -246,7 +246,7 @@ class _HeroCard extends StatelessWidget {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFFE6F6F4), JanColors.white, Color(0xFFE3EEFA)],
+        colors: [Color(0xFFD9F1EE), JanColors.surface, Color(0xFFE4ECEE)],
       ),
       child: LayoutBuilder(builder: (context, constraints) {
         if (constraints.maxWidth >= 520) {
