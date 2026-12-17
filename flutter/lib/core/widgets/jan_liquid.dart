@@ -77,9 +77,9 @@ class _BlobPainter extends CustomPainter {
   _BlobPainter(this.t);
 
   static const _blobs = [
-    (Color(0xFF7AA7FF), 0.15, 0.20, 0.55, 0.0),
-    (Color(0xFF38A9A2), 0.85, 0.35, 0.50, 2.1),
-    (Color(0xFFF3A83F), 0.30, 0.85, 0.42, 4.2),
+    (Color(0xFF2CC5BE), 0.15, 0.20, 0.55, 0.0),
+    (Color(0xFF0EA5A0), 0.85, 0.35, 0.50, 2.1),
+    (Color(0xFF7FDCD6), 0.30, 0.85, 0.42, 4.2),
   ];
 
   @override
@@ -142,6 +142,77 @@ class JanGlass extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Floating liquid-glass bar (the phone bottom navigation): frosted and
+/// translucent over a soft teal glow, with a bright rim and a raised shade.
+class JanGlassBar extends StatelessWidget {
+  final Widget child;
+  final BorderRadius borderRadius;
+
+  const JanGlassBar({
+    super.key,
+    required this.child,
+    this.borderRadius = const BorderRadius.all(Radius.circular(30)),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        boxShadow: const [
+          BoxShadow(color: Color(0x80A6B0C0), blurRadius: 26, offset: Offset(0, 12)),
+          BoxShadow(color: Color(0x1F0EA5A0), blurRadius: 30, offset: Offset(0, 4)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Stack(children: [
+          const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _BarGlowPainter()))),
+          BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: borderRadius,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [JanColors.white.withValues(alpha: 0.80), JanColors.white.withValues(alpha: 0.58)],
+                ),
+                border: Border.all(color: JanColors.white.withValues(alpha: 0.9), width: 1.2),
+              ),
+              child: child,
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _BarGlowPainter extends CustomPainter {
+  const _BarGlowPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (x, y, r, color, a) in const [
+      (0.18, 0.9, 0.55, Color(0xFF0EA5A0), 0.30),
+      (0.82, 0.2, 0.45, Color(0xFF2CC5BE), 0.22),
+    ]) {
+      final center = Offset(size.width * x, size.height * y);
+      final radius = size.width * r;
+      if (radius <= 0) continue;
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()..shader = ui.Gradient.radial(center, radius, [color.withValues(alpha: a), color.withValues(alpha: 0)]),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarGlowPainter old) => false;
 }
 
 /// Three dots that rise and fall like drops while the assistant is answering.
@@ -229,7 +300,7 @@ class JanLiquidButton extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [JanColors.primary, JanColors.navy, JanColors.teal],
+                  colors: [Color(0xFF0B827C), JanColors.primary, Color(0xFF085C58)],
                 ),
               ),
               child: InkWell(
