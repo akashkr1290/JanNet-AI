@@ -2,7 +2,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../platform_status.dart';
 import '../theme/jan_tokens.dart';
-import 'jan_illustrations.dart';
+import 'jan_liquid.dart';
 import 'jan_logo.dart';
 import 'jan_surfaces.dart';
 import '../l10n/tr_text.dart';
@@ -39,11 +39,11 @@ class JanShellAction {
 }
 
 /// Adaptive home shell shared by every role (citizen, officer, verification,
-/// department head, admin):
-///  * phones/tablets: JanNet top bar + floating rounded bottom navigation;
-///  * web/desktop (>= [JanBreakpoints.expanded]): navy side navigation rail
-///    with the logo and role, a slim top bar, and width-capped content -
-///    the reference "Citizen Dashboard" web layout.
+/// department head, admin, society):
+///  * phones/tablets: JanNet top bar + floating liquid-glass bottom
+///    navigation;
+///  * web/desktop (>= [JanBreakpoints.expanded]): a raised soft side panel
+///    with the logo and role, a glass top bar, and width-capped content.
 /// Only the selected page is built (same behaviour as the previous shells).
 class JanShell extends StatelessWidget {
   final String roleLabel;
@@ -107,25 +107,30 @@ class JanShell extends StatelessWidget {
     if (wide) {
       return Scaffold(
         floatingActionButton: floatingActionButton,
-        body: Row(
-          children: [
-            _SideRail(
-              roleLabel: roleLabel,
-              identity: identity,
-              destinations: destinations,
-              currentIndex: currentIndex,
-              onSelect: onDestinationSelected,
-              onLogout: onLogout,
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  _WideTopBar(title: destination.label, actions: actions),
-                  Expanded(child: JanBackdrop(child: content)),
-                ],
+        body: JanBackdrop(
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(JanSpace.md),
+                child: _SideRail(
+                  roleLabel: roleLabel,
+                  identity: identity,
+                  destinations: destinations,
+                  currentIndex: currentIndex,
+                  onSelect: onDestinationSelected,
+                  onLogout: onLogout,
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: Column(
+                  children: [
+                    _WideTopBar(title: destination.label, actions: actions),
+                    Expanded(child: content),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -147,25 +152,16 @@ class JanShell extends StatelessWidget {
       ),
       body: JanBackdrop(child: SafeArea(top: false, bottom: false, child: content)),
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(JanSpace.sm, 0, JanSpace.sm, JanSpace.sm),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: JanColors.white,
-            borderRadius: JanRadius.xlAll,
-            border: Border.all(color: JanColors.divider),
-            boxShadow: JanShadows.raised,
-          ),
-          child: ClipRRect(
-            borderRadius: JanRadius.xlAll,
-            child: NavigationBar(
-              selectedIndex: currentIndex,
-              onDestinationSelected: onDestinationSelected,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: [
-                for (final d in destinations)
-                  NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: d.label),
-              ],
-            ),
+        minimum: const EdgeInsets.fromLTRB(JanSpace.md, 0, JanSpace.md, JanSpace.sm),
+        child: JanGlassBar(
+          child: NavigationBar(
+            selectedIndex: currentIndex,
+            onDestinationSelected: onDestinationSelected,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            destinations: [
+              for (final d in destinations)
+                NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: d.label),
+            ],
           ),
         ),
       ),
@@ -181,11 +177,18 @@ class _WideTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 68,
-      padding: const EdgeInsets.symmetric(horizontal: JanSpace.xl),
-      decoration: const BoxDecoration(
-        color: JanColors.white,
-        border: Border(bottom: BorderSide(color: JanColors.divider)),
+      height: 64,
+      margin: const EdgeInsets.fromLTRB(0, JanSpace.md, JanSpace.md, JanSpace.xs),
+      padding: const EdgeInsets.symmetric(horizontal: JanSpace.lg),
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(22)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [JanColors.white.withValues(alpha: 0.72), JanColors.white.withValues(alpha: 0.45)],
+        ),
+        border: Border.all(color: JanColors.white.withValues(alpha: 0.9), width: 1.2),
+        boxShadow: const [BoxShadow(color: Color(0x59A6B0C0), blurRadius: 20, offset: Offset(0, 8))],
       ),
       child: Row(
         children: [
@@ -223,75 +226,66 @@ class _SideRail extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 248,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [JanColors.navy, JanColors.navyDeep],
-        ),
+      decoration: BoxDecoration(
+        color: JanColors.background,
+        borderRadius: const BorderRadius.all(Radius.circular(28)),
+        border: Border.all(color: const Color(0x99FFFFFF)),
+        boxShadow: JanShadows.raised,
       ),
       child: SafeArea(
-        child: Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 64,
-              height: 120,
-              child: ExcludeSemantics(child: CustomPaint(painter: SkylinePainter(color: Color(0x335C9FD8)))),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 22, 20, 8),
+              // Scales down instead of overflowing the fixed 248 px rail
+              // (large system text, wide fonts such as the test font).
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: JanLogo(markSize: 32, fontSize: 21),
+                ),
+              ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 22, 20, 8),
-                  // Scales down instead of overflowing the fixed 248 px rail
-                  // (large system text, wide fonts such as the test font).
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: JanLogo(markSize: 32, fontSize: 21, onDark: true),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 20, 18),
+              child: identity != null
+                  ? DefaultTextStyle.merge(
+                      style: const TextStyle(color: JanColors.navy),
+                      child: IconTheme.merge(data: const IconThemeData(color: JanColors.navy), child: identity!),
+                    )
+                  : Text(
+                      roleLabel.toUpperCase(),
+                      style: const TextStyle(color: JanColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1),
                     ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 0, 20, 18),
-                  child: identity != null
-                      ? DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: identity!)
-                      : Text(
-                          roleLabel.toUpperCase(),
-                          style: const TextStyle(color: Color(0xFFB9CCE3), fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1),
-                        ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    children: [
-                      for (var i = 0; i < destinations.length; i++)
-                        _RailItem(
-                          destination: destinations[i],
-                          selected: i == currentIndex,
-                          onTap: () => onSelect(i),
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: TextButton.icon(
-                    onPressed: onLogout,
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFDDE7F3),
-                      alignment: Alignment.centerLeft,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  for (var i = 0; i < destinations.length; i++)
+                    _RailItem(
+                      destination: destinations[i],
+                      selected: i == currentIndex,
+                      onTap: () => onSelect(i),
                     ),
-                    icon: const Icon(Icons.logout_rounded),
-                    label: const Text('Sign out'),
-                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: TextButton.icon(
+                onPressed: onLogout,
+                style: TextButton.styleFrom(
+                  foregroundColor: JanColors.slate,
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 ),
-              ],
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('Sign out'),
+              ),
             ),
           ],
         ),
@@ -309,7 +303,7 @@ class _RailItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? JanColors.white : const Color(0xFFC9D8EA);
+    final fg = selected ? JanColors.primary : JanColors.muted;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Semantics(
@@ -318,7 +312,7 @@ class _RailItem extends StatelessWidget {
         label: trs(destination.label),
         excludeSemantics: true,
         child: Material(
-          color: selected ? const Color(0x2E9CC5EC) : Colors.transparent,
+          color: selected ? JanColors.primaryLight : Colors.transparent,
           borderRadius: JanRadius.mdAll,
           child: InkWell(
             borderRadius: JanRadius.mdAll,
