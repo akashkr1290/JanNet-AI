@@ -92,7 +92,7 @@ class _BrandPanel extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [JanColors.navy, JanColors.navyDeep],
+          colors: [JanColors.primary, Color(0xFF085C58)],
         ),
       ),
       child: Stack(
@@ -102,7 +102,7 @@ class _BrandPanel extends StatelessWidget {
             right: 0,
             bottom: 0,
             height: 180,
-            child: ExcludeSemantics(child: CustomPaint(painter: SkylinePainter(color: Color(0x405C9FD8)))),
+            child: ExcludeSemantics(child: CustomPaint(painter: SkylinePainter(color: Color(0x2EFFFFFF)))),
           ),
           SafeArea(
             child: Padding(
@@ -130,7 +130,7 @@ class _BrandPanel extends StatelessWidget {
                               color: JanColors.white.withValues(alpha: 0.12),
                               borderRadius: JanRadius.mdAll,
                             ),
-                            child: Icon(p.$1, color: const Color(0xFF9CC5EC), size: 22),
+                            child: Icon(p.$1, color: const Color(0xFFBFF1EC), size: 22),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -139,7 +139,7 @@ class _BrandPanel extends StatelessWidget {
                               children: [
                                 Text(p.$2, style: const TextStyle(color: JanColors.white, fontSize: 16, fontWeight: FontWeight.w700)),
                                 const SizedBox(height: 2),
-                                Text(p.$3, style: const TextStyle(color: Color(0xFFC9D8EA), fontSize: 14, height: 1.4)),
+                                Text(p.$3, style: const TextStyle(color: Color(0xFFD6F3F0), fontSize: 14, height: 1.4)),
                               ],
                             ),
                           ),

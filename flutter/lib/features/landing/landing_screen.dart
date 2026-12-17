@@ -251,14 +251,14 @@ class _ReportingVisual extends StatelessWidget {
 class _RoadPhotoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
-    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF2A3B57));
+    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF2E3236));
     final road = Path()
       ..moveTo(s.width * 0.30, 0)
       ..lineTo(s.width * 0.70, 0)
       ..lineTo(s.width * 1.05, s.height)
       ..lineTo(-s.width * 0.05, s.height)
       ..close();
-    canvas.drawPath(road, Paint()..color = const Color(0xFF3B4C69));
+    canvas.drawPath(road, Paint()..color = const Color(0xFF3D4248));
     final dash = Paint()..color = const Color(0xFFE6EDF8).withValues(alpha: 0.75);
     for (var i = 0; i < 4; i++) {
       final y = s.height * (0.08 + i * 0.24);
@@ -271,8 +271,8 @@ class _RoadPhotoPainter extends CustomPainter {
       );
     }
     final hole = Rect.fromCenter(center: Offset(s.width * 0.56, s.height * 0.68), width: s.width * 0.2, height: s.height * 0.13);
-    canvas.drawOval(hole, Paint()..color = const Color(0xFF111B2E));
-    canvas.drawOval(hole.deflate(2), Paint()..color = const Color(0xFF0B1424));
+    canvas.drawOval(hole, Paint()..color = const Color(0xFF15171A));
+    canvas.drawOval(hole.deflate(2), Paint()..color = const Color(0xFF0E1012));
     final focus = Paint()
       ..color = JanColors.electricGlow
       ..style = PaintingStyle.stroke
@@ -644,8 +644,8 @@ class _MapVisual extends StatelessWidget {
 class _MapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
-    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFEAF1FA));
-    final block = Paint()..color = const Color(0xFFDCE7F4);
+    canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFE3E6EA));
+    final block = Paint()..color = const Color(0xFFD7DBE1);
     final road = Paint()
       ..color = JanColors.white
       ..strokeWidth = 12
