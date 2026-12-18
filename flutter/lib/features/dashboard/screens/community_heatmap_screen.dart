@@ -177,7 +177,7 @@ class _InsightBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return JanCard(
       padding: const EdgeInsets.all(JanSpace.md),
-      gradient: const LinearGradient(colors: [Color(0xFFE6F6F4), JanColors.white, Color(0xFFE3EEFA)]),
+      gradient: const LinearGradient(colors: [Color(0xFFD9F1EE), JanColors.surface, Color(0xFFE4ECEE)]),
       child: Row(
         children: [
           const SizedBox(width: 120, child: JanCivicHero(height: 96)),

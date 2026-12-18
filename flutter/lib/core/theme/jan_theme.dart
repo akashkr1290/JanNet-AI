@@ -14,18 +14,18 @@ class JanTheme {
   JanTheme._();
 
   static ThemeData light({bool highContrast = false}) {
-    final primary = highContrast ? const Color(0xFF184F86) : JanColors.primary;
+    final primary = highContrast ? const Color(0xFF064E4A) : JanColors.primary;
     final ink = highContrast ? const Color(0xFF0B1320) : JanColors.ink;
     final muted = highContrast ? const Color(0xFF2E3B4C) : JanColors.muted;
     final border = highContrast ? const Color(0xFF4A5B70) : JanColors.border;
-    final focus = highContrast ? const Color(0xFF0B1320) : JanColors.tealBrand;
+    final focus = highContrast ? const Color(0xFF0B1320) : JanColors.primary;
 
     final scheme = ColorScheme(
       brightness: Brightness.light,
       primary: primary,
       onPrimary: JanColors.white,
       primaryContainer: JanColors.primaryLight,
-      onPrimaryContainer: const Color(0xFF0F2E4F),
+      onPrimaryContainer: const Color(0xFF06403D),
       secondary: JanColors.teal,
       onSecondary: JanColors.white,
       secondaryContainer: JanColors.tealLight,
@@ -38,19 +38,19 @@ class JanTheme {
       onError: JanColors.white,
       errorContainer: JanColors.errorLight,
       onErrorContainer: const Color(0xFF5F1410),
-      surface: JanColors.white,
+      surface: JanColors.surface,
       onSurface: ink,
       onSurfaceVariant: muted,
       surfaceContainerLowest: JanColors.white,
-      surfaceContainerLow: const Color(0xFFF7FAFD),
-      surfaceContainer: const Color(0xFFF1F5FA),
-      surfaceContainerHigh: const Color(0xFFEAF0F7),
-      surfaceContainerHighest: const Color(0xFFE3EAF3),
+      surfaceContainerLow: JanColors.surfaceAlt,
+      surfaceContainer: JanColors.background,
+      surfaceContainerHigh: JanColors.inset,
+      surfaceContainerHighest: JanColors.divider,
       outline: border,
       outlineVariant: JanColors.divider,
       inverseSurface: JanColors.navy,
       onInverseSurface: JanColors.white,
-      inversePrimary: const Color(0xFF9CC5EC),
+      inversePrimary: JanColors.electricGlow,
       shadow: Colors.black,
       scrim: Colors.black,
       surfaceTint: Colors.transparent,
@@ -81,7 +81,7 @@ class JanTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: JanColors.background,
-      canvasColor: JanColors.white,
+      canvasColor: JanColors.surface,
       textTheme: textTheme,
       visualDensity: VisualDensity.standard,
       splashFactory: InkRipple.splashFactory, // InkSparkle needs shader support not guaranteed on web
@@ -100,47 +100,52 @@ class JanTheme {
         iconTheme: const IconThemeData(color: JanColors.navy),
         actionsIconTheme: const IconThemeData(color: JanColors.navy),
       ),
+      // Raised soft surface: a shade lighter than the page with a soft shade
+      // below and a light top edge (Card cannot draw the two-sided JanCard
+      // shadow, so it uses one cool shade).
       cardTheme: CardThemeData(
-        color: JanColors.white,
+        color: JanColors.surface,
         surfaceTintColor: Colors.transparent,
-        shadowColor: const Color(0x33203A5F),
-        elevation: 1.5,
+        shadowColor: const Color(0x80A6B0C0),
+        elevation: 3,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: JanRadius.lgAll,
-          side: BorderSide(color: highContrast ? border : JanColors.divider),
+          side: BorderSide(color: highContrast ? border : const Color(0xB3FFFFFF)),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: JanColors.white,
-          disabledBackgroundColor: const Color(0xFFB9CCE0),
+          disabledBackgroundColor: const Color(0xFFB7C6C4),
           disabledForegroundColor: JanColors.white,
-          minimumSize: const Size(64, 50),
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-          shape: const RoundedRectangleBorder(borderRadius: JanRadius.mdAll),
+          minimumSize: const Size(64, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18))),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.1),
-          elevation: 2,
-          shadowColor: const Color(0x662C6FAE),
+          elevation: 4,
+          shadowColor: const Color(0x800A7570),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: JanColors.white,
+          backgroundColor: JanColors.surface,
           foregroundColor: primary,
-          minimumSize: const Size(64, 48),
-          shape: const RoundedRectangleBorder(borderRadius: JanRadius.mdAll),
+          minimumSize: const Size(64, 50),
+          elevation: 3,
+          shadowColor: const Color(0x80A6B0C0),
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18))),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: JanColors.navy,
-          minimumSize: const Size(64, 48),
+          foregroundColor: primary,
+          minimumSize: const Size(64, 50),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          side: BorderSide(color: highContrast ? ink : JanColors.navy, width: 1.4),
-          shape: const RoundedRectangleBorder(borderRadius: JanRadius.mdAll),
+          side: BorderSide(color: highContrast ? ink : primary, width: 1.4),
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18))),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
@@ -161,18 +166,21 @@ class JanTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
         foregroundColor: JanColors.white,
-        shape: const RoundedRectangleBorder(borderRadius: JanRadius.lgAll),
+        elevation: 4,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
       ),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
-        fillColor: JanColors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: inputBorder(border),
-        enabledBorder: inputBorder(border),
+        // Pressed-in field: a shade darker than the page, no outline until
+        // focus (high contrast keeps the outline).
+        fillColor: JanColors.inset,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
+        border: inputBorder(highContrast ? border : Colors.transparent),
+        enabledBorder: inputBorder(highContrast ? border : Colors.transparent),
         focusedBorder: inputBorder(focus, 2),
         errorBorder: inputBorder(JanColors.amber, 1.6),
         focusedErrorBorder: inputBorder(JanColors.orange, 2),
-        disabledBorder: inputBorder(JanColors.divider),
+        disabledBorder: inputBorder(highContrast ? JanColors.divider : Colors.transparent),
         labelStyle: TextStyle(color: muted, fontSize: 15),
         floatingLabelStyle: TextStyle(color: primary, fontWeight: FontWeight.w600),
         hintStyle: TextStyle(color: muted.withValues(alpha: 0.85), fontSize: 15),
@@ -188,7 +196,7 @@ class JanTheme {
         elevation: 0,
         height: 68,
         indicatorColor: JanColors.primaryLight,
-        indicatorShape: const RoundedRectangleBorder(borderRadius: JanRadius.mdAll),
+        indicatorShape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
               fontSize: 12,
               fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
@@ -209,10 +217,10 @@ class JanTheme {
         unselectedLabelStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: JanColors.white,
+        backgroundColor: JanColors.surface,
         selectedColor: JanColors.primaryLight,
         disabledColor: JanColors.surfaceAlt,
-        side: BorderSide(color: border),
+        side: BorderSide(color: highContrast ? border : const Color(0xFFD9DDE3)),
         shape: const RoundedRectangleBorder(borderRadius: JanRadius.smAll),
         labelStyle: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w600),
         secondaryLabelStyle: TextStyle(color: primary, fontSize: 13, fontWeight: FontWeight.w700),
@@ -220,15 +228,15 @@ class JanTheme {
         checkmarkColor: primary,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: JanColors.white,
+        backgroundColor: JanColors.surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 6,
+        elevation: 8,
         shape: const RoundedRectangleBorder(borderRadius: JanRadius.xlAll),
         titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: JanColors.navy),
         contentTextStyle: TextStyle(fontSize: 15, height: 1.45, color: ink),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: JanColors.white,
+        backgroundColor: JanColors.surface,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(JanRadius.xl))),
@@ -237,7 +245,7 @@ class JanTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: JanColors.navy,
         contentTextStyle: const TextStyle(color: JanColors.white, fontSize: 14.5),
-        actionTextColor: const Color(0xFF9CC5EC),
+        actionTextColor: JanColors.electricGlow,
         shape: const RoundedRectangleBorder(borderRadius: JanRadius.mdAll),
       ),
       listTileTheme: ListTileThemeData(
@@ -273,7 +281,7 @@ class JanTheme {
       ),
       dropdownMenuTheme: DropdownMenuThemeData(
         menuStyle: MenuStyle(
-          backgroundColor: const WidgetStatePropertyAll(JanColors.white),
+          backgroundColor: const WidgetStatePropertyAll(JanColors.surface),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: JanRadius.mdAll)),
         ),

@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 
 /// JanNet AI design tokens - the single source of truth for colour, spacing,
-/// radius, elevation and breakpoints. Derived from the approved UI reference
-/// ("Master Visual Design System" sheet): sky blue #5C9FD8, navy #203A5F,
-/// teal #38A9A2, amber #F3A83F, neutrals #FFFFFF / #F8FAFC / #334155.
+/// radius, elevation and breakpoints. Palette: the approved "Teal soft liquid"
+/// Figma design (soft grey page #E8EAEE, raised surfaces, teal accent,
+/// liquid-glass bars).
 ///
-/// Accessibility: the reference's sky blue, teal and amber fail WCAG AA
-/// (4.5:1) as backgrounds for small white text (2.8:1, 2.9:1, 2.0:1). The
-/// brand hues are kept for decoration ([sky], [tealBrand], [amber]) while
-/// text-bearing surfaces use deeper shades from the same families
-/// ([primary], [teal]) or dark text on amber - all measured at >= 4.5:1.
+/// Accessibility: bright teal (#0EA5A0) fails WCAG AA for small text
+/// (2.5:1 on the page), so it is decoration only. Text-bearing teal uses
+/// [primary] #0A7570 - every pair noted below was measured at >= 4.5:1.
 ///
 /// These are plain constants (not a ThemeExtension) so every widget renders
 /// correctly even without the JanNet theme installed - e.g. in widget tests
@@ -17,33 +15,42 @@ import 'package:flutter/material.dart';
 class JanColors {
   JanColors._();
 
-  // Brand
-  // UI phase 1 (Gen-Z civic-tech refresh): electric blue accent, deeper navy.
-  // #2563EB measures 5.17:1 on white, so it stays AA for buttons and links.
-  static const Color sky = Color(0xFF4F8CFF); // decorative highlight
-  static const Color primary = Color(0xFF2563EB); // electric blue: buttons, links (5.17:1 on white)
-  static const Color primaryLight = Color(0xFFE3EBFD);
-  static const Color navy = Color(0xFF14284B);
-  static const Color navyDeep = Color(0xFF0B1A36);
-  static const Color electricGlow = Color(0xFF7AA7FF); // glows and highlights only, never text
-  static const Color tealBrand = Color(0xFF38A9A2); // reference accent (decorative)
-  static const Color teal = Color(0xFF1F7F79); // accessible teal surface (4.81:1 with white)
-  static const Color tealLight = Color(0xFFE2F4F2);
-  static const Color amber = Color(0xFFF3A83F); // reference accent (use navy text on it)
-  static const Color amberDark = Color(0xFF8A5A0B); // amber-family text (5.31:1 on its tint)
+  // Brand - "Teal soft liquid" (approved Figma, Dec 2026).
+  // Text-bearing teal is #0A7570: 5.54:1 with white text, 4.60:1 on the grey
+  // page and 4.95:1 on raised surfaces. The brighter teals are decoration
+  // only (glows, blobs, icon tints) and never carry text.
+  static const Color sky = Color(0xFF2CC5BE); // decorative highlight
+  static const Color primary = Color(0xFF0A7570); // buttons, links, selected state
+  static const Color primaryLight = Color(0xFFD2F1EE);
+  static const Color navy = Color(0xFF33363B); // headings and dark surfaces (12.1:1 with white)
+  static const Color navyDeep = Color(0xFF24272B);
+  static const Color electricGlow = Color(0xFF7FDCD6); // glows and highlights only, never text
+  static const Color tealBrand = Color(0xFF0EA5A0); // bright brand teal (decorative)
+  // "Done" colour. Across the app `teal` has always meant resolved /
+  // approved / completed (and `primary` meant action), so it is a clear
+  // green here to stay apart from the teal brand: 6.08:1 with white,
+  // 5.23:1 on [tealLight], 5.05:1 on the page.
+  static const Color teal = Color(0xFF1B7046);
+  static const Color tealLight = Color(0xFFDDF3E7);
+  static const Color amber = Color(0xFFF3A83F); // use dark text on it
+  static const Color amberDark = Color(0xFF8A5A0B); // amber-family text (4.91:1 on the page)
   static const Color amberLight = Color(0xFFFDF1DF);
   static const Color orange = Color(0xFFE07B24);
 
-  // Neutrals
+  // Neutrals - soft grey "neumorphic" page with raised and inset surfaces.
   static const Color white = Color(0xFFFFFFFF);
-  static const Color background = Color(0xFFF3F7FC); // page
-  static const Color surfaceAlt = Color(0xFFF8FAFC);
-  static const Color ink = Color(0xFF1E2B3C); // body text
-  static const Color slate = Color(0xFF334155);
-  static const Color muted = Color(0xFF5B6B80); // secondary text (>= 4.7:1 on white and page)
-  static const Color border = Color(0xFFD5E0EC);
-  static const Color divider = Color(0xFFE2EAF3);
-  static const Color skeleton = Color(0xFFE6EDF5);
+  static const Color background = Color(0xFFE8EAEE); // page
+  static const Color surface = Color(0xFFF1F2F5); // raised Material surfaces (cards, dialogs, sheets)
+  static const Color surfaceAlt = Color(0xFFEEF0F3);
+  static const Color inset = Color(0xFFE1E4E9); // pressed-in fields
+  static const Color neuLight = Color(0xF2FFFFFF); // top-left light of raised surfaces
+  static const Color neuDark = Color(0x8CA6B0C0); // bottom-right shade of raised surfaces
+  static const Color ink = Color(0xFF33363B); // body text (10.1:1 on the page)
+  static const Color slate = Color(0xFF45484D);
+  static const Color muted = Color(0xFF5F656E); // secondary text (4.88:1 on the page, 5.25:1 on surfaces)
+  static const Color border = Color(0xFFD3D7DE);
+  static const Color divider = Color(0xFFDADDE3);
+  static const Color skeleton = Color(0xFFDDE0E5);
 
   // Semantic
   static const Color success = teal;
@@ -53,7 +60,7 @@ class JanColors {
   static const Color error = Color(0xFFB3261E);
   static const Color errorLight = Color(0xFFFBE9E7);
   static const Color info = primary;
-  static const Color infoLight = Color(0xFFE8EFFD);
+  static const Color infoLight = primaryLight;
 }
 
 /// 4-point spacing scale.
@@ -71,10 +78,10 @@ class JanSpace {
 
 class JanRadius {
   JanRadius._();
-  static const double sm = 10;
-  static const double md = 14;
-  static const double lg = 18;
-  static const double xl = 24;
+  static const double sm = 12;
+  static const double md = 16;
+  static const double lg = 22;
+  static const double xl = 28;
 
   static const BorderRadius smAll = BorderRadius.all(Radius.circular(sm));
   static const BorderRadius mdAll = BorderRadius.all(Radius.circular(md));
@@ -85,25 +92,28 @@ class JanRadius {
 class JanShadows {
   JanShadows._();
 
-  /// Soft, cool-toned card shadow used across the reference designs.
+  /// Soft "neumorphic" lift: light from the top left, shade to the bottom
+  /// right. Looks best on surfaces the colour of the page.
   static const List<BoxShadow> card = [
-    BoxShadow(color: Color(0x14203A5F), blurRadius: 18, offset: Offset(0, 6)),
-    BoxShadow(color: Color(0x0A203A5F), blurRadius: 3, offset: Offset(0, 1)),
+    BoxShadow(color: JanColors.neuLight, blurRadius: 14, offset: Offset(-6, -6)),
+    BoxShadow(color: JanColors.neuDark, blurRadius: 14, offset: Offset(6, 6)),
   ];
 
   static const List<BoxShadow> raised = [
-    BoxShadow(color: Color(0x22203A5F), blurRadius: 28, offset: Offset(0, 10)),
+    BoxShadow(color: JanColors.neuLight, blurRadius: 20, offset: Offset(-8, -8)),
+    BoxShadow(color: Color(0x99A6B0C0), blurRadius: 22, offset: Offset(8, 10)),
   ];
 
-  /// Coloured glow under primary call-to-action buttons.
+  /// Teal glow under primary call-to-action buttons.
   static const List<BoxShadow> primaryGlow = [
-    BoxShadow(color: Color(0x402563EB), blurRadius: 16, offset: Offset(0, 6)),
+    BoxShadow(color: Color(0x590A7570), blurRadius: 18, offset: Offset(0, 8)),
   ];
 
-  /// Lifted card on hover / selection (landing cards).
+  /// Lifted card on hover / selection.
   static const List<BoxShadow> lifted = [
-    BoxShadow(color: Color(0x2E2563EB), blurRadius: 30, offset: Offset(0, 14)),
-    BoxShadow(color: Color(0x1414284B), blurRadius: 4, offset: Offset(0, 1)),
+    BoxShadow(color: JanColors.neuLight, blurRadius: 22, offset: Offset(-8, -8)),
+    BoxShadow(color: Color(0x80A6B0C0), blurRadius: 26, offset: Offset(10, 12)),
+    BoxShadow(color: Color(0x260EA5A0), blurRadius: 30, offset: Offset(0, 10)),
   ];
 }
 
@@ -132,10 +142,11 @@ class JanBreakpoints {
 class JanGradients {
   JanGradients._();
 
+  /// Primary teal - white text stays above 4.5:1 across the whole gradient.
   static const LinearGradient electric = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF2563EB), Color(0xFF4F8CFF)],
+    colors: [Color(0xFF0B827C), Color(0xFF0A6B66)],
   );
 
   static const LinearGradient navy = LinearGradient(
@@ -147,6 +158,6 @@ class JanGradients {
   static const LinearGradient heroWash = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFFE6EEFF), Color(0xFFF4F8FF), JanColors.white],
+    colors: [Color(0xFFD9F1EE), Color(0xFFE4ECEE), JanColors.background],
   );
 }

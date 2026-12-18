@@ -1,12 +1,14 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart' hide Text;
 
 import '../theme/jan_tokens.dart';
-import 'jan_illustrations.dart';
 import '../l10n/tr_text.dart';
 
-/// The JanNet AI page background: a soft blue gradient with faint geometric
-/// facets and an outline skyline along the bottom - the treatment used on
-/// every reference screen. Purely decorative (painted behind [child]).
+/// The JanNet AI page background: the soft grey page with two faint teal
+/// "liquid" glows (top right, and bottom left when [skyline] is on - the
+/// name is kept from the earlier skyline design). Purely decorative.
 class JanBackdrop extends StatelessWidget {
   final Widget child;
   final bool skyline;
@@ -16,13 +18,7 @@ class JanBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFEFF5FC), Color(0xFFF6F9FD)],
-        ),
-      ),
+      decoration: const BoxDecoration(color: JanColors.background),
       child: CustomPaint(
         painter: _BackdropPainter(skyline: skyline),
         child: child,
@@ -35,30 +31,19 @@ class _BackdropPainter extends CustomPainter {
   final bool skyline;
   _BackdropPainter({required this.skyline});
 
+  void _glow(Canvas canvas, Offset center, double radius, Color color, double alpha) {
+    if (radius <= 0) return;
+    final paint = Paint()
+      ..shader = ui.Gradient.radial(center, radius, [color.withValues(alpha: alpha), color.withValues(alpha: 0)]);
+    canvas.drawCircle(center, radius, paint);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    final facet = Paint()..color = const Color(0x33C9DAEE);
-    // Top-right and bottom-left translucent facets.
-    final tr = Path()
-      ..moveTo(size.width * 0.72, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width, size.height * 0.16)
-      ..lineTo(size.width * 0.86, size.height * 0.09)
-      ..close();
-    canvas.drawPath(tr, facet);
-    final bl = Path()
-      ..moveTo(0, size.height * 0.80)
-      ..lineTo(size.width * 0.12, size.height * 0.86)
-      ..lineTo(0, size.height * 0.95)
-      ..close();
-    canvas.drawPath(bl, facet);
+    final r = math.min(size.shortestSide * 0.6, 520.0);
+    _glow(canvas, Offset(size.width * 0.94, size.height * 0.04), r, JanColors.tealBrand, 0.16);
     if (skyline && size.height > 320) {
-      final w = size.width.clamp(0.0, 520.0);
-      const h = 110.0;
-      canvas.save();
-      canvas.translate(size.width - w, size.height - h);
-      SkylinePainter(color: const Color(0x40A9C1DD), windows: false).paint(canvas, Size(w, h));
-      canvas.restore();
+      _glow(canvas, Offset(size.width * 0.02, size.height * 0.82), r * 0.9, JanColors.sky, 0.12);
     }
   }
 
@@ -83,8 +68,9 @@ class ResponsiveCenter extends StatelessWidget {
   }
 }
 
-/// White rounded card with the reference's soft shadow. Tappable when
-/// [onTap] is set (announced as a button, with [semanticLabel] if given).
+/// Raised soft card: the colour of the page, lit from the top left with a
+/// shade to the bottom right and a light rim. Tappable when [onTap] is set
+/// (announced as a button, with [semanticLabel] if given).
 class JanCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -121,10 +107,10 @@ class JanCard extends StatelessWidget {
     }
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: gradient == null ? (color ?? JanColors.white) : null,
+        color: gradient == null ? (color ?? JanColors.background) : null,
         gradient: gradient,
         borderRadius: borderRadius,
-        border: Border.all(color: borderColor ?? JanColors.divider),
+        border: Border.all(color: borderColor ?? const Color(0x99FFFFFF)),
         boxShadow: elevated ? JanShadows.card : null,
       ),
       child: Material(

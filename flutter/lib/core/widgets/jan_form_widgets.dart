@@ -145,8 +145,8 @@ class _JanOtpInputState extends State<JanOtpInput> {
   Widget _box(int i, String text, double w, double h) {
     final filled = i < text.length;
     final active = _focusNode.hasFocus && (i == text.length || (i == widget.length - 1 && text.length == widget.length));
-    Color border = JanColors.border;
-    Color fill = JanColors.white;
+    Color border = JanColors.inset;
+    Color fill = JanColors.inset;
     Color digit = JanColors.navy;
     if (widget.hasError) {
       border = JanColors.amber;
@@ -156,7 +156,7 @@ class _JanOtpInputState extends State<JanOtpInput> {
       fill = JanColors.teal;
       digit = JanColors.white;
     } else if (active) {
-      border = JanColors.tealBrand;
+      border = JanColors.primary;
     }
     return Container(
       width: w,
@@ -166,12 +166,12 @@ class _JanOtpInputState extends State<JanOtpInput> {
         color: fill,
         borderRadius: JanRadius.mdAll,
         border: Border.all(color: border, width: active || widget.hasError ? 2 : 1.4),
-        boxShadow: active ? const [BoxShadow(color: Color(0x3338A9A2), blurRadius: 12)] : null,
+        boxShadow: active ? const [BoxShadow(color: Color(0x400EA5A0), blurRadius: 12)] : null,
       ),
       child: filled
           ? Text(text[i], style: TextStyle(fontSize: w * 0.5, fontWeight: FontWeight.w800, color: digit))
           : (active
-              ? Container(width: 2, height: h * 0.42, color: JanColors.tealBrand)
+              ? Container(width: 2, height: h * 0.42, color: JanColors.primary)
               : const SizedBox.shrink()),
     );
   }

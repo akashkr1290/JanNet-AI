@@ -25,9 +25,9 @@ class StatTile extends StatelessWidget {
         width: 150,
         padding: const EdgeInsets.all(JanSpace.sm),
         decoration: BoxDecoration(
-          color: JanColors.white,
+          color: JanColors.background,
           borderRadius: JanRadius.lgAll,
-          border: Border.all(color: JanColors.divider),
+          border: Border.all(color: const Color(0x99FFFFFF)),
           boxShadow: JanShadows.card,
         ),
         child: Column(

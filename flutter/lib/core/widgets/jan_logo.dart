@@ -31,7 +31,7 @@ class _LogoMarkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.shortestSide;
     final stemColor = onDark ? JanColors.white : JanColors.navy;
-    final lineColor = (onDark ? const Color(0xFF9CC5EC) : JanColors.sky).withValues(alpha: 0.85);
+    final lineColor = (onDark ? const Color(0xFF7FDCD6) : JanColors.sky).withValues(alpha: 0.85);
 
     final hub = Offset(0.64 * s, 0.16 * s);
     final nodes = <Offset, double>{
@@ -102,7 +102,7 @@ class JanLogo extends StatelessWidget {
                 TextSpan(text: 'JanNet ', style: TextStyle(color: nameColor)),
                 TextSpan(
                   text: 'AI',
-                  style: TextStyle(color: onDark ? const Color(0xFF7FD1CB) : JanColors.teal),
+                  style: TextStyle(color: onDark ? const Color(0xFF7FDCD6) : JanColors.primary),
                 ),
               ],
             ),
