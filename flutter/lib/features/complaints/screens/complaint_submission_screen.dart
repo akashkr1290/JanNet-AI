@@ -23,6 +23,7 @@ import '../location/incident_map.dart';
 import '../location/location_policy.dart';
 import '../location/photo_intake.dart';
 import '../pending_submission_sync.dart';
+import '../photo_check.dart';
 import '../picked_photo.dart';
 import '../complaint_draft_service.dart';
 import '../complaints_api.dart';
@@ -62,6 +63,8 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
   // dart:io File, so picking, preview and upload also work on Flutter Web.
   PickedPhoto? _photo;
   bool _pickingPhoto = false;
+  // The AI is checking that the new photo shows a public problem.
+  bool _checkingPhoto = false;
   String? _photoError;
   bool _submitting = false;
   bool _savingForLater = false;
@@ -165,6 +168,16 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
         setState(() => _photoError = problem);
         return;
       }
+      // Ask the server right away whether the photo shows a public problem, so
+      // the citizen does not fill in the whole form for a photo that will be
+      // refused. A refused photo is not taken; any previous photo stays.
+      setState(() => _checkingPhoto = true);
+      final refusal = await _photoRefusal(intake.photo);
+      if (!mounted) return;
+      if (refusal != null) {
+        setState(() => _photoError = refusal);
+        return;
+      }
       var location = intake.location;
       if (location.detected == null && _location.isConfirmed) {
         // A replacement photo without a location keeps the place already confirmed.
@@ -193,7 +206,23 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
             : 'Could not open the selected photo. Please try another one.');
       }
     } finally {
-      if (mounted) setState(() => _pickingPhoto = false);
+      if (mounted) {
+        setState(() {
+          _pickingPhoto = false;
+          _checkingPhoto = false;
+        });
+      }
+    }
+  }
+
+  /// The server's reason when it refuses the photo, otherwise null. Offline or
+  /// any other error: null - the photo is checked again when it is submitted.
+  Future<String?> _photoRefusal(PickedPhoto photo) async {
+    try {
+      await ComplaintsApi.instance.checkPhoto(photo.upload);
+      return null;
+    } catch (e) {
+      return isPhotoRefusal(e) ? (e as ApiException).message : null;
     }
   }
 
@@ -440,7 +469,14 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
         }
         return;
       }
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          // The photo itself was refused (no public problem / unusable): say so
+          // at the photo step too, where it can be replaced.
+          if (isPhotoRefusal(e)) _photoError = e.message;
+        });
+      }
     } catch (e) {
       // Gap-backlog Patch 45: no server response at all (offline/timeout).
       final queued = await _queueOrKeep(photo, description, locationFields);
@@ -480,6 +516,7 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
       photo: _photo,
       uploading: _submitting,
       picking: _pickingPhoto,
+      checking: _checkingPhoto,
       error: _photoError,
       onPick: _pickPhoto,
       onRemove: _removePhoto,
@@ -487,8 +524,9 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
     const aiNote = JanBanner(
       tone: JanBannerTone.info,
       icon: Icons.auto_awesome_outlined,
-      message: 'After you submit, JanNet AI analyses the photo to identify the issue '
-          'and route it to the right department - no need to pick a category.',
+      message: 'JanNet AI checks the photo as soon as you add it - it must show the problem itself '
+          '(road, garbage, water, street light, drain...). After you submit, it identifies the issue '
+          'and routes it to the right department - no need to pick a category.',
     );
     final descriptionStep = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -655,6 +693,7 @@ class _PhotoStep extends StatelessWidget {
   final PickedPhoto? photo;
   final bool uploading;
   final bool picking;
+  final bool checking;
   final String? error;
   final void Function(ImageSource) onPick;
   final VoidCallback onRemove;
@@ -663,6 +702,7 @@ class _PhotoStep extends StatelessWidget {
     required this.photo,
     required this.uploading,
     required this.picking,
+    this.checking = false,
     required this.error,
     required this.onPick,
     required this.onRemove,
@@ -706,17 +746,7 @@ class _PhotoStep extends StatelessWidget {
                 ),
                 const SizedBox(height: JanSpace.md),
                 if (picking)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: JanSpace.xs),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                        SizedBox(width: JanSpace.sm),
-                        Text('Opening photo...', style: TextStyle(fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                  )
+                  _PickingRow(checking: checking)
                 else
                   Wrap(
                     alignment: WrapAlignment.center,
@@ -804,6 +834,8 @@ class _PhotoStep extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Replacing the photo: the new one is being opened / checked.
+                if (picking) _PickingRow(checking: checking),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(JanSpace.xs, JanSpace.xs, JanSpace.xs, 2),
                   child: Wrap(
@@ -1085,4 +1117,32 @@ class _ConfirmedRow extends StatelessWidget {
           ),
         ],
       );
+}
+
+
+/// Spinner row while a picked photo is opened, then checked by the AI.
+class _PickingRow extends StatelessWidget {
+  final bool checking;
+
+  const _PickingRow({required this.checking});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: JanSpace.xs),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox(width: JanSpace.sm),
+          Flexible(
+            child: Text(
+              checking ? 'Checking that the photo shows the problem...' : 'Opening photo...',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
