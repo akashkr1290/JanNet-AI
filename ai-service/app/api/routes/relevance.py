@@ -28,5 +28,5 @@ router = APIRouter(prefix="/api/v1/ai", tags=["ai"])
     summary="Check that the photo shows a public civic problem before a complaint is created",
 )
 async def check_relevance(request: RelevanceRequest) -> RelevanceResponse:
-    image_bytes = await fetch_image_bytes(request.image_url, request.image_base64)
+    image_bytes = await fetch_image_bytes(None, request.image_base64)
     return await relevance_service.check(image_bytes, request.description)

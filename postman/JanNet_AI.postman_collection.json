@@ -5998,13 +5998,13 @@
               }
             ],
             "url": "{{aiServiceBaseUrl}}/api/v1/ai/relevance",
-            "description": "Internal (X-Internal-Api-Key). Called by the backend's PhotoRelevanceGate BEFORE a complaint is stored: does the photo show a public civic problem? Exactly one of image_url/image_base64; description optional.\n\nDecision: YOLOv11 detects a trained class -> relevant (decided_by YOLO, never overruled). Otherwise Gemini: is_civic_issue true -> relevant (GENERAL when no specific category), false -> not relevant with a citizen-facing message. Gemini unavailable (no key, timeout, quota, unreadable reply) -> relevant (decided_by FALLBACK).\n\n200 {relevant, decided_by, category, yolo_class, yolo_confidence, gemini_used, gemini_is_civic_issue, reason, fallback_reason, message, elapsed_ms}. 422 UNPROCESSABLE_IMAGE when the bytes are not a usable image.",
+            "description": "Internal (X-Internal-Api-Key). Called by the backend's PhotoRelevanceGate BEFORE a complaint is stored: does the photo show a public civic problem? Body: image_base64 (required) and an optional description. There is no image_url field, so this route never fetches a URL (no SSRF surface).\n\nDecision: YOLOv11 detects a trained class -> relevant (decided_by YOLO, never overruled). Otherwise Gemini: is_civic_issue true -> relevant (GENERAL when no specific category), false -> not relevant with a citizen-facing message. Gemini unavailable (no key, timeout, quota, unreadable reply) -> relevant (decided_by FALLBACK).\n\n200 {relevant, decided_by, category, yolo_class, yolo_confidence, gemini_used, gemini_is_civic_issue, reason, fallback_reason, message, elapsed_ms}. 422 when image_base64 is missing or the bytes are not a usable image (UNPROCESSABLE_IMAGE).",
             "auth": {
               "type": "noauth"
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"image_url\": null,\n  \"image_base64\": \"{{sampleImageBase64}}\",\n  \"description\": \"Large pothole near the bus stop.\"\n}",
+              "raw": "{\n  \"image_base64\": \"{{sampleImageBase64}}\",\n  \"description\": \"Large pothole near the bus stop.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

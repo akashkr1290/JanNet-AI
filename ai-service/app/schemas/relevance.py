@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from enum import Enum
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from app.schemas.classify import IssueCategory
 
@@ -15,15 +15,11 @@ class RelevanceDecidedBy(str, Enum):
 
 
 class RelevanceRequest(BaseModel):
-    image_url: str | None = Field(default=None)
-    image_base64: str | None = Field(default=None)
+    # base64 only, like the society routes: the backend always sends the photo
+    # it is about to store, and with no image_url this route never fetches a
+    # caller-supplied URL (no SSRF surface).
+    image_base64: str = Field(min_length=1)
     description: str | None = Field(default=None, max_length=2000)
-
-    @model_validator(mode="after")
-    def _exactly_one_image_source(self) -> "RelevanceRequest":
-        if bool(self.image_url) == bool(self.image_base64):
-            raise ValueError("Provide exactly one of image_url or image_base64.")
-        return self
 
 
 class RelevanceResponse(BaseModel):

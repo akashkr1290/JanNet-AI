@@ -186,8 +186,16 @@ class TestRelevanceEndpoint:
     def test_requires_the_internal_api_key(self):
         assert client.post("/api/v1/ai/relevance", json={"image_base64": "x"}).status_code == 401
 
-    def test_needs_exactly_one_image_source(self):
-        resp = client.post("/api/v1/ai/relevance", json={}, headers=AUTH)
+    def test_needs_the_photo_as_base64(self):
+        assert client.post("/api/v1/ai/relevance", json={}, headers=AUTH).status_code == 422
+        assert client.post("/api/v1/ai/relevance", json={"image_base64": ""}, headers=AUTH).status_code == 422
+
+    def test_image_url_is_not_accepted_so_no_url_is_ever_fetched(self, monkeypatch):
+        async def must_not_fetch(*_a, **_k):
+            raise AssertionError("a URL was fetched")
+        monkeypatch.setattr("app.core.image_fetch._fetch_from_url", must_not_fetch)
+        resp = client.post("/api/v1/ai/relevance",
+                           json={"image_url": "http://169.254.169.254/latest"}, headers=AUTH)
         assert resp.status_code == 422
 
     def test_round_trip(self, monkeypatch):
