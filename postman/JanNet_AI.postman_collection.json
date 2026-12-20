@@ -1870,7 +1870,7 @@
             "method": "POST",
             "header": [],
             "url": "{{baseUrl}}/api/v1/complaints",
-            "description": "CITIZEN only. multipart/form-data. Fields: photo (required, JPEG/PNG/WEBP, <=10MB), description (optional, <=500 chars) and the INCIDENT location - where the problem is, never the citizen's position at submission (V33).\n\nNew app (V33): latitude/longitude = the point the citizen confirmed on the map, locationConfirmed=true, locationSource = CAPTURE_GPS (GPS read right after an in-app camera capture) | EXIF (photo GPS) | MANUAL_PIN (pin placed by the citizen); optional detectedLatitude/detectedLongitude (automatic proposal, kept when the pin is moved), locationAccuracyMeters, photoCapturedAt (ISO-8601 with offset), submissionDistanceMeters (distance only - the citizen's own coordinates are never sent or stored). Ward fallback: locationConfirmed=true + wardId and no coordinates.\n\nOlder clients: latitude/longitude/wardId/locationSource(DEVICE_GPS) as before; the photo's own EXIF GPS now wins over DEVICE_GPS (that GPS was read when the screen opened). No coordinates: EXIF GPS, else wardId (approximate ward location).\n\nThe response's location adds source, accuracyMeters, capturedAt, detectedLatitude/Longitude, confirmedByCitizen, flags (STALE_PHOTO, LOW_ACCURACY, PIN_MOVED_FAR, NO_PHOTO_LOCATION, OUT_OF_JURISDICTION - warnings for staff, never blocking) and submissionDistanceMeters. The complaint is created at AI_PROCESSING and AI runs in the background (GAP-010). description is checked by the configurable profanity filter (GAP-054): 400 or masked.",
+            "description": "CITIZEN only. multipart/form-data. Fields: photo (required, JPEG/PNG/WEBP, <=10MB), description (optional, <=500 chars) and the INCIDENT location - where the problem is, never the citizen's position at submission (V33).\n\nNew app (V33): latitude/longitude = the point the citizen confirmed on the map, locationConfirmed=true, locationSource = CAPTURE_GPS (GPS read right after an in-app camera capture) | EXIF (photo GPS) | MANUAL_PIN (pin placed by the citizen); optional detectedLatitude/detectedLongitude (automatic proposal, kept when the pin is moved), locationAccuracyMeters, photoCapturedAt (ISO-8601 with offset), submissionDistanceMeters (distance only - the citizen's own coordinates are never sent or stored). Ward fallback: locationConfirmed=true + wardId and no coordinates.\n\nOlder clients: latitude/longitude/wardId/locationSource(DEVICE_GPS) as before; the photo's own EXIF GPS now wins over DEVICE_GPS (that GPS was read when the screen opened). No coordinates: EXIF GPS, else wardId (approximate ward location).\n\nThe response's location adds source, accuracyMeters, capturedAt, detectedLatitude/Longitude, confirmedByCitizen, flags (STALE_PHOTO, LOW_ACCURACY, PIN_MOVED_FAR, NO_PHOTO_LOCATION, OUT_OF_JURISDICTION - warnings for staff, never blocking) and submissionDistanceMeters. The complaint is created at AI_PROCESSING and AI runs in the background (GAP-010). description is checked by the configurable profanity filter (GAP-054): 400 or masked.\n\nIntake (before anything is stored): a blurry/small photo -> 422 IMAGE_QUALITY_REJECTED; a photo that shows no public civic problem -> 422 PHOTO_NOT_RELEVANT (see Check Photo Before Submit). If the AI cannot answer, the photo is accepted.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -2176,6 +2176,37 @@
               "body": "{\n  \"timestamp\": \"2026-09-06T10:15:30.123Z\",\n  \"status\": 403,\n  \"error\": \"FORBIDDEN\",\n  \"message\": \"Your mobile number must be verified before submitting complaints\",\n  \"path\": \"/api/v1/complaints\",\n  \"details\": []\n}"
             }
           ]
+        },
+        {
+          "name": "Check Photo Before Submit",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/complaints/photo-check",
+            "description": "CITIZEN only. multipart/form-data with one field: photo. The app calls this right after the photo is taken, before the rest of the form. Runs the same intake checks as Create Complaint and stores nothing:\n\n1. Quality (size >= 480p, not blurry) -> 422 IMAGE_QUALITY_REJECTED.\n2. Relevance: does the photo show a public civic problem? (ai-service /relevance: a YOLOv11 detection is always accepted, otherwise Gemini decides; a civic problem outside the six categories is accepted as GENERAL) -> 422 PHOTO_NOT_RELEVANT.\n\n200 {acceptable: true, suggestedCategory (hint only, may be null), checkedBy: YOLO | GEMINI | FALLBACK | SKIPPED}. FALLBACK = Gemini could not answer, SKIPPED = check off or ai-service unreachable; the photo is accepted in both cases. Create Complaint runs the same checks again; the answer is cached by photo hash (PHOTO_RELEVANCE_CACHE_MINUTES, default 15), so the second check costs no extra AI call.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": [],
+                  "description": "Required. JPEG/PNG/WEBP, up to 10MB."
+                }
+              ]
+            }
+          },
+          "response": []
         },
         {
           "name": "Get Complaint Detail",
@@ -5950,6 +5981,40 @@
           ]
         },
         {
+          "name": "Relevance Check (intake)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{aiServiceApiKey}}",
+                "type": "text",
+                "description": "Shared internal service-to-service secret (SRS 20.3). Must match the ai-service container's AI_SERVICE_API_KEY."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{aiServiceBaseUrl}}/api/v1/ai/relevance",
+            "description": "Internal (X-Internal-Api-Key). Called by the backend's PhotoRelevanceGate BEFORE a complaint is stored: does the photo show a public civic problem? Exactly one of image_url/image_base64; description optional.\n\nDecision: YOLOv11 detects a trained class -> relevant (decided_by YOLO, never overruled). Otherwise Gemini: is_civic_issue true -> relevant (GENERAL when no specific category), false -> not relevant with a citizen-facing message. Gemini unavailable (no key, timeout, quota, unreadable reply) -> relevant (decided_by FALLBACK).\n\n200 {relevant, decided_by, category, yolo_class, yolo_confidence, gemini_used, gemini_is_civic_issue, reason, fallback_reason, message, elapsed_ms}. 422 UNPROCESSABLE_IMAGE when the bytes are not a usable image.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"image_url\": null,\n  \"image_base64\": \"{{sampleImageBase64}}\",\n  \"description\": \"Large pothole near the bus stop.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Duplicate Check",
           "request": {
             "method": "POST",
@@ -6507,7 +6572,7 @@
           ]
         }
       ],
-      "description": "The Python FastAPI AI microservice's own endpoints (classification, duplicate detection, severity/priority prediction, budget prediction). Internal service-to-service contract, SRS 20.3 / 21.x — normally called by the backend, not by Flutter, but included here for direct testing/debugging of the AI service in isolation.\n\nai-service INTERNAL endpoints (X-Internal-Api-Key), called by the backend only - not part of the public API. Also internal and not listed here: POST /api/v1/ai/quality (Phase 04 image-quality gate, called by the backend's ImageQualityGate before AI processing)."
+      "description": "The Python FastAPI AI microservice's own endpoints (classification, duplicate detection, severity/priority prediction, budget prediction). Internal service-to-service contract, SRS 20.3 / 21.x — normally called by the backend, not by Flutter, but included here for direct testing/debugging of the AI service in isolation.\n\nai-service INTERNAL endpoints (X-Internal-Api-Key), called by the backend only - not part of the public API. Also internal: POST /api/v1/ai/relevance (listed below, called by the backend's PhotoRelevanceGate before a complaint is stored). Not listed here: POST /api/v1/ai/quality (Phase 04 image-quality gate, called by the backend's ImageQualityGate before AI processing)."
     },
     {
       "name": "13. Appeals & Ratings",

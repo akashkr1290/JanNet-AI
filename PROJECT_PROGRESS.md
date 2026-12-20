@@ -298,3 +298,24 @@ Patch: `jannet-ai-post-ui-gap-fix.patch`. Flutter and docs only; no backend, dat
 - **Verification:** static checks only.
   - `flutter analyze`, `flutter test` and the builds were NOT EXECUTED (no SDK).
   - New tests: `test/core/api/upload_file_test.dart` and `test/features/onboarding/onboarding_screen_test.dart`.
+
+---
+
+## Photo relevance check before submit (Dec 2026)
+
+Patch: `akash-photo-relevance.patch` (one patch, applied by Akash). Problem: any photo was accepted, so selfies, rooms and screenshots became complaints, stored photos and AI jobs, loading the server, the database and the Verification Team.
+
+- **What changed.** A complaint photo must show a public civic problem BEFORE anything is stored.
+  - **ai-service:** new `POST /api/v1/ai/relevance` (`relevance_service.py`, `gemini_service.check_relevance`). A YOLOv11 detection is always accepted. Otherwise Gemini decides. A civic problem outside the six categories (fallen tree, broken footpath, blocked drain ...) is accepted as GENERAL.
+  - **backend:** `PhotoRelevanceGate` runs after `ImageQualityGate` on `POST /complaints`. A photo that shows no civic problem gets 422 `PHOTO_NOT_RELEVANT`, and no complaint, photo or AI job is created. New `POST /complaints/photo-check` runs the same checks without storing anything. Answers are cached by photo SHA-256 (15 min), so the app's check and the submit share one AI call.
+  - **Flutter:** the photo is checked as soon as it is added ("Checking that the photo shows the problem..."). A refused photo is not taken and the reason is shown at the photo step. A refusal on submit is also shown there.
+- **Team decisions (20 Dec 2026).**
+  - Gemini or ai-service unavailable → the photo is ACCEPTED (old behaviour, AI pipeline and Verification Team review it).
+  - A civic problem outside the six categories → accepted as GENERAL.
+  - Public complaints only. JanNet Society helpdesk photos are not sent to Gemini (privacy, unchanged).
+- **Config.** `PHOTO_RELEVANCE_GATE_ENABLED` (default true), `PHOTO_RELEVANCE_CACHE_MINUTES` (default 15). Gemini uses the existing `GEMINI_API_KEY` / `GEMINI_MODEL_NAME`. Each new photo costs one more Gemini call on the free tier; a quota error falls back to accepting.
+- **Postman.** "Check Photo Before Submit" (folder 4) and "Relevance Check (intake)" (folder 12).
+- **Verification.**
+  - ai-service: `pytest` EXECUTED. 342 passed, including the 23 new tests in `tests/test_relevance.py`. 6 failed only because the `v1.1` weights were a Git LFS pointer in the sandbox (same 6 fail without this change).
+  - backend: Maven Central was not reachable from the sandbox, so `mvn test` was NOT EXECUTED there. Java syntax of every changed file was checked. New tests: `PhotoRelevanceGateTest`, `AiServiceClientRelevanceTest`, 5 new cases in `ComplaintControllerTest`.
+  - Flutter: no SDK in the sandbox, so `flutter analyze` / `flutter test` were NOT EXECUTED there. New test: `test/features/complaints/photo_check_test.dart`.

@@ -186,7 +186,10 @@ Internal ai-service routes are in folder 12 for isolated testing only. They
 are called by the backend with `X-Internal-Api-Key` and are not part of the
 public API. `POST /api/v1/ai/quality` (fix Phase 04, GAP-032 image-quality gate, called by
 the backend's `ImageQualityGate`) is internal in the same way and is not
-included as a request.
+included as a request. `POST /api/v1/ai/relevance` (Dec 2026 intake check, called by the
+backend's `PhotoRelevanceGate`) IS included in folder 12 as "Relevance Check (intake)",
+and its public counterpart `POST /api/v1/complaints/photo-check` is in folder 4 as
+"Check Photo Before Submit".
 
 Coverage was checked with an automated diff of every backend
 `@Get/Post/Put/Patch/DeleteMapping` (class prefix + method path) against the
