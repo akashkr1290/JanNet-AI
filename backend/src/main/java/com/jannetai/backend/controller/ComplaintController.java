@@ -22,6 +22,8 @@ import com.jannetai.backend.entity.enums.LocationSource;
 import com.jannetai.backend.security.UserPrincipal;
 import com.jannetai.backend.service.complaint.AiProcessingDispatcher;
 import com.jannetai.backend.service.complaint.ImageQualityGate;
+import com.jannetai.backend.service.complaint.PhotoRelevanceGate;
+import com.jannetai.backend.dto.complaint.PhotoCheckResponse;
 import com.jannetai.backend.service.complaint.ComplaintAppealService;
 import com.jannetai.backend.service.complaint.ComplaintRatingService;
 import com.jannetai.backend.service.complaint.ComplaintService;
@@ -61,6 +63,7 @@ public class ComplaintController {
     private final ComplaintService complaintService;
     private final AiProcessingDispatcher aiProcessingDispatcher; // audit GAP-010
     private final ImageQualityGate imageQualityGate;             // audit GAP-032
+    private final PhotoRelevanceGate photoRelevanceGate;         // intake: photo must show a civic problem
     private final ComplaintRatingService ratingService;
     private final ComplaintAppealService appealService;
 
@@ -106,6 +109,8 @@ public class ComplaintController {
         // Audit GAP-032 (SRS 21.3): an unusable photo is rejected (422, retake
         // prompt) BEFORE anything is stored.
         imageQualityGate.check(photo);
+        // ...and a photo that shows no public civic problem (422 PHOTO_NOT_RELEVANT).
+        photoRelevanceGate.check(photo, description);
         ComplaintResponse created = complaintService.create(principal.getUser(), photo, description,
                 new IncidentLocationRequest(latitude, longitude, wardId, locationSource, locationConfirmed,
                         locationAccuracyMeters, photoCapturedAt, detectedLatitude, detectedLongitude,
@@ -113,6 +118,21 @@ public class ComplaintController {
                         new IncidentArea(pincode, landmark, locality, formattedAddress, villageCode, localBodyCode)));
         boolean ranInline = aiProcessingDispatcher.submit(created.complaintId());
         return ranInline ? complaintService.getDetail(principal.getUser(), created.complaintId()) : created;
+    }
+
+    /**
+     * Check a photo right after it is taken, before the citizen fills in the
+     * rest of the form: the same quality and relevance checks as submit.
+     * 200 = usable; 422 IMAGE_QUALITY_REJECTED / PHOTO_NOT_RELEVANT = take
+     * another photo. Nothing is stored.
+     */
+    @PostMapping(value = "/photo-check", consumes = "multipart/form-data")
+    @PreAuthorize("hasRole('CITIZEN')")
+    public PhotoCheckResponse photoCheck(@RequestPart("photo") MultipartFile photo) {
+        imageQualityGate.check(photo);
+        return photoRelevanceGate.check(photo, null)
+                .map(r -> new PhotoCheckResponse(true, r.category(), r.decidedBy()))
+                .orElseGet(() -> new PhotoCheckResponse(true, null, "SKIPPED"));
     }
 
     @GetMapping("/{id}")

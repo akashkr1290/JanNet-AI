@@ -48,6 +48,7 @@ public class AiServiceClient {
     private static final String PRIORITY_PREDICT_PATH = "/api/v1/ai/priority-predict";
     private static final String BUDGET_PREDICT_PATH = "/api/v1/ai/budget-predict";
     private static final String QUALITY_PATH = "/api/v1/ai/quality"; // audit GAP-032
+    private static final String RELEVANCE_PATH = "/api/v1/ai/relevance"; // intake: is it a civic problem?
     private static final String ASSISTANT_COMPOSE_PATH = "/api/v1/ai/assistant/compose"; // JanNet Sahayak v1
     private static final String SOCIETY_CATEGORIZE_PATH = "/api/v1/ai/society/categorize"; // JanNet Society helpdesk
     private static final String SOCIETY_PLATE_PATH = "/api/v1/ai/society/plate"; // JanNet Society gate
@@ -318,6 +319,49 @@ public class AiServiceClient {
             } catch (Exception e) {
                 throw new AiServiceCallException("RESPONSE_PARSE_FAILED",
                         "Failed to parse ai-service quality response.", e);
+            }
+        });
+    }
+
+    /**
+     * {@code POST /api/v1/ai/relevance} - does the photo show a public civic
+     * problem? Called before a complaint is stored (PhotoRelevanceGate).
+     *
+     * @throws AiServiceCallException on connectivity failure, non-2xx or unparseable body
+     */
+    public AiRelevanceResult checkRelevance(String imageBase64, String description) {
+        return timed("relevance", () -> {
+            String url = properties.getBaseUrl() + RELEVANCE_PATH;
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set(API_KEY_HEADER, properties.getApiKey());
+            withRequestId(headers);
+            java.util.Map<String, Object> body = new java.util.HashMap<>();
+            body.put("image_base64", imageBase64);
+            if (description != null && !description.isBlank()) {
+                body.put("description", description.length() > 2000 ? description.substring(0, 2000) : description);
+            }
+            String requestBody;
+            try {
+                requestBody = aiServiceObjectMapper.writeValueAsString(body);
+            } catch (Exception e) {
+                throw new AiServiceCallException("REQUEST_SERIALIZATION_FAILED",
+                        "Failed to serialize the ai-service relevance request.", e);
+            }
+            ResponseEntity<String> response;
+            try {
+                response = restTemplate.exchange(url, HttpMethod.POST, new HttpEntity<>(requestBody, headers), String.class);
+            } catch (HttpStatusCodeException e) {
+                throw translateErrorEnvelope(e);
+            } catch (ResourceAccessException e) {
+                throw new AiServiceCallException("AI_SERVICE_UNREACHABLE",
+                        "Could not reach ai-service at " + url + ": " + e.getMessage(), e);
+            }
+            try {
+                return aiServiceObjectMapper.readValue(response.getBody(), AiRelevanceResult.class);
+            } catch (Exception e) {
+                throw new AiServiceCallException("RESPONSE_PARSE_FAILED",
+                        "Failed to parse ai-service relevance response.", e);
             }
         });
     }
