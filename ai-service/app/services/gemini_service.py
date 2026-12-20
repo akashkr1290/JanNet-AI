@@ -318,3 +318,135 @@ def _build_classify_prompt(citizen_description: str | None) -> str:
         'categories, "description": "..."}'
     )
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Intake relevance check: "does this photo show a public civic problem?"
+# Asked BEFORE a complaint is stored (POST /api/v1/ai/relevance), so selfies,
+# rooms, screenshots and other unrelated photos never become complaints.
+# ---------------------------------------------------------------------------
+
+@dataclass
+class RelevanceVerdict:
+    used: bool
+    # True = a public civic problem, False = clearly not one, None = unknown
+    # (Gemini not used, or its reply could not be read).
+    is_civic_issue: bool | None
+    category: str | None
+    reason: str | None
+    fallback_reason: str | None
+
+
+async def check_relevance(image_bytes: bytes, citizen_description: str | None = None) -> RelevanceVerdict:
+    """Ask Gemini whether the photo shows a public civic problem.
+
+    Never raises: a missing key, timeout, rate limit or any API error returns
+    used=False with a fallback_reason, and the caller decides what to do
+    (the intake gate accepts the photo in that case).
+    """
+    settings = get_settings()
+    if not settings.gemini_api_key:
+        return RelevanceVerdict(False, None, None, None, "GEMINI_API_KEY not configured")
+    try:
+        return _record(await asyncio.wait_for(
+            _relevance_with_retry(image_bytes, citizen_description),
+            timeout=settings.gemini_timeout_seconds,
+        ))
+    except asyncio.TimeoutError:
+        logger.warning("Gemini relevance check timed out after %ss", settings.gemini_timeout_seconds)
+        return _record(RelevanceVerdict(False, None, None, None, "timeout"))
+    except Exception as exc:
+        logger.warning("Gemini relevance check failed: %s: %s",
+                       type(exc).__name__, redact_secret(str(exc), settings.gemini_api_key))
+        return _record(RelevanceVerdict(False, None, None, None, f"api_error: {type(exc).__name__}"))
+
+
+async def _relevance_with_retry(image_bytes: bytes, citizen_description: str | None) -> RelevanceVerdict:
+    settings = get_settings()
+    attempts = max(0, settings.gemini_max_retries) + 1
+    for attempt in range(1, attempts + 1):
+        try:
+            return await _call_relevance(image_bytes, citizen_description)
+        except Exception as exc:
+            if attempt >= attempts or not is_transient(exc):
+                raise
+            logger.info("Transient Gemini error (%s); retry %d/%d", type(exc).__name__, attempt, attempts - 1)
+            await asyncio.sleep(0.5 * attempt)
+    raise RuntimeError("unreachable")
+
+
+async def _call_relevance(image_bytes: bytes, citizen_description: str | None) -> RelevanceVerdict:
+    """Real Gemini call (same client set-up as _call_gemini)."""
+    settings = get_settings()
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(timeout=http_timeout_ms(settings.gemini_timeout_seconds)),
+    )
+    response = await client.aio.models.generate_content(
+        model=settings.gemini_model_name,
+        contents=[
+            types.Part.from_bytes(data=image_bytes, mime_type=_sniff_mime_type(image_bytes)),
+            build_relevance_prompt(citizen_description),
+        ],
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        ),
+    )
+    is_civic, category, reason = parse_relevance_reply((getattr(response, "text", None) or "").strip())
+    return RelevanceVerdict(True, is_civic, category, reason, None)
+
+
+def build_relevance_prompt(citizen_description: str | None) -> str:
+    lines = [
+        "You check photos sent to a municipal civic-complaint platform in India, BEFORE a complaint is filed.",
+        "Decide whether the photo shows a public civic problem that a city or village authority could fix, "
+        "for example: a pothole or damaged road, overflowing garbage or litter, water leakage or a burst pipe, "
+        "a broken street light, an open or broken manhole, illegal construction or encroachment, a fallen tree, "
+        "a broken footpath, a blocked drain, waterlogging, or a dead animal on the road.",
+        "Answer false ONLY when the photo clearly shows no such problem, for example: a selfie or people posing, "
+        "the inside of a home or office, food, a pet, a screenshot, a document or ID card, a meme, "
+        "a random object, or a photo that is completely dark or blank.",
+        "If you are not sure, answer true - a person will review it later.",
+    ]
+    if citizen_description:
+        lines.append(f"The citizen's own description: \"{citizen_description}\"")
+    lines.append(
+        "Also give the best category from: " + ", ".join(SUPPORTED_CATEGORIES)
+        + " (GENERAL for any other civic problem), and a short reason in plain English (max 15 words)."
+    )
+    lines.append(
+        'Reply with ONLY a JSON object, no other text: {"is_civic_issue": true or false, '
+        '"category": one of the categories or null, "reason": "..."}'
+    )
+    return "\n".join(lines)
+
+
+def parse_relevance_reply(text: str) -> tuple[bool | None, str | None, str | None]:
+    """(is_civic_issue, category, reason). Unknown stays None - never guessed."""
+    if not text:
+        return None, None, None
+    candidate = text.strip()
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", candidate, re.S)
+    if fenced:
+        candidate = fenced.group(1)
+    elif not candidate.startswith("{"):
+        brace = re.search(r"\{.*\}", candidate, re.S)
+        candidate = brace.group(0) if brace else candidate
+    try:
+        data = json.loads(candidate)
+    except (ValueError, TypeError):
+        return None, None, None
+    if not isinstance(data, dict):
+        return None, None, None
+    is_civic = data.get("is_civic_issue") if isinstance(data.get("is_civic_issue"), bool) else None
+    category = data.get("category")
+    category = category.strip().upper() if isinstance(category, str) else None
+    if category not in SUPPORTED_CATEGORIES:
+        category = None
+    reason = data.get("reason")
+    reason = reason.strip()[:200] if isinstance(reason, str) and reason.strip() else None
+    return is_civic, category, reason
