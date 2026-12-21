@@ -234,6 +234,9 @@ ask() {
 # --------------------------------------------------------------- deploy ----
 cmd_deploy() {
   local tag="${1:?Usage: jannet-oracle.sh deploy <tag>, e.g. v0.8.0}"
+  # The config folder is root-only (chmod 700), so the check below must run as
+  # root, the same as backup does.
+  [ "$(id -u)" = 0 ] || exec sudo "$0" deploy "$tag"
   [ -f "$CONFIG" ] || die "run 'jannet-oracle.sh config' first"
   say "Code for $tag"
   sudo git -C "$REPO_DIR" fetch --quiet --tags origin
