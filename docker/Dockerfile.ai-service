@@ -49,9 +49,11 @@ RUN pip install --no-cache-dir torch torchvision --index-url https://download.py
 # stage) since there's no compilation step for pure-Python + prebuilt
 # wheels.
 RUN pip install --no-cache-dir -r requirements.txt
-# Fail the build if any CUDA/NVIDIA package came back in.
-RUN if pip list 2>/dev/null | grep -i '^nvidia-'; then echo "CUDA packages found - use the CPU torch index" >&2; exit 1; fi \
-    && python -c "import torch; assert not torch.cuda.is_available(); print('torch', torch.__version__, 'CPU only')"
+# Fail the build if the CUDA build came back: torch must be the CPU build
+# (torch.version.cuda is None) and no CUDA wheel may be installed (they all
+# live under site-packages/nvidia/). Not a name match on "nvidia-": ultralytics
+# needs nvidia-ml-py, a 58 kB pure-Python file (pynvml.py), which is harmless.
+RUN python -c 'import torch, site, os; assert torch.version.cuda is None, "CUDA build of torch: " + str(torch.version.cuda); bad = [p for p in site.getsitepackages() if os.path.isdir(os.path.join(p, "nvidia"))]; assert not bad, "CUDA libraries found in " + str(bad); print("torch", torch.__version__, "CPU only")'
 
 COPY ai-service/app ./app
 COPY ai-service/models ./models
