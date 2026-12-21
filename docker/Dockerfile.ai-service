@@ -37,11 +37,23 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY ai-service/requirements.txt ./requirements.txt
+# CPU-only PyTorch FIRST (Dec 2026): ultralytics pulls torch from PyPI, and
+# the PyPI torch wheels now bundle NVIDIA CUDA libraries (several GB, also on
+# arm64). The pilot server has no GPU and a 20 GB disk - the v0.9.0 pull
+# failed with "no space left on device" on nvidia/cu13. Installing torch and
+# torchvision from the CPU index first means requirements.txt finds them
+# already satisfied and never downloads the CUDA build.
+RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu
 # --no-cache-dir keeps the image smaller; this stage has no separate
 # build stage to discard afterward (unlike Dockerfile.backend's Maven
 # stage) since there's no compilation step for pure-Python + prebuilt
 # wheels.
 RUN pip install --no-cache-dir -r requirements.txt
+# Fail the build if the CUDA build came back: torch must be the CPU build
+# (torch.version.cuda is None) and no CUDA wheel may be installed (they all
+# live under site-packages/nvidia/). Not a name match on "nvidia-": ultralytics
+# needs nvidia-ml-py, a 58 kB pure-Python file (pynvml.py), which is harmless.
+RUN python -c 'import torch, site, os; assert torch.version.cuda is None, "CUDA build of torch: " + str(torch.version.cuda); bad = [p for p in site.getsitepackages() if os.path.isdir(os.path.join(p, "nvidia"))]; assert not bad, "CUDA libraries found in " + str(bad); print("torch", torch.__version__, "CPU only")'
 
 COPY ai-service/app ./app
 COPY ai-service/models ./models
