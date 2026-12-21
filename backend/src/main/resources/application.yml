@@ -346,6 +346,12 @@ app:
   photo:
     min-short-side-px: ${PHOTO_MIN_SHORT_SIDE_PX:480}
     quality-gate-enabled: ${PHOTO_QUALITY_GATE_ENABLED:true}
+    # Intake relevance check (ai-service /relevance, Gemini + YOLOv11): a photo
+    # that shows no public civic problem is refused (422 PHOTO_NOT_RELEVANT)
+    # before anything is stored. If the AI cannot answer, the photo is accepted.
+    relevance-gate-enabled: ${PHOTO_RELEVANCE_GATE_ENABLED:true}
+    # Answers are cached by photo hash so the app's check and the submit share one AI call.
+    relevance-cache-minutes: ${PHOTO_RELEVANCE_CACHE_MINUTES:15}
   # Audit GAP-036 (SRS 15.7: a routing rule must exist for every category
   # before go-live): at startup, every category with NO routing rule at all
   # gets one, created by the bootstrap Super Admin. Format:

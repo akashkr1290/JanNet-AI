@@ -4,6 +4,7 @@ import '../../core/api/upload_file.dart';
 import 'models/complaint.dart';
 import 'models/complaint_status.dart';
 import 'models/location_check.dart';
+import 'photo_check.dart';
 
 /// Thin wrapper over ComplaintController's endpoints (backend, Phase 6;
 /// Officer Module actions added Phase 12).
@@ -35,6 +36,16 @@ class ComplaintsApi {
       },
     ) as Map<String, dynamic>;
     return ComplaintDetail.fromJson(json);
+  }
+
+  /// POST /api/v1/complaints/photo-check (multipart): the same photo checks
+  /// as submit (quality + "does it show a public problem?"), right after the
+  /// photo is taken. Nothing is stored. Throws a 422 [ApiException] when the
+  /// photo cannot be used (see [isPhotoRefusal]).
+  Future<PhotoCheckResult> checkPhoto(UploadFile photo) async {
+    final json = await _client.postMultipart('/complaints/photo-check', photo: photo, fields: const {})
+        as Map<String, dynamic>;
+    return PhotoCheckResult.fromJson(json);
   }
 
   Future<ComplaintDetail> getDetail(int complaintId) async {

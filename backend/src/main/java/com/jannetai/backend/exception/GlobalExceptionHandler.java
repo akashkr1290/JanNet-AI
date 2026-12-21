@@ -86,6 +86,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNPROCESSABLE_ENTITY, "IMAGE_QUALITY_REJECTED", ex.getMessage(), request);
     }
 
+    @ExceptionHandler(PhotoNotRelevantException.class)
+    public ResponseEntity<ErrorResponse> handlePhotoNotRelevant(PhotoNotRelevantException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNPROCESSABLE_ENTITY, "PHOTO_NOT_RELEVANT", ex.getMessage(), request);
+    }
+
     @ExceptionHandler(InvalidOtpException.class)
     public ResponseEntity<ErrorResponse> handleInvalidOtp(InvalidOtpException ex, HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, "INVALID_OTP", ex.getMessage(), request);

@@ -17,6 +17,9 @@ import com.jannetai.backend.security.UserPrincipal;
 import com.jannetai.backend.service.complaint.AiClassificationService;
 import com.jannetai.backend.service.complaint.AiProcessingDispatcher;
 import com.jannetai.backend.service.complaint.ImageQualityGate;
+import com.jannetai.backend.service.complaint.PhotoRelevanceGate;
+import com.jannetai.backend.client.ai.AiRelevanceResult;
+import com.jannetai.backend.exception.PhotoNotRelevantException;
 import com.jannetai.backend.exception.ImageQualityRejectedException;
 import com.jannetai.backend.service.complaint.ComplaintAppealService;
 import com.jannetai.backend.service.complaint.ComplaintRatingService;
@@ -85,6 +88,7 @@ class ComplaintControllerTest {
     @MockBean private AiClassificationService aiClassificationService;
     @MockBean private AiProcessingDispatcher aiProcessingDispatcher; // audit GAP-010
     @MockBean private ImageQualityGate imageQualityGate;             // audit GAP-032
+    @MockBean private PhotoRelevanceGate photoRelevanceGate;         // intake relevance check
     // Pre-existing test defect found during the audit fix session: the
     // controller also depends on these two services (Gap-backlog Patches
     // 11/12), so without mocks the @WebMvcTest context could not start.
@@ -118,6 +122,86 @@ class ComplaintControllerTest {
     }
 
     // ---- Audit GAP-010: POST /complaints queues AI processing instead of running it inline ----
+
+    // ---- Intake relevance: a photo that shows no civic problem never becomes a complaint ----
+
+    @Test
+    void createWithAPhotoThatShowsNoProblemIs422AndNothingIsStored() throws Exception {
+        org.mockito.Mockito.doThrow(new PhotoNotRelevantException("Please take a photo of the problem.", "A selfie"))
+                .when(photoRelevanceGate).check(any(), any());
+
+        mockMvc.perform(multipart("/api/v1/complaints")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "photo", "p.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .param("description", "selfie")
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(authenticationFor(Role.CITIZEN))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.error").value("PHOTO_NOT_RELEVANT"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.message").value("Please take a photo of the problem."));
+
+        verify(complaintService, never()).create(any(User.class), any(), any(),
+                any(com.jannetai.backend.dto.complaint.IncidentLocationRequest.class));
+        verify(aiProcessingDispatcher, never()).submit(anyLong());
+    }
+
+    @Test
+    void photoCheckSaysUsableWithTheAiHint() throws Exception {
+        when(photoRelevanceGate.check(any(), any())).thenReturn(java.util.Optional.of(
+                new AiRelevanceResult(true, "GEMINI", "WATER_LEAKAGE", "Pipe leaking", null, null, true)));
+
+        mockMvc.perform(multipart("/api/v1/complaints/photo-check")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "photo", "p.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(authenticationFor(Role.CITIZEN))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.acceptable").value(true))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.suggestedCategory").value("WATER_LEAKAGE"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.checkedBy").value("GEMINI"));
+        verify(complaintService, never()).create(any(User.class), any(), any(),
+                any(com.jannetai.backend.dto.complaint.IncidentLocationRequest.class));
+    }
+
+    @Test
+    void photoCheckWhenTheAiIsUnreachableStillSaysUsable() throws Exception {
+        when(photoRelevanceGate.check(any(), any())).thenReturn(java.util.Optional.empty());
+
+        mockMvc.perform(multipart("/api/v1/complaints/photo-check")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "photo", "p.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(authenticationFor(Role.CITIZEN))))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.checkedBy").value("SKIPPED"));
+    }
+
+    @Test
+    void photoCheckRejectsAPhotoThatShowsNoProblem() throws Exception {
+        org.mockito.Mockito.doThrow(new PhotoNotRelevantException("Please take a photo of the problem.", null))
+                .when(photoRelevanceGate).check(any(), any());
+
+        mockMvc.perform(multipart("/api/v1/complaints/photo-check")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "photo", "p.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(authenticationFor(Role.CITIZEN))))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.error").value("PHOTO_NOT_RELEVANT"));
+    }
+
+    @Test
+    void photoCheckIsForCitizensOnly() throws Exception {
+        mockMvc.perform(multipart("/api/v1/complaints/photo-check")
+                        .file(new org.springframework.mock.web.MockMultipartFile(
+                                "photo", "p.jpg", "image/jpeg", new byte[] {1, 2, 3}))
+                        .with(SecurityMockMvcRequestPostProcessors.authentication(authenticationFor(Role.GOVERNMENT_OFFICER))))
+                .andExpect(status().isForbidden());
+        verify(photoRelevanceGate, never()).check(any(), any());
+    }
 
     @Test
     void createReturns201WithoutRunningAiInline() throws Exception {
