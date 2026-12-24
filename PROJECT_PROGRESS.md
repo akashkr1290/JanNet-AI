@@ -319,3 +319,13 @@ Patch: `akash-photo-relevance.patch` (one patch, applied by Akash). Problem: any
   - ai-service: `pytest` EXECUTED. 342 passed, including the 23 new tests in `tests/test_relevance.py`. 6 failed only because the `v1.1` weights were a Git LFS pointer in the sandbox (same 6 fail without this change).
   - backend: Maven Central was not reachable from the sandbox, so `mvn test` was NOT EXECUTED there. Java syntax of every changed file was checked. New tests: `PhotoRelevanceGateTest`, `AiServiceClientRelevanceTest`, 5 new cases in `ComplaintControllerTest`.
   - Flutter: no SDK in the sandbox, so `flutter analyze` / `flutter test` were NOT EXECUTED there. New test: `test/features/complaints/photo_check_test.dart`.
+
+---
+
+## Pilot release v0.9.1-pilot (21 Dec 2026)
+
+- **Photo relevance check live.** PR #36 (`v0.9.0-pilot`) plus PR #38. On the pilot server a synthetic text image was refused by `/api/v1/ai/relevance` with `decided_by: GEMINI` ("a screenshot or text graphic, not a civic issue").
+- **CPU-only PyTorch (PR #38).** The `v0.9.0-pilot` ai-service image did not fit on the server (pull failed with "no space left on device" on `nvidia/cu13`), because PyPI torch 2.16 bundles NVIDIA CUDA libraries. `docker/Dockerfile.ai-service` now installs torch and torchvision from the CPU index first, and the build fails if torch is a CUDA build or a `site-packages/nvidia` folder exists. Result: arm64 image build 21 min instead of 39 min; server disk 82% → 55% after the deploy; `torch 2.16.0+cpu`, `cuda: None`.
+- **Deploy script.** `jannet-oracle.sh deploy` re-runs itself with sudo (the config folder is root-only, so the config check failed as the ubuntu user).
+- **Server access.** No Elastic IP and SSH allowed from one home IP: when the home IP changes, run `AWS_PROFILE=jannet deployment/aws/new-server.sh allow-ssh <ip>`.
+- **Repository clean-up (24 Dec 2026).** Deleted the branches `backup-before-email-fix` and `backup/main-before-author-fix` (kept as a local bundle on Akash's laptop). They held pre-author-fix commits with placeholder authors (`patch-builder@localhost`, `apni-asli@email.com`). The contributors API lists 4 contributors (akashkr1290, sonuyadav2604, shivangi907, nanni123v), which matches every commit on `main`.
