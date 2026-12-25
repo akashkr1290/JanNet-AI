@@ -3,9 +3,11 @@ package com.jannetai.backend.society.repository;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
@@ -48,4 +50,27 @@ public interface SocietyMembershipRepository extends JpaRepository<SocietyMember
     boolean existsBySociety_SocietyIdAndUser_UserIdAndRoleAndUnitPublicIdAndStatusIn(
             Long societyId, Long userId, com.jannetai.backend.society.entity.SocietyRole role,
             String unitPublicId, Collection<MembershipStatus> statuses);
+
+    /** How many people a unit has. */
+    interface UnitPeople {
+        String getUnitId();
+
+        long getPeople();
+    }
+
+    /** People per unit of one society with the given status; a person with two roles in a flat counts once. */
+    @Query("select m.unitPublicId as unitId, count(distinct m.user.userId) as people from SocietyMembership m "
+            + "where m.society.societyId = :societyId and m.status = :status and m.unitPublicId is not null "
+            + "group by m.unitPublicId")
+    List<UnitPeople> countPeoplePerUnit(@Param("societyId") Long societyId, @Param("status") MembershipStatus status);
+
+    long countBySociety_SocietyIdAndUnitPublicIdAndStatus(Long societyId, String unitPublicId, MembershipStatus status);
+
+    /** The flat got a new number: its members and requests show it too. */
+    @Modifying
+    @Transactional
+    @Query("update SocietyMembership m set m.unitLabel = :label "
+            + "where m.society.societyId = :societyId and m.unitPublicId = :unitPublicId")
+    int changeUnitLabel(@Param("societyId") Long societyId, @Param("unitPublicId") String unitPublicId,
+                        @Param("label") String label);
 }
