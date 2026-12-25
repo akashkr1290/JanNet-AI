@@ -1,5 +1,6 @@
 package com.jannetai.backend.society.web;
 
+import com.jannetai.backend.society.helpdesk.HelpdeskCategoryService;
 import com.jannetai.backend.society.helpdesk.HelpdeskService;
 import com.jannetai.backend.society.helpdesk.dto.ComplaintDetail;
 import com.jannetai.backend.society.helpdesk.dto.ComplaintSummary;
@@ -7,6 +8,7 @@ import com.jannetai.backend.society.helpdesk.dto.AssignRequest;
 import com.jannetai.backend.society.helpdesk.dto.CloseRequest;
 import com.jannetai.backend.society.helpdesk.dto.HelpdeskCategoryResponse;
 import com.jannetai.backend.society.helpdesk.dto.ReopenRequest;
+import com.jannetai.backend.society.helpdesk.dto.SaveCategoryRequest;
 import com.jannetai.backend.society.helpdesk.dto.SetCategoryRequest;
 import com.jannetai.backend.society.helpdesk.dto.WorkerOption;
 import com.jannetai.backend.society.helpdesk.dto.WorkerTradesRequest;
@@ -15,6 +17,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,14 +43,37 @@ import java.util.List;
 public class HelpdeskController {
 
     private final HelpdeskService helpdeskService;
+    private final HelpdeskCategoryService categoryService;
 
-    public HelpdeskController(HelpdeskService helpdeskService) {
+    public HelpdeskController(HelpdeskService helpdeskService, HelpdeskCategoryService categoryService) {
         this.helpdeskService = helpdeskService;
+        this.categoryService = categoryService;
     }
 
     @GetMapping("/categories")
     public List<HelpdeskCategoryResponse> categories() {
         return helpdeskService.categories();
+    }
+
+    @Operation(summary = "Society Admin adds a category with its time limit in hours")
+    @PostMapping("/categories")
+    @ResponseStatus(HttpStatus.CREATED)
+    public HelpdeskCategoryResponse addCategory(@Valid @RequestBody SaveCategoryRequest request) {
+        return categoryService.add(request);
+    }
+
+    @Operation(summary = "Society Admin changes a category's name and time limit")
+    @PutMapping("/categories/{code}")
+    public HelpdeskCategoryResponse changeCategory(@PathVariable String code,
+                                                   @Valid @RequestBody SaveCategoryRequest request) {
+        return categoryService.change(code, request);
+    }
+
+    @Operation(summary = "Society Admin removes a category without open complaints")
+    @DeleteMapping("/categories/{code}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeCategory(@PathVariable String code) {
+        categoryService.remove(code);
     }
 
     @Operation(summary = "File a complaint for one of my flats (description in any language, up to 3 photos)")

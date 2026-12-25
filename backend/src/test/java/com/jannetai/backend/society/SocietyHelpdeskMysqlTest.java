@@ -1,26 +1,36 @@
 package com.jannetai.backend.society;
 
+import com.jannetai.backend.society.audit.SocietyAudit;
+import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.helpdesk.HelpdeskCategoryService;
 import com.jannetai.backend.society.helpdesk.HelpdeskStatus;
 import com.jannetai.backend.society.helpdesk.HelpdeskStore;
 import com.jannetai.backend.society.helpdesk.HelpdeskStore.ComplaintRow;
 import com.jannetai.backend.society.helpdesk.HelpdeskStore.NewComplaint;
 import com.jannetai.backend.society.helpdesk.HelpdeskSweep;
+import com.jannetai.backend.society.helpdesk.dto.HelpdeskCategoryResponse;
+import com.jannetai.backend.society.helpdesk.dto.SaveCategoryRequest;
 import com.jannetai.backend.storage.StoredObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.Mockito.mock;
 
 /**
  * Helpdesk SQL (society migration V2) against a real society database, as the
@@ -60,6 +70,7 @@ class SocietyHelpdeskMysqlTest {
 
     @AfterEach
     void tearDown() {
+        SocietyContext.clear();
         if (registry != null) {
             registry.destroy();
         }
@@ -155,5 +166,63 @@ class SocietyHelpdeskMysqlTest {
         HelpdeskSweep.Result second = sweep.run(dbName, now.plusMinutes(15));
         assertThat(second.escalated()).isEmpty();
         assertThat(second.autoClosed()).isEmpty();
+    }
+
+    private HelpdeskCategoryService categoryService() {
+        SocietyContext.set(new SocietyContext.CurrentSociety(1L, "s", "Demo Greens", dbName, 3L,
+                Set.of(SocietyRole.SOCIETY_ADMIN)));
+        return new HelpdeskCategoryService(jdbc, store, mock(SocietyAudit.class));
+    }
+
+    private static void assertConflict(Runnable call) {
+        assertThatThrownBy(call::run).isInstanceOfSatisfying(ResponseStatusException.class,
+                e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void theAdminAddsChangesAndRemovesCategories() {
+        HelpdeskCategoryService service = categoryService();
+        String code = service.add(new SaveCategoryRequest(" Pest  control ", 48)).code();
+        assertThat(code).matches("C_[0-9A-F]{12}");
+        assertThat(store.categories(db)).extracting(c -> c.name()).endsWith("Water supply", "Pest control", "Other");
+        assertConflict(() -> service.add(new SaveCategoryRequest("pest CONTROL", 24)));
+        assertConflict(() -> service.change("LIFT", new SaveCategoryRequest("Pest control", 8)));
+
+        service.change("LIFT", new SaveCategoryRequest("Lift and escalator", 6));
+        assertThat(store.category(db, "LIFT")).contains(new HelpdeskCategoryResponse("LIFT", "Lift and escalator", 6));
+        store.replaceTrades(db, "w-1", List.of(code, "LIFT"));
+        assertThat(store.trades(db)).containsEntry("w-1", List.of("LIFT", code));
+        assertThat(store.tradeNames(db)).containsEntry("w-1", List.of("Lift and escalator", "Pest control"));
+
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        long id = file(7L, HelpdeskStatus.OPEN, code, now, now.plusHours(48));
+        assertConflict(() -> service.remove(code));
+        store.update(db, id, EnumSet.of(HelpdeskStatus.OPEN), "status = 'CANCELLED'", new MapSqlParameterSource());
+        service.remove(code);
+        assertThat(store.category(db, code)).isEmpty();
+        assertThat(store.trades(db)).containsEntry("w-1", List.of("LIFT"));
+        assertThat(byId(id).categoryName()).as("old complaints keep their category").isEqualTo("Pest control");
+
+        assertThat(service.add(new SaveCategoryRequest("Pest control", 24)).code()).as("switched on again").isEqualTo(code);
+        assertThat(store.category(db, code)).hasValueSatisfying(c -> assertThat(c.slaHours()).isEqualTo(24));
+    }
+
+    @Test
+    void otherStaysAndTheListHasALimit() {
+        HelpdeskCategoryService service = categoryService();
+        assertConflict(() -> service.remove("OTHER"));
+        assertConflict(() -> service.change("OTHER", new SaveCategoryRequest("Anything", 72)));
+        assertThat(service.change("OTHER", new SaveCategoryRequest("Other", 96)).slaHours()).isEqualTo(96);
+        assertThatThrownBy(() -> service.add(new SaveCategoryRequest("12 / 3", 24)))
+                .isInstanceOf(IllegalArgumentException.class);
+        for (int i = 9; i <= 20; i++) {
+            service.add(new SaveCategoryRequest("Work type " + i, 24));
+        }
+        assertConflict(() -> service.add(new SaveCategoryRequest("One too many", 24)));
+
+        SocietyContext.set(new SocietyContext.CurrentSociety(1L, "s", "Demo Greens", dbName, 4L,
+                Set.of(SocietyRole.MAINTENANCE)));
+        assertThatThrownBy(() -> service.remove("LIFT")).isInstanceOfSatisfying(ResponseStatusException.class,
+                e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
 }
