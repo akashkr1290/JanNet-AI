@@ -26,7 +26,7 @@ class SessionEndedScreen extends StatelessWidget {
                 : 'Your sign-in on this device has ended. This happens after several days without use or when the password is changed.',
           ),
           if (elsewhere)
-            const Text(
+            Text(
               'If this was not you, set a new password with Forgot Password on the sign-in screen.',
               textAlign: TextAlign.center,
               style: TextStyle(color: JanColors.slate, fontSize: 15, height: 1.4),

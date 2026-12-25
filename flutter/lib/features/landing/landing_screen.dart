@@ -5,6 +5,7 @@ import '../../core/widgets/jan_language_menu.dart';
 import '../../core/widgets/jan_logo.dart';
 import '../../core/widgets/jan_motion.dart';
 import '../../core/widgets/jan_surfaces.dart';
+import '../../core/widgets/jan_theme_button.dart';
 import '../auth/screens/login_screen.dart';
 import '../complaints/widgets/category_visuals.dart';
 import '../society/society_api.dart';
@@ -95,8 +96,13 @@ class _Header extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: JanBreakpoints.contentMaxWidth),
           child: Row(
             children: [
-              const JanLogo(),
-              const Spacer(),
+              const Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: JanLogo()),
+                ),
+              ),
+              const JanThemeButton(),
               const JanLanguageMenu(),
               TextButton(onPressed: onSignIn, child: const Text('Sign in')),
             ],
@@ -130,7 +136,7 @@ class _Hero extends StatelessWidget {
                 ),
           ),
           const SizedBox(height: JanSpace.md),
-          const Text(
+          Text(
             'Photograph a pothole, garbage overflow, water leak, broken street light, open manhole or '
             'illegal construction. Confirm the place on a map and the complaint goes to the responsible '
             'department with a reference number you can track.',
@@ -160,7 +166,7 @@ class _Hero extends StatelessWidget {
     );
     final visual = JanReveal(delay: const Duration(milliseconds: 150), child: const _ReportingVisual());
     return Container(
-      decoration: const BoxDecoration(gradient: JanGradients.heroWash),
+      decoration: BoxDecoration(gradient: JanGradients.heroWash),
       child: Stack(
         children: [
           _Section(
@@ -210,12 +216,12 @@ class _ModeChoice extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
-                Text(subtitle, style: const TextStyle(color: JanColors.slate, fontSize: 15, height: 1.35)),
+                Text(title, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                Text(subtitle, style: TextStyle(color: JanColors.slate, fontSize: 15, height: 1.35)),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: JanColors.slate),
+          Icon(Icons.chevron_right_rounded, color: JanColors.slate),
         ],
       ),
     );
@@ -239,7 +245,7 @@ class _ReportingVisual extends StatelessWidget {
               children: [
                 Container(
                   decoration: BoxDecoration(
-                    gradient: JanGradients.navy,
+                    gradient: JanGradients.contrast,
                     borderRadius: JanRadius.xlAll,
                     boxShadow: JanShadows.lifted,
                   ),
@@ -256,10 +262,10 @@ class _ReportingVisual extends StatelessWidget {
                       ),
                       const SizedBox(height: JanSpace.md),
                       Row(
-                        children: const [
-                          Icon(Icons.check_circle_outline, color: JanColors.electricGlow, size: 18),
-                          SizedBox(width: JanSpace.xs),
-                          Expanded(
+                        children: [
+                          Icon(Icons.check_circle_outline, color: JanColors.glow, size: 18),
+                          const SizedBox(width: JanSpace.xs),
+                          const Expanded(
                             child: Text(
                               'The AI model checks the photo and suggests the category',
                               style: TextStyle(color: JanColors.white, fontWeight: FontWeight.w600),
@@ -269,10 +275,10 @@ class _ReportingVisual extends StatelessWidget {
                       ),
                       const SizedBox(height: JanSpace.sm),
                       Row(
-                        children: const [
-                          Icon(Icons.my_location_rounded, color: Color(0xFF7FD1CB), size: 18),
-                          SizedBox(width: JanSpace.xs),
-                          Expanded(
+                        children: [
+                          Icon(Icons.my_location_rounded, color: JanColors.glow, size: 18),
+                          const SizedBox(width: JanSpace.xs),
+                          const Expanded(
                             child: Text(
                               'Your phone detects the location and you confirm it',
                               style: TextStyle(color: JanColors.white, fontWeight: FontWeight.w600),
@@ -289,11 +295,11 @@ class _ReportingVisual extends StatelessWidget {
                   child: JanGlass(
                     padding: const EdgeInsets.symmetric(horizontal: JanSpace.sm, vertical: JanSpace.xs),
                     borderRadius: JanRadius.mdAll,
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.place_rounded, size: 16, color: JanColors.primary),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text('Confirm location',
                             style: TextStyle(color: JanColors.navy, fontWeight: FontWeight.w700, fontSize: 13)),
                       ],
@@ -336,7 +342,7 @@ class _RoadPhotoPainter extends CustomPainter {
     canvas.drawOval(hole, Paint()..color = const Color(0xFF15171A));
     canvas.drawOval(hole.deflate(2), Paint()..color = const Color(0xFF0E1012));
     final focus = Paint()
-      ..color = JanColors.electricGlow
+      ..color = const Color(0xFF9CC5FF)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     final box = hole.inflate(12);
@@ -375,7 +381,7 @@ class _Heading extends StatelessWidget {
                   ?.copyWith(color: JanColors.navy, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
         ),
         const SizedBox(height: JanSpace.xs),
-        Text(subtitle, style: const TextStyle(color: JanColors.muted, fontSize: 16, height: 1.5)),
+        Text(subtitle, style: TextStyle(color: JanColors.muted, fontSize: 16, height: 1.5)),
         const SizedBox(height: JanSpace.xl),
       ],
     );
@@ -463,14 +469,14 @@ class _IssueCard extends StatelessWidget {
               Text(v.label,
                   style: Theme.of(ctx).textTheme.titleLarge?.copyWith(color: JanColors.navy, fontWeight: FontWeight.w800)),
               const SizedBox(height: JanSpace.xs),
-              Text(info.description, style: const TextStyle(color: JanColors.slate, height: 1.45)),
+              Text(info.description, style: TextStyle(color: JanColors.slate, height: 1.45)),
               const SizedBox(height: JanSpace.md),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(Icons.lightbulb_outline, color: v.color, size: 20),
                   const SizedBox(width: JanSpace.xs),
-                  Expanded(child: Text(info.tip, style: const TextStyle(color: JanColors.ink, height: 1.45))),
+                  Expanded(child: Text(info.tip, style: TextStyle(color: JanColors.ink, height: 1.45))),
                 ],
               ),
             ],
@@ -489,7 +495,7 @@ class _IssueCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [v.background, JanColors.white],
+                  colors: [v.background, JanColors.card],
                 ),
               ),
               child: Center(
@@ -497,7 +503,7 @@ class _IssueCard extends StatelessWidget {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: JanColors.white,
+                    color: JanColors.card,
                     shape: BoxShape.circle,
                     border: Border.all(color: v.color.withValues(alpha: 0.3)),
                   ),
@@ -512,9 +518,9 @@ class _IssueCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(v.label,
-                    style: const TextStyle(color: JanColors.navy, fontWeight: FontWeight.w800, fontSize: 18)),
+                    style: TextStyle(color: JanColors.navy, fontWeight: FontWeight.w800, fontSize: 18)),
                 const SizedBox(height: JanSpace.xxs),
-                Text(info.description, style: const TextStyle(color: JanColors.muted, height: 1.45)),
+                Text(info.description, style: TextStyle(color: JanColors.muted, height: 1.45)),
               ],
             ),
           ),
@@ -537,7 +543,7 @@ class _Steps extends StatelessWidget {
           'The complaint goes to the responsible department. You get a reference number and see its current status.'),
     ];
     return _Section(
-      color: JanColors.white,
+      color: JanColors.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -564,9 +570,9 @@ class _Steps extends StatelessWidget {
                               width: 40,
                               height: 40,
                               alignment: Alignment.center,
-                              decoration: const BoxDecoration(gradient: JanGradients.electric, shape: BoxShape.circle),
+                              decoration: BoxDecoration(gradient: JanGradients.electric, shape: BoxShape.circle),
                               child: Text('${i + 1}',
-                                  style: const TextStyle(color: JanColors.white, fontWeight: FontWeight.w800)),
+                                  style: TextStyle(color: JanColors.onPrimary, fontWeight: FontWeight.w800)),
                             ),
                             const SizedBox(width: JanSpace.sm),
                             Icon(steps[i].$1, color: JanColors.primary),
@@ -574,9 +580,9 @@ class _Steps extends StatelessWidget {
                         ),
                         const SizedBox(height: JanSpace.md),
                         Text(steps[i].$2,
-                            style: const TextStyle(color: JanColors.navy, fontWeight: FontWeight.w800, fontSize: 18)),
+                            style: TextStyle(color: JanColors.navy, fontWeight: FontWeight.w800, fontSize: 18)),
                         const SizedBox(height: JanSpace.xxs),
-                        Text(steps[i].$3, style: const TextStyle(color: JanColors.muted, height: 1.45)),
+                        Text(steps[i].$3, style: TextStyle(color: JanColors.muted, height: 1.45)),
                       ],
                     ),
                   ),
@@ -655,7 +661,7 @@ class _Point extends StatelessWidget {
         children: [
           Icon(icon, color: JanColors.teal, size: 22),
           const SizedBox(width: JanSpace.sm),
-          Expanded(child: Text(text, style: const TextStyle(color: JanColors.slate, height: 1.45, fontSize: 16))),
+          Expanded(child: Text(text, style: TextStyle(color: JanColors.slate, height: 1.45, fontSize: 16))),
         ],
       ),
     );
@@ -678,8 +684,8 @@ class _MapVisual extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 CustomPaint(painter: _MapPainter()),
-                const Align(
-                  alignment: Alignment(0.1, 0.0),
+                Align(
+                  alignment: const Alignment(0.1, 0.0),
                   child: JanPulse(
                     child: Icon(Icons.location_on_rounded, color: JanColors.primary, size: 40),
                   ),
@@ -690,7 +696,7 @@ class _MapVisual extends StatelessWidget {
                   child: JanGlass(
                     padding: const EdgeInsets.symmetric(horizontal: JanSpace.sm, vertical: JanSpace.xs),
                     borderRadius: JanRadius.mdAll,
-                    child: const Text('Move the pin to the exact spot',
+                    child: Text('Move the pin to the exact spot',
                         style: TextStyle(color: JanColors.navy, fontWeight: FontWeight.w700, fontSize: 13)),
                   ),
                 ),
@@ -704,6 +710,8 @@ class _MapVisual extends StatelessWidget {
 }
 
 class _MapPainter extends CustomPainter {
+  final JanPalette _palette = JanColors.palette;
+
   @override
   void paint(Canvas canvas, Size s) {
     canvas.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFE3E6EA));
@@ -728,18 +736,18 @@ class _MapPainter extends CustomPainter {
       ..lineTo(s.width * 0.76, s.height * 0.70)
       ..lineTo(s.width * 0.34, s.height * 0.78)
       ..close();
-    canvas.drawPath(area, Paint()..color = JanColors.primary.withValues(alpha: 0.14));
+    canvas.drawPath(area, Paint()..color = JanPalette.light.primary.withValues(alpha: 0.14));
     canvas.drawPath(
       area,
       Paint()
-        ..color = JanColors.primary.withValues(alpha: 0.55)
+        ..color = JanPalette.light.primary.withValues(alpha: 0.55)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _MapPainter oldDelegate) => oldDelegate._palette != _palette;
 }
 
 class _Footer extends StatelessWidget {
@@ -749,7 +757,7 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(gradient: JanGradients.navy),
+      decoration: BoxDecoration(gradient: JanGradients.contrast),
       padding: const EdgeInsets.symmetric(horizontal: JanSpace.md, vertical: JanSpace.xl),
       child: Center(
         child: ConstrainedBox(

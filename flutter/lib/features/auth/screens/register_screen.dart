@@ -124,7 +124,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             children: [
               const JanAuthHeader(
                 title: 'Create your account',
-                subtitle: 'Join JanNet AI to report and track civic issues in your city.',
+                subtitle: 'Join NagrikConnect to report and track civic issues in your city.',
               ),
               const JanFieldLabel('Full Name'),
               TextFormField(
@@ -248,15 +248,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 alignment: WrapAlignment.center,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('By creating an account you agree to the', style: TextStyle(color: JanColors.muted, fontSize: 13)),
+                  Text('By creating an account you agree to the', style: TextStyle(color: JanColors.muted, fontSize: 13)),
                   TextButton(onPressed: _openTerms, child: const Text('Terms of Use')),
-                  const Text('and', style: TextStyle(color: JanColors.muted, fontSize: 13)),
+                  Text('and', style: TextStyle(color: JanColors.muted, fontSize: 13)),
                   TextButton(onPressed: _openPrivacy, child: const Text('Privacy Policy')),
                 ],
               ),
               TextButton(
                 onPressed: _loading ? null : () => Navigator.of(context).maybePop(),
-                child: const TextRich(
+                child: TextRich(
                   TextSpan(
                     text: 'Already have an account? ',
                     style: TextStyle(color: JanColors.slate, fontWeight: FontWeight.w500),

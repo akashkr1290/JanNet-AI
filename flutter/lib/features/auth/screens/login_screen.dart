@@ -161,7 +161,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   : () => Navigator.of(context).push(
                         MaterialPageRoute(builder: (_) => const RegisterScreen()),
                       ),
-              child: const TextRich(
+              child: TextRich(
                 TextSpan(
                   text: "Don't have an account? ",
                   style: TextStyle(color: JanColors.slate, fontWeight: FontWeight.w500),

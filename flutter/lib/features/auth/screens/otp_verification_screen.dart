@@ -168,7 +168,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             child: Text(
               _cooldown > 0 ? 'Resend available in $mm:$ss' : "Didn't get the code?",
               textAlign: TextAlign.center,
-              style: const TextStyle(color: JanColors.slate, fontSize: 15),
+              style: TextStyle(color: JanColors.slate, fontSize: 15),
             ),
           ),
           Wrap(

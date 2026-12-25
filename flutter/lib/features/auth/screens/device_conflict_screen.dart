@@ -48,7 +48,7 @@ class DeviceConflictScreen extends StatelessWidget {
                       Text(device, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                       if (used != null)
                         Text(trs('Last used: {0}').replaceAll('{0}', DateFormat('dd MMM yyyy, hh:mm a').format(used)),
-                            style: const TextStyle(color: JanColors.slate)),
+                            style: TextStyle(color: JanColors.slate)),
                     ],
                   ),
                 ),
@@ -56,7 +56,7 @@ class DeviceConflictScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: JanSpace.md),
-          const Text(
+          Text(
             'If you continue, that device is signed out. If you do not know that device, continue here and then set a new password with Forgot Password.',
             style: TextStyle(color: JanColors.slate, fontSize: 15, height: 1.4),
           ),

@@ -6,6 +6,7 @@ import '../../../core/widgets/jan_illustrations.dart';
 import '../../../core/widgets/jan_language_menu.dart';
 import '../../../core/widgets/jan_logo.dart';
 import '../../../core/widgets/jan_surfaces.dart';
+import '../../../core/widgets/jan_theme_button.dart';
 import '../../../core/l10n/tr_text.dart';
 
 /// Shared layout for every authentication screen (login, registration, OTP,
@@ -35,7 +36,7 @@ class JanAuthLayout extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Align(alignment: Alignment.centerRight, child: JanLanguageMenu()),
+                const Row(mainAxisAlignment: MainAxisAlignment.end, children: [JanThemeButton(), JanLanguageMenu()]),
                 const PlatformStatusBanner(),
                 child,
               ],
@@ -88,11 +89,11 @@ class _BrandPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [JanColors.primary, Color(0xFF085C58)],
+          colors: [JanColors.contrast, JanColors.contrastDeep],
         ),
       ),
       child: Stack(
@@ -130,7 +131,7 @@ class _BrandPanel extends StatelessWidget {
                               color: JanColors.white.withValues(alpha: 0.12),
                               borderRadius: JanRadius.mdAll,
                             ),
-                            child: Icon(p.$1, color: const Color(0xFFBFF1EC), size: 22),
+                            child: Icon(p.$1, color: JanColors.onContrastSoft, size: 22),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -139,7 +140,7 @@ class _BrandPanel extends StatelessWidget {
                               children: [
                                 Text(p.$2, style: const TextStyle(color: JanColors.white, fontSize: 16, fontWeight: FontWeight.w700)),
                                 const SizedBox(height: 2),
-                                Text(p.$3, style: const TextStyle(color: Color(0xFFD6F3F0), fontSize: 14, height: 1.4)),
+                                Text(p.$3, style: TextStyle(color: JanColors.onContrastSoft, fontSize: 14, height: 1.4)),
                               ],
                             ),
                           ),
@@ -188,7 +189,7 @@ class JanAuthHeader extends StatelessWidget {
         ),
         if (subtitle != null) ...[
           const SizedBox(height: 6),
-          Text(subtitle!, textAlign: TextAlign.center, style: const TextStyle(color: JanColors.muted, fontSize: 15, height: 1.4)),
+          Text(subtitle!, textAlign: TextAlign.center, style: TextStyle(color: JanColors.muted, fontSize: 15, height: 1.4)),
         ],
         const SizedBox(height: JanSpace.lg),
       ],
@@ -202,10 +203,10 @@ class JanButtonSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: 20,
       width: 20,
-      child: CircularProgressIndicator(strokeWidth: 2.4, color: JanColors.white),
+      child: CircularProgressIndicator(strokeWidth: 2.4, color: JanColors.onPrimary),
     );
   }
 }

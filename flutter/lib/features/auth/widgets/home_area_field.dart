@@ -212,7 +212,7 @@ class _HomeAreaFieldState extends State<HomeAreaField> {
         if (_error != null) ...[
           const SizedBox(height: JanSpace.sm),
           ErrorText(_error!),
-          const Text('You can also create the account without an area.', style: TextStyle(color: JanColors.slate)),
+          Text('You can also create the account without an area.', style: TextStyle(color: JanColors.slate)),
         ],
         if (_bodies.length > 1) ...[
           const SizedBox(height: JanSpace.sm),
@@ -243,10 +243,10 @@ class _HomeAreaFieldState extends State<HomeAreaField> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Is this your area?', style: TextStyle(color: JanColors.slate, fontWeight: FontWeight.w600)),
+          Text('Is this your area?', style: TextStyle(color: JanColors.slate, fontWeight: FontWeight.w600)),
           const SizedBox(height: JanSpace.xxs),
-          Text(body.label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
-          if (_district != null) Text(_districtLine, style: const TextStyle(color: JanColors.slate)),
+          Text(body.label, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
+          if (_district != null) Text(_districtLine, style: TextStyle(color: JanColors.slate)),
           if (_wards.isNotEmpty) ...[
             const SizedBox(height: JanSpace.sm),
             DropdownButtonFormField<WardRef>(
@@ -275,15 +275,15 @@ class _HomeAreaFieldState extends State<HomeAreaField> {
     return JanCard(
       child: Row(
         children: [
-          const Icon(Icons.location_on_rounded, color: JanColors.primary),
+          Icon(Icons.location_on_rounded, color: JanColors.primary),
           const SizedBox(width: JanSpace.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(body.label, style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
-                if (_ward != null) Text(_wardLabel(_ward!), style: const TextStyle(color: JanColors.slate)),
-                if (_district != null) Text(_districtLine, style: const TextStyle(color: JanColors.slate)),
+                Text(body.label, style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                if (_ward != null) Text(_wardLabel(_ward!), style: TextStyle(color: JanColors.slate)),
+                if (_district != null) Text(_districtLine, style: TextStyle(color: JanColors.slate)),
               ],
             ),
           ),

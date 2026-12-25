@@ -33,7 +33,7 @@ class _OnboardingPage {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const _pages = [
+  static List<_OnboardingPage> get _pages => [
     _OnboardingPage(
       Icons.add_a_photo_outlined,
       JanColors.primary,
@@ -45,7 +45,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       Icons.timeline_rounded,
       JanColors.teal,
       'Track Every Update',
-      'JanNet AI routes your report to the right department. Follow each step from '
+      'NagrikConnect routes your report to the right department. Follow each step from '
           'submission to resolution and get notified when the status changes.',
     ),
     _OnboardingPage(
@@ -179,7 +179,7 @@ class _PageBody extends StatelessWidget {
               Text(
                 page.body,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: JanColors.slate, fontSize: 16, height: 1.5),
+                style: TextStyle(color: JanColors.slate, fontSize: 16, height: 1.5),
               ),
             ],
           ),
