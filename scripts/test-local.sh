@@ -58,9 +58,10 @@ case "${1:-}" in
     echo "flutter/pubspec.lock updated - commit it with pubspec.yaml" ;;
   flutter)
     flutter_sdk
+    # flutter right-aligns the words, so "warning" starts at the beginning of the line and "info" does not
     # errors / warnings printed in full (infos only counted); then the tests, failures shown with their output
     docker run --rm -v "$ROOT/flutter":/src -w /src jn-flutter-sdk sh -c 'flutter pub get --enforce-lockfile >/dev/null &&
-      { flutter analyze --no-fatal-infos > /tmp/analyze.txt 2>&1; echo "analyze: $(grep -c " error •" /tmp/analyze.txt) errors, $(grep -c " warning •" /tmp/analyze.txt) warnings, $(grep -c " info •" /tmp/analyze.txt) infos"; grep " error •\| warning •" /tmp/analyze.txt; } ;
+      { flutter analyze --no-fatal-infos > /tmp/analyze.txt 2>&1; echo "analyze: $(grep -cE "^ *error •" /tmp/analyze.txt) errors, $(grep -cE "^ *warning •" /tmp/analyze.txt) warnings, $(grep -cE "^ *info •" /tmp/analyze.txt) infos"; grep -E "^ *(error|warning) •" /tmp/analyze.txt; } ;
       flutter test --reporter expanded > /tmp/test.txt 2>&1; tail -3 /tmp/test.txt; grep -B2 -A25 "\[E\]\|Error:" /tmp/test.txt | head -60' ;;
   ai)
     # pip downloads several hundred MB: a slow connection can break it, so try again (finished layers are kept)
