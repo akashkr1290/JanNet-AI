@@ -108,10 +108,12 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
     if (updated != null) _load(quiet: true);
   }
 
-  Future<void> _todayPdf() => _act(() async {
+  /// Opens the register as a page in the browser; the PDF is behind its
+  /// Download button.
+  Future<void> _todayRegister() => _act(() async {
         final url = await GateApi.instance.registerPdfUrl(DateTime.now());
         final opened = await openExternal(Uri.parse(url));
-        if (!opened) _toast(trs('Could not open the PDF. Try again.'));
+        if (!opened) _toast(trs('Could not open the register. Try again.'));
       });
 
   Future<void> _resolveSos(SosAlert alert) async {
@@ -228,9 +230,9 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
               spacing: JanSpace.xs,
               children: [
                 TextButton.icon(
-                  onPressed: _busy ? null : _todayPdf,
-                  icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: const Text("Today's PDF"),
+                  onPressed: _busy ? null : _todayRegister,
+                  icon: const Icon(Icons.menu_book_outlined),
+                  label: const Text('View today\'s register'),
                 ),
                 TextButton.icon(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlocklistScreen())),
