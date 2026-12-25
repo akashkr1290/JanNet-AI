@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 
 import 'core/app_preferences.dart';
+import 'core/auth/session_events.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/l10n/language_store.dart';
 import 'core/theme/jan_theme.dart';
@@ -8,10 +9,13 @@ import 'core/theme/jan_tokens.dart';
 import 'core/widgets/jan_logo.dart';
 import 'core/widgets/jan_surfaces.dart';
 import 'features/auth/auth_api.dart';
+import 'features/auth/auth_navigation.dart';
+import 'features/auth/screens/session_ended_screen.dart';
 import 'features/home_router.dart';
 import 'features/landing/landing_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/onboarding/onboarding_store.dart';
+import 'features/society/society_api.dart';
 import 'features/settings/screens/privacy_policy_screen.dart';
 import 'core/l10n/tr_text.dart';
 
@@ -27,16 +31,30 @@ class JannetApp extends StatefulWidget {
 }
 
 class _JannetAppState extends State<JannetApp> {
+  final _navigator = GlobalKey<NavigatorState>();
+
   @override
   void initState() {
     super.initState();
     AppStrings.currentLanguage.addListener(_languageChanged);
+    SessionEvents.instance.ended.addListener(_sessionEnded);
   }
 
   @override
   void dispose() {
     AppStrings.currentLanguage.removeListener(_languageChanged);
+    SessionEvents.instance.ended.removeListener(_sessionEnded);
     super.dispose();
+  }
+
+  /// The server ended this device's sign-in: say why, then offer to sign in.
+  void _sessionEnded() {
+    final navigator = _navigator.currentState;
+    if (navigator == null) return;
+    final reason = SessionEvents.instance.take();
+    if (reason == null) return;
+    SocietySession.instance.clear();
+    openAsOnlyPage(navigator, SessionEndedScreen(reason: reason));
   }
 
   /// A language change redraws every screen on the stack (also the ones built
@@ -66,6 +84,7 @@ class _JannetAppState extends State<JannetApp> {
       valueListenable: AppPreferences.highContrast,
       builder: (context, highContrast, _) => MaterialApp(
         title: 'JanNet AI',
+        navigatorKey: _navigator,
         debugShowCheckedModeBanner: false,
         // UI redesign: the JanNet AI design system (lib/core/theme). The
         // high-contrast setting keeps the same components with deeper

@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/jan_liquid.dart';
 import '../../../core/widgets/jan_shell.dart';
 import '../../assistant/assistant_screen.dart';
-import '../../auth/auth_api.dart';
-import '../../auth/screens/login_screen.dart';
+import '../../auth/auth_navigation.dart';
 import '../../dashboard/screens/government_dashboard_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
 import '../../reports/screens/period_report_screen.dart';
@@ -70,13 +69,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     });
   }
 
-  Future<void> _logout() async {
-    await AuthApi.instance.logout();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
-  }
+  Future<void> _logout() => confirmSignOut(context);
 
   @override
   Widget build(BuildContext context) {

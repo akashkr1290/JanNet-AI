@@ -10,7 +10,7 @@ import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../../auth/auth_api.dart';
-import '../../auth/screens/login_screen.dart';
+import '../../auth/auth_navigation.dart';
 import '../../notifications/notification_api.dart';
 import '../models/personal_settings.dart';
 import '../settings_api.dart';
@@ -168,10 +168,7 @@ class _PersonalSettingsScreenState extends State<PersonalSettingsScreen> {
       // The account is already erased; a failed local sign-out must not keep the user here.
     }
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
-    );
+    openSignIn(Navigator.of(context));
   }
 
   Future<void> _logoutFromAllDevices() async {
@@ -189,10 +186,7 @@ class _PersonalSettingsScreenState extends State<PersonalSettingsScreen> {
     if (confirmed != true) return;
     await AuthApi.instance.logoutAll();
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
-    );
+    openSignIn(Navigator.of(context));
   }
 
   // Shows the department too, e.g. "Department Head · Public Works".

@@ -15,7 +15,7 @@ import 'token_storage.dart';
   /// Deliberately no new pub dependency (no jwt_decoder package) - the
   /// access token's payload segment is just base64url(JSON), decodable with
   /// dart:convert alone, and JwtService (backend) already puts exactly
-  /// {userId, role} in every access token's claims (see its CLAIM_USER_ID/
+  /// {uid, role} in every access token's claims (see its CLAIM_USER_ID/
   /// CLAIM_ROLE constants).
 class Session {
   Session._();
@@ -27,7 +27,7 @@ class Session {
 
   Future<int?> get userId async {
     final claims = await _claims();
-    final raw = claims?['userId'];
+    final raw = claims?['uid']; // JwtService.CLAIM_USER_ID
     if (raw is int) return raw;
     if (raw is String) return int.tryParse(raw);
     return null;

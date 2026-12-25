@@ -7,6 +7,8 @@ import '../widgets/auth_layout.dart';
 import '../../../core/api/api_exception.dart';
 import '../../home_router.dart';
 import '../auth_api.dart';
+import '../auth_navigation.dart';
+import 'device_conflict_screen.dart';
 import 'forgot_password_screen.dart';
 import 'mfa_verification_screen.dart';
 import 'register_screen.dart';
@@ -37,7 +39,9 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   String? _error;
 
-  Future<void> _submit() async {
+  /// [takeOver]: the person chose to continue here although the account is
+  /// open on another device.
+  Future<void> _submit({bool takeOver = false}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -46,6 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final result = await AuthApi.instance.login(
         identifier: _identifierController.text.trim(),
         password: _passwordController.text,
+        takeOver: takeOver,
       );
       if (!mounted) return;
 
@@ -58,16 +63,26 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final home = await resolveHomeScreen();
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => home),
-      );
+      openAsOnlyPage(Navigator.of(context), home);
     } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.error == AuthApi.activeElsewhere && !takeOver) {
+        await _askAboutOtherDevice(e);
+        return;
+      }
       setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = 'Login failed: $e');
+      if (mounted) setState(() => _error = 'Login failed: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _askAboutOtherDevice(ApiException e) async {
+    final here = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => DeviceConflictScreen.fromDetails(e.details)),
+    );
+    if (here == true && mounted) await _submit(takeOver: true);
   }
 
   @override
@@ -81,6 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return JanAuthLayout(
+      showBackButton: Navigator.of(context).canPop(),
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

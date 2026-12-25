@@ -1,5 +1,6 @@
 import '../../core/api/api_client.dart';
 import '../../core/auth/token_storage.dart';
+import '../complaints/complaint_draft_service.dart';
 import '../society/society_api.dart';
 
 /// Result of [AuthApi.login]. Exactly one of two shapes per
@@ -27,6 +28,11 @@ class LoginResult {
 /// was needed (see PROJECT_INTEGRATION.md Section 6, Phase 17 entry).
 class AuthApi {
   AuthApi._();
+
+  /// Error code of a sign-in while the account is open on another device; the
+  /// details are the device name and when it was last used.
+  static const activeElsewhere = 'SESSION_ACTIVE_ELSEWHERE';
+
   static final AuthApi instance = AuthApi._();
 
   final _client = ApiClient.instance;
@@ -38,16 +44,16 @@ class AuthApi {
   /// failure - RegisterScreen only needs that before moving to OTP
   /// verification.
   ///
-  /// [wardId] comes from RegisterScreen's ward picker, which loads the
-  /// public GET /api/v1/public/wards list (post-UI gap fix). It stays
-  /// nullable - RegisterRequest.wardId has no @NotNull - so registration
-  /// still works if the ward list cannot be loaded.
+  /// [localBodyCode] (city, town or Gram Panchayat, LGD code) and [wardId]
+  /// come from HomeAreaField. Both are optional: many villages have no ward
+  /// list, and registration still works when the area could not be found.
   Future<void> register({
     required String fullName,
     required String mobileNumber,
     String? email,
     required String password,
     int? wardId,
+    int? localBodyCode,
     String otpChannel = 'SMS',
   }) async {
     await _client.post('/auth/register', body: {
@@ -55,6 +61,7 @@ class AuthApi {
       'mobileNumber': mobileNumber,
       if (email != null && email.isNotEmpty) 'email': email,
       'password': password,
+      if (localBodyCode != null) 'localBodyCode': localBodyCode,
       if (wardId != null) 'wardId': wardId,
       // Audit GAP-004: SMS (default) or EMAIL for the verification code.
       'otpChannel': otpChannel,
@@ -91,10 +98,15 @@ class AuthApi {
   /// [verifyMfa]. Phase 6's StateError-on-MFA behavior is removed - this
   /// is exactly the gap this phase closes (Admin/Super Admin could not
   /// previously log in through the app at all).
-  Future<LoginResult> login({required String identifier, required String password}) async {
+  ///
+  /// One account works on one device at a time: when it is open somewhere else
+  /// this throws an [ApiException] with [activeElsewhere] and the caller asks
+  /// first; [takeOver] true signs in here and signs that device out.
+  Future<LoginResult> login({required String identifier, required String password, bool takeOver = false}) async {
     final json = await _client.post('/auth/login', body: {
       'identifier': identifier,
       'password': password,
+      'takeOver': takeOver,
     }) as Map<String, dynamic>;
 
     if (json['mfaRequired'] == true) {
@@ -162,6 +174,9 @@ class AuthApi {
   /// depend on.
   Future<void> logout() async {
     final refreshToken = await _tokens.refreshToken;
+    // This device first: a request still running must not try to renew a
+    // sign-in that is being ended.
+    await _clearThisDevice();
     if (refreshToken != null) {
       try {
         await _client.post('/auth/logout', body: {'refreshToken': refreshToken});
@@ -169,8 +184,6 @@ class AuthApi {
         // Best-effort - see doc comment above.
       }
     }
-    await _tokens.clear();
-    await SocietySession.instance.forget();
   }
 
   /// POST /auth/logout-all (SRS 27.5 "logout everywhere" self-service
@@ -185,6 +198,13 @@ class AuthApi {
       // Best-effort, same reasoning as logout() above - a stale/expired
       // access token on this call must not block the local logout.
     }
+    await _clearThisDevice();
+  }
+
+  /// The next person on this device starts clean: no tokens, no society and no
+  /// half-filled report ("Save & Report Later" reports stay, for their owner only).
+  Future<void> _clearThisDevice() async {
+    await ComplaintDraftService.instance.clearUnlessSavedForLater();
     await _tokens.clear();
     await SocietySession.instance.forget();
   }

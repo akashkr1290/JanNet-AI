@@ -7,8 +7,7 @@ import '../../../core/widgets/jan_states.dart';
 import 'appeals_review_screen.dart';
 import 'location_check_screen.dart';
 
-import '../../auth/auth_api.dart';
-import '../../auth/screens/login_screen.dart';
+import '../../auth/auth_navigation.dart';
 import '../../dashboard/screens/government_dashboard_screen.dart';
 import '../../department/screens/department_performance_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
@@ -59,13 +58,7 @@ class _DepartmentHeadHomeScreenState extends State<DepartmentHeadHomeScreen> {
     _selfFuture = UserApi.instance.me();
   }
 
-  Future<void> _logout() async {
-    await AuthApi.instance.logout();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
-  }
+  Future<void> _logout() => confirmSignOut(context);
 
   /// JanNet Sahayak v2: the chat window for the department's work. "Open
   /// queue" in the chat comes back here and shows the department queue.

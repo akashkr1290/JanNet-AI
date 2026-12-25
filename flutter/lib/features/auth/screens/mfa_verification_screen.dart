@@ -7,6 +7,7 @@ import '../widgets/auth_layout.dart';
 import '../../../core/api/api_exception.dart';
 import '../../home_router.dart';
 import '../auth_api.dart';
+import '../auth_navigation.dart';
 import '../../../core/l10n/tr_text.dart';
 
 /// SRS 27.1 "multi-factor authentication for Admin and Super Admin
@@ -50,10 +51,7 @@ class _MfaVerificationScreenState extends State<MfaVerificationScreen> {
       if (!mounted) return;
       final home = await resolveHomeScreen();
       if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => home),
-        (route) => false,
-      );
+      openAsOnlyPage(Navigator.of(context), home);
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {

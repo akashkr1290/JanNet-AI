@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/api/upload_file.dart';
+import '../../core/auth/session.dart';
 import 'location/incident_location.dart';
 import 'location/location_policy.dart';
 import 'picked_photo.dart';
@@ -27,6 +28,9 @@ class ComplaintDraft {
   final DateTime savedAt;
   final PickedPhoto? photo;
 
+  /// Account that wrote it; null in drafts from before this was kept.
+  final int? userId;
+
   const ComplaintDraft({
     this.description,
     this.location = IncidentLocation.none,
@@ -34,6 +38,7 @@ class ComplaintDraft {
     this.savedForLater = false,
     required this.savedAt,
     this.photo,
+    this.userId,
   });
 
   bool get isEmpty => (description == null || description!.trim().isEmpty) && photo == null;
@@ -82,6 +87,7 @@ class ComplaintDraftService {
           stillThere: stillThere,
           savedForLater: savedForLater,
           savedAt: DateTime.now(),
+          userId: await Session.instance.userId,
         ),
       );
     } catch (_) {
@@ -123,6 +129,8 @@ class ComplaintDraftService {
         await clear();
         return null;
       }
+      // Someone else's saved report on a shared phone: not shown, not deleted.
+      if (draft.userId != null && draft.userId != await Session.instance.userId) return null;
       final photo = _decodePhoto(await _storage.read(key: _photoKey));
       return ComplaintDraft(
         description: draft.description,
@@ -131,6 +139,7 @@ class ComplaintDraftService {
         savedForLater: draft.savedForLater,
         savedAt: draft.savedAt,
         photo: photo,
+        userId: draft.userId,
       );
     } catch (_) {
       await clear();
@@ -170,6 +179,17 @@ class ComplaintDraftService {
     }
   }
 
+  /// Sign-out: a half-filled report goes; one kept with "Save & Report Later" stays.
+  Future<void> clearUnlessSavedForLater() async {
+    try {
+      final raw = await _storage.read(key: _key);
+      final draft = raw == null ? null : decodeDraft(raw, now: DateTime.now());
+      if (draft == null || !draft.savedForLater) await clear();
+    } catch (_) {
+      // Best-effort: signing out must not fail because of a draft.
+    }
+  }
+
   Future<void> clear() async {
     try {
       await _storage.delete(key: _key);
@@ -185,6 +205,7 @@ class ComplaintDraftService {
     required bool stillThere,
     required bool savedForLater,
     required DateTime savedAt,
+    int? userId,
   }) =>
       jsonEncode({
         'description': description,
@@ -192,6 +213,7 @@ class ComplaintDraftService {
         'stillThere': stillThere,
         'savedForLater': savedForLater,
         'savedAt': savedAt.toUtc().toIso8601String(),
+        if (userId != null) 'userId': userId,
       });
 
   /// Null when unreadable or expired (24 h, or 30 days for "Save & Report Later").
@@ -210,6 +232,7 @@ class ComplaintDraftService {
         stillThere: json['stillThere'] == true,
         savedForLater: savedForLater,
         savedAt: savedAt,
+        userId: json['userId'] as int?,
       );
     } catch (_) {
       return null;

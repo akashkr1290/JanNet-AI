@@ -10,7 +10,7 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../../../core/api/api_exception.dart';
 import '../auth_api.dart';
-import 'login_screen.dart';
+import '../auth_navigation.dart';
 import '../../../core/l10n/tr_text.dart';
 
 /// SRS Screen 16.1 OTP input + "Resend OTP" link, split out as its own
@@ -97,10 +97,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           content: Text(widget._byEmail
               ? 'Email address verified. Please sign in.'
               : 'Mobile number verified. Please sign in.')));
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
+      openSignIn(Navigator.of(context));
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {

@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/jan_shell.dart';
-import '../../auth/auth_api.dart';
-import '../../auth/screens/login_screen.dart';
+import '../../auth/auth_navigation.dart';
 import '../../notifications/screens/notifications_screen.dart';
 import '../../settings/screens/personal_settings_screen.dart';
 import 'appeals_review_screen.dart';
@@ -29,11 +28,7 @@ class VerificationHomeScreen extends StatefulWidget {
 class _VerificationHomeScreenState extends State<VerificationHomeScreen> {
   int _tab = 0;
 
-  Future<void> _logout() async {
-    await AuthApi.instance.logout();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
-  }
+  Future<void> _logout() => confirmSignOut(context);
 
   @override
   Widget build(BuildContext context) {

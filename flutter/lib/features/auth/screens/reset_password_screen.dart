@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../../../core/mobile_number.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_form_widgets.dart';
@@ -7,7 +8,7 @@ import '../../../core/widgets/jan_surfaces.dart';
 import '../widgets/auth_layout.dart';
 import '../../../core/api/api_exception.dart';
 import '../auth_api.dart';
-import 'login_screen.dart';
+import '../auth_navigation.dart';
 import '../../../core/l10n/tr_text.dart';
 
 /// SRS 15.2 business rule "password reset via OTP" - Phase 17. Mobile
@@ -56,10 +57,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Password reset. Please sign in.')));
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
+      openSignIn(Navigator.of(context));
     } on ApiException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
@@ -98,6 +96,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             TextFormField(
               controller: _mobileController,
               keyboardType: TextInputType.phone,
+              inputFormatters: mobileNumberInput,
               decoration: const InputDecoration(prefixIcon: Icon(Icons.phone_iphone_rounded), prefixText: '+91  '),
               validator: (v) =>
                   (v == null || !RegExp(r'^[6-9]\d{9}$').hasMatch(v.trim())) ? 'Enter a valid mobile number' : null,

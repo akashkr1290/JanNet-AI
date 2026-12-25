@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/jan_liquid.dart';
 import '../../../core/widgets/jan_shell.dart';
 import '../../assistant/assistant_screen.dart';
-import '../../auth/auth_api.dart';
-import '../../auth/screens/login_screen.dart';
+import '../../auth/auth_navigation.dart';
 import '../../dashboard/screens/officer_dashboard_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
 import '../../settings/screens/personal_settings_screen.dart';
@@ -25,13 +24,7 @@ class OfficerHomeScreen extends StatefulWidget {
 class _OfficerHomeScreenState extends State<OfficerHomeScreen> {
   int _tab = 0;
 
-  Future<void> _logout() async {
-    await AuthApi.instance.logout();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
-  }
+  Future<void> _logout() => confirmSignOut(context);
 
   /// JanNet Sahayak v2: the chat window for the officer's own work. "Open
   /// queue" in the chat comes back here and shows the Queue tab.

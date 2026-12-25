@@ -5,8 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/auth/session.dart';
 import '../../core/platform_status.dart';
-import 'complaint_draft_service.dart';
 import 'complaints_api.dart';
 import 'picked_photo.dart';
 
@@ -56,6 +56,7 @@ class PendingSubmissionSync with WidgetsBindingObserver {
         'description': description,
         'locationFields': locationFields,
         'queuedAt': DateTime.now().toIso8601String(),
+        'userId': await Session.instance.userId,
       }),
     );
   }
@@ -104,6 +105,9 @@ class PendingSubmissionSync with WidgetsBindingObserver {
       final raw = await _storage.read(key: _key);
       if (raw == null) return;
       final p = jsonDecode(raw) as Map<String, dynamic>;
+      // Sent only from the account that wrote it (null: queued by an older version).
+      final owner = p['userId'];
+      if (owner != null && owner != await Session.instance.userId) return;
       // Post-UI gap fix: re-read the queued photo as bytes (no dart:io) so
       // the upload carries its real content type. Only Android ever queues
       // (Web has no durable file path), so null here means the file is gone.
@@ -121,7 +125,6 @@ class PendingSubmissionSync with WidgetsBindingObserver {
           locationFields: locationFieldsOf(p),
         );
         await _storage.delete(key: _key);
-        await ComplaintDraftService.instance.clear();
         messages.value = 'Your saved complaint was uploaded: ${complaint.referenceNumber}';
       } on ApiException catch (e) {
         // Audit GAP-037: a maintenance-window refusal (503 MAINTENANCE) is

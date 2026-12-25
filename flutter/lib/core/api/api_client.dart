@@ -4,10 +4,22 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
 
+import '../auth/session_events.dart';
 import '../auth/token_storage.dart';
 import 'api_config.dart';
 import 'api_exception.dart';
 import 'upload_file.dart';
+
+/// What came of renewing the access token.
+enum _Renewal {
+  done,
+
+  /// The server ended the sign-in, or there is none.
+  refused,
+
+  /// No connection or a busy server: the sign-in is still good, try again later.
+  unavailable,
+}
 
 /// Shared HTTP client for every feature (Auth, Complaints, ...): attaches
 /// the Bearer access token, retries exactly once after a transparent
@@ -182,9 +194,13 @@ class ApiClient {
     }
 
     if (response.statusCode == 401 && !isRetry) {
-      final refreshed = await _tryRefresh();
-      if (refreshed) {
-        return _sendForResponse(call, isRetry: true);
+      switch (await _tryRefresh()) {
+        case _Renewal.done:
+          return _sendForResponse(call, isRetry: true);
+        case _Renewal.unavailable:
+          throw ApiException.network();
+        case _Renewal.refused:
+          break; // report the 401 below
       }
     }
 
@@ -209,9 +225,9 @@ class ApiClient {
   /// out). When several requests hit 401 together (typical after the access
   /// token expires on a dashboard that loads in parallel) they must all await
   /// ONE /auth/refresh call instead of each sending the same refresh token.
-  Future<bool>? _refreshInFlight;
+  Future<_Renewal>? _refreshInFlight;
 
-  Future<bool> _tryRefresh() {
+  Future<_Renewal> _tryRefresh() {
     final inFlight = _refreshInFlight;
     if (inFlight != null) return inFlight;
     final refresh = _refreshOnce();
@@ -223,27 +239,40 @@ class ApiClient {
     return refresh;
   }
 
-  Future<bool> _refreshOnce() async {
+  /// Only a clear refusal (401, 403 or 423) signs this device out. A lost
+  /// connection, a rate limit or a server error never does.
+  Future<_Renewal> _refreshOnce() async {
     final refreshToken = await _tokens.refreshToken;
-    if (refreshToken == null) return false;
+    if (refreshToken == null) return _Renewal.refused;
     try {
       final response = await _http.post(
         _uri('/auth/refresh'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'refreshToken': refreshToken}),
       );
-      if (response.statusCode != 200) {
+      if (const [401, 403, 423].contains(response.statusCode)) {
         await _tokens.clear();
-        return false;
+        SessionEvents.instance.report(
+            _errorCode(response) == 'SESSION_REPLACED' ? SessionEnd.openedElsewhere : SessionEnd.expired);
+        return _Renewal.refused;
       }
+      if (response.statusCode != 200) return _Renewal.unavailable;
       final json = jsonDecode(response.body) as Map<String, dynamic>;
       await _tokens.saveTokens(
         accessToken: json['accessToken'] as String,
         refreshToken: json['refreshToken'] as String,
       );
-      return true;
+      return _Renewal.done;
     } catch (_) {
-      return false;
+      return _Renewal.unavailable;
+    }
+  }
+
+  static String? _errorCode(http.Response response) {
+    try {
+      return (jsonDecode(response.body) as Map<String, dynamic>)['error'] as String?;
+    } catch (_) {
+      return null;
     }
   }
 }
