@@ -22,6 +22,7 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Collection
 
 from app.config import get_settings
 from app.schemas.society import CategorySource, SocietyCategory, SocietyCategorizeResponse
@@ -30,6 +31,25 @@ from app.services.gemini_service import _sniff_mime_type, http_timeout_ms, is_tr
 logger = logging.getLogger(__name__)
 
 CATEGORY_CODES = tuple(c.value for c in SocietyCategory)
+OTHER = SocietyCategory.OTHER.value
+
+# Names of the built-in categories. A society can rename them, and add its own.
+DEFAULT_NAMES: dict[str, str] = {
+    "PLUMBING": "Plumbing", "ELECTRICAL": "Electrical", "LIFT": "Lift", "CLEANING": "Cleaning",
+    "SECURITY": "Security", "PARKING": "Parking", "WATER": "Water supply", "OTHER": "Other",
+}
+
+# What the built-in categories cover, for Gemini.
+HINTS: dict[str, str] = {
+    "PLUMBING": "taps, pipes, drains, toilets, leaks",
+    "ELECTRICAL": "lights, switches, wiring, power",
+    "LIFT": "lifts",
+    "CLEANING": "garbage, dirt, smell, pests",
+    "SECURITY": "guards, theft, strangers, gates",
+    "PARKING": "vehicles and parking",
+    "WATER": "no water, low pressure, tank or motor",
+    "OTHER": "anything else",
+}
 
 # Lower-case keywords per category. Hindi words are in Devanagari; Hinglish in
 # Latin letters. Kept short on purpose: this is only the fallback.
@@ -67,12 +87,27 @@ KEYWORD_STRONG = 0.70
 KEYWORD_WEAK = 0.45
 
 
-def keyword_guess(description: str) -> tuple[str, float]:
+def _is_built_in(code: str, name: str) -> bool:
+    """A built-in category that still means what it says (not renamed)."""
+    return DEFAULT_NAMES.get(code) == name
+
+
+def _name_words(name: str) -> tuple[str, ...]:
+    """Words of a society's own category name to look for ("Pest control" -> pest, control)."""
+    words = [w for w in re.split(r"[\s&/,.\-]+", name.lower()) if w]
+    return tuple(words) if len(words) == 1 else tuple(w for w in words if len(w) > 3)
+
+
+def keyword_guess(description: str, names: dict[str, str] | None = None) -> tuple[str, float]:
     """Best guess from keywords: (category, confidence). OTHER/0.0 when nothing matches
     or two categories tie."""
     text = (description or "").lower()
+    names = names or DEFAULT_NAMES
     hits: dict[str, int] = {}
-    for code, words in KEYWORDS.items():
+    for code, name in names.items():
+        if code == OTHER:
+            continue
+        words = KEYWORDS.get(code, ()) if _is_built_in(code, name) else _name_words(name)
         count = 0
         for w in words:
             if _contains_word(text, w):
@@ -98,7 +133,14 @@ def _contains_word(text: str, word: str) -> bool:
     return re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", text) is not None
 
 
-def build_prompt(description: str, location_type: str | None, with_photo: bool) -> str:
+def build_prompt(
+    description: str, location_type: str | None, with_photo: bool, names: dict[str, str] | None = None
+) -> str:
+    names = names or DEFAULT_NAMES
+    meanings = [
+        f"{code} = {HINTS[code] if _is_built_in(code, name) else ' '.join(name.split())}."
+        for code, name in names.items()
+    ]
     where = {"FLAT": "inside the resident's own flat", "COMMON": "in a common area of the society"}.get(
         location_type or "", "somewhere in the society")
     return "\n".join([
@@ -107,11 +149,9 @@ def build_prompt(description: str, location_type: str | None, with_photo: bool) 
         "The resident wrote (any language, keep their meaning):",
         f"\"\"\"{description}\"\"\"",
         "A photo is attached." if with_photo else "No photo was sent.",
-        "Pick the ONE team that should fix it. Allowed categories: " + ", ".join(CATEGORY_CODES) + ".",
-        "PLUMBING = taps, pipes, drains, toilets, leaks. ELECTRICAL = lights, switches, wiring, power. "
-        "LIFT = lifts. CLEANING = garbage, dirt, smell, pests. SECURITY = guards, theft, strangers, gates. "
-        "PARKING = vehicles and parking. WATER = no water, low pressure, tank or motor. "
-        "OTHER = anything else.",
+        "Pick the ONE team that should fix it. Allowed categories: " + ", ".join(names) + ".",
+        " ".join(meanings),
+        "Use OTHER only when no other category fits.",
         "Give your confidence from 0 to 1. Use a low number when the text is unclear.",
         "Write a short English summary (at most 15 words) for the maintenance team. "
         "Do not include names, phone numbers or flat numbers.",
@@ -119,7 +159,9 @@ def build_prompt(description: str, location_type: str | None, with_photo: bool) 
     ])
 
 
-def parse_reply(text: str) -> tuple[str | None, float | None, str | None]:
+def parse_reply(
+    text: str, codes: Collection[str] = CATEGORY_CODES
+) -> tuple[str | None, float | None, str | None]:
     """(category, confidence, summary) from Gemini's JSON reply; Nones when unusable.
     Only an exact allowed category is accepted; confidence is clamped to 0..1."""
     if not text:
@@ -141,7 +183,7 @@ def parse_reply(text: str) -> tuple[str | None, float | None, str | None]:
         return None, None, None
     category = data.get("category")
     category = category.strip().upper() if isinstance(category, str) else None
-    if category not in CATEGORY_CODES:
+    if category not in codes:
         category = None
     confidence = data.get("confidence")
     if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
@@ -154,9 +196,11 @@ def parse_reply(text: str) -> tuple[str | None, float | None, str | None]:
 
 
 async def categorize(
-    description: str, location_type: str | None, image_bytes: bytes | None
+    description: str, location_type: str | None, image_bytes: bytes | None, names: dict[str, str] | None = None
 ) -> SocietyCategorizeResponse:
+    """[names]: this society's categories, code to name; the built-in ones when missing."""
     settings = get_settings()
+    names = {**names, OTHER: names.get(OTHER, DEFAULT_NAMES[OTHER])} if names else DEFAULT_NAMES
     threshold = settings.society_category_min_confidence
     fallback_reason: str | None = None
 
@@ -166,12 +210,12 @@ async def categorize(
         photo = image_bytes if settings.society_send_photos_to_gemini else None
         try:
             category, confidence, summary = await asyncio.wait_for(
-                _call_with_retry(description, location_type, photo),
+                _call_with_retry(description, location_type, photo, names),
                 timeout=settings.gemini_timeout_seconds,
             )
             if category is not None and confidence is not None:
                 return SocietyCategorizeResponse(
-                    category=SocietyCategory(category),
+                    category=category,
                     confidence=round(confidence, 3),
                     needs_review=confidence < threshold,
                     summary=summary,
@@ -185,9 +229,9 @@ async def categorize(
                            type(exc).__name__, redact_secret(str(exc), settings.gemini_api_key))
             fallback_reason = f"api_error: {type(exc).__name__}"
 
-    code, confidence = keyword_guess(description)
+    code, confidence = keyword_guess(description, names)
     return SocietyCategorizeResponse(
-        category=SocietyCategory(code),
+        category=code,
         confidence=confidence,
         needs_review=confidence < threshold,
         summary=None,
@@ -196,12 +240,14 @@ async def categorize(
     )
 
 
-async def _call_with_retry(description: str, location_type: str | None, photo: bytes | None):
+async def _call_with_retry(
+    description: str, location_type: str | None, photo: bytes | None, names: dict[str, str]
+):
     settings = get_settings()
     attempts = max(0, settings.gemini_max_retries) + 1
     for attempt in range(1, attempts + 1):
         try:
-            return await _call_gemini(description, location_type, photo)
+            return await _call_gemini(description, location_type, photo, names)
         except Exception as exc:
             if attempt >= attempts or not is_transient(exc):
                 raise
@@ -209,7 +255,9 @@ async def _call_with_retry(description: str, location_type: str | None, photo: b
     raise RuntimeError("unreachable")
 
 
-async def _call_gemini(description: str, location_type: str | None, photo: bytes | None):
+async def _call_gemini(
+    description: str, location_type: str | None, photo: bytes | None, names: dict[str, str]
+):
     """Real Gemini call (google-genai SDK, same model and deadline settings as
     the civic photo check). Tests replace this function."""
     settings = get_settings()
@@ -223,7 +271,7 @@ async def _call_gemini(description: str, location_type: str | None, photo: bytes
     contents = []
     if photo:
         contents.append(types.Part.from_bytes(data=photo, mime_type=_sniff_mime_type(photo)))
-    contents.append(build_prompt(description, location_type, photo is not None))
+    contents.append(build_prompt(description, location_type, photo is not None, names))
     response = await client.aio.models.generate_content(
         model=settings.gemini_model_name,
         contents=contents,
@@ -232,4 +280,4 @@ async def _call_gemini(description: str, location_type: str | None, photo: bytes
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         ),
     )
-    return parse_reply((getattr(response, "text", None) or "").strip())
+    return parse_reply((getattr(response, "text", None) or "").strip(), names)

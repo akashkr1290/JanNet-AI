@@ -4,7 +4,9 @@ Request/response schemas for POST /api/v1/ai/society/categorize
 
 `SocietyCategory` mirrors the `helpdesk_categories.code` values seeded by
 database/society-migrations/V2__helpdesk.sql, value for value, so the
-backend can store the answer without a translation table.
+backend can store the answer without a translation table. A society can add,
+rename and remove categories, so the backend sends its own list with every
+request and the answer is one of those codes.
 """
 from __future__ import annotations
 
@@ -29,6 +31,11 @@ class CategorySource(str, Enum):
     KEYWORDS = "KEYWORDS"
 
 
+class SocietyCategoryOption(BaseModel):
+    code: str = Field(..., pattern="^[A-Z][A-Z0-9_]{0,29}$")
+    name: str = Field(..., min_length=1, max_length=60)
+
+
 class SocietyCategorizeRequest(BaseModel):
     description: str = Field(
         ..., min_length=1, max_length=2000,
@@ -42,10 +49,14 @@ class SocietyCategorizeRequest(BaseModel):
         default=None,
         description="Optional first photo (JPEG/PNG/WebP), base64; a data: prefix is accepted.",
     )
+    categories: list[SocietyCategoryOption] | None = Field(
+        default=None, max_length=50,
+        description="The categories of this society; the built-in ones when missing.",
+    )
 
 
 class SocietyCategorizeResponse(BaseModel):
-    category: SocietyCategory
+    category: str = Field(..., description="One of the codes that were sent, or OTHER.")
     confidence: float = Field(..., ge=0.0, le=1.0)
     needs_review: bool = Field(
         ..., description="True when the maintenance team must pick the category by hand.",

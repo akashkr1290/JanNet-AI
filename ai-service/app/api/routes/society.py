@@ -36,7 +36,8 @@ router = APIRouter(prefix="/api/v1/ai/society", tags=["society"])
 )
 async def categorize_complaint(request: SocietyCategorizeRequest) -> SocietyCategorizeResponse:
     image_bytes = await fetch_image_bytes(None, request.image_base64) if request.image_base64 else None
-    return await categorize(request.description, request.location_type, image_bytes)
+    names = {c.code: c.name for c in request.categories} if request.categories else None
+    return await categorize(request.description, request.location_type, image_bytes, names)
 
 
 @router.post(
