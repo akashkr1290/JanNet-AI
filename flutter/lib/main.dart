@@ -17,6 +17,8 @@ import 'features/home_router.dart';
 import 'features/landing/landing_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/onboarding/onboarding_store.dart';
+import 'features/society/invitation_api.dart';
+import 'features/society/invitation_screen.dart';
 import 'features/society/society_api.dart';
 import 'features/settings/screens/privacy_policy_screen.dart';
 import 'core/l10n/tr_text.dart';
@@ -124,6 +126,13 @@ class _JannetAppState extends State<JannetApp> with WidgetsBindingObserver {
         routes: {
           '/privacy': (_) => const PrivacyPolicyScreen(),
           '/terms': (_) => const TermsOfUseScreen(),
+        },
+        // Staff invitation links: /#/join/XXXX-XXXX-XXXX.
+        onGenerateRoute: (settings) {
+          final code = InvitationCode.fromRoute(settings.name);
+          return code == null
+              ? null
+              : MaterialPageRoute(settings: settings, builder: (_) => InvitationScreen(code: code));
         },
       ),
     );

@@ -7,9 +7,11 @@ import 'screens/login_screen.dart';
 
 /// Opens [screen] as the only page, so Back can never return to the pages of
 /// the previous state (the landing page behind a signed-in home, or a
-/// signed-in page behind the sign-in form).
-void openAsOnlyPage(NavigatorState navigator, Widget screen) =>
-    navigator.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => screen), (_) => false);
+/// signed-in page behind the sign-in form). In a browser the address becomes
+/// the plain one again, so a reload does not reopen an invitation link.
+void openAsOnlyPage(NavigatorState navigator, Widget screen) => navigator.pushAndRemoveUntil(
+    MaterialPageRoute(settings: const RouteSettings(name: Navigator.defaultRouteName), builder: (_) => screen),
+    (_) => false);
 
 /// The sign-in form over the landing page: Back from it goes one step back.
 void openSignIn(NavigatorState navigator) {

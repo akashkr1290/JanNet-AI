@@ -8,6 +8,7 @@ import '../../core/theme/jan_tokens.dart';
 import '../../core/widgets/error_text.dart';
 import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
+import 'invitation_screen.dart';
 import 'proof_widgets.dart';
 import 'society_api.dart';
 
@@ -232,6 +233,14 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
                 ),
               ),
           ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => InvitationCodeDialog.open(context),
+              icon: const Icon(Icons.badge_outlined),
+              label: const Text('I am staff and have an invitation'),
+            ),
+          ),
           const JanSectionHeader(title: '1. Find your society'),
           TextField(
             controller: _societyQuery,

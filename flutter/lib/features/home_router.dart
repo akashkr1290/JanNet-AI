@@ -8,6 +8,7 @@ import 'complaints/screens/department_head_home_screen.dart';
 import 'complaints/screens/officer_home_screen.dart';
 import 'complaints/screens/verification_home_screen.dart';
 import 'settings/settings_api.dart';
+import 'society/invitation_screen.dart';
 import 'society/mode_picker_screen.dart';
 import 'society/mode_switch.dart';
 import 'society/society_api.dart';
@@ -42,6 +43,13 @@ import 'society/society_home_screen.dart';
 /// distinct shell rather than a shared screen branching internally.
 Future<Widget> resolveHomeScreen() async {
   _loadPreferences();
+  // Signed in for a staff invitation: back to it first.
+  try {
+    final invitation = await SocietySession.instance.pendingInvitation;
+    if (invitation != null) return InvitationScreen(code: invitation);
+  } catch (_) {
+    // Storage cannot be read: the link still works.
+  }
   final role = await Session.instance.role;
   if (role == 'ADMIN' || role == 'SUPER_ADMIN') return const AdminHomeScreen();
   if (role == 'DEPARTMENT_HEAD') return const DepartmentHeadHomeScreen();
