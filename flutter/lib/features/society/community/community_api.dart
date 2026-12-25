@@ -7,11 +7,16 @@ class PostKind {
   static const post = 'POST';
   static const poll = 'POLL';
   static const notice = 'NOTICE';
+  static const event = 'EVENT';
+
+  /// Only the Society Admin makes these.
+  static const official = [notice, event];
 
   /// English label; the Text widget translates it.
   static String label(String kind) => switch (kind) {
         poll => 'Poll',
         notice => 'Notice',
+        event => 'Event',
         _ => 'Post',
       };
 }
@@ -47,6 +52,13 @@ class CommunityPost {
   final List<PollOption> options;
   final int totalVotes;
   final int? myOptionId;
+
+  /// Only for an event: when, where, how many come, and whether I do.
+  final DateTime? eventAt;
+  final String? eventPlace;
+  final int coming;
+  final bool iCome;
+  final bool eventOpen;
   final int commentCount;
   final bool mine;
   final bool canDelete;
@@ -69,6 +81,11 @@ class CommunityPost {
     this.options = const [],
     this.totalVotes = 0,
     this.myOptionId,
+    this.eventAt,
+    this.eventPlace,
+    this.coming = 0,
+    this.iCome = false,
+    this.eventOpen = false,
     this.commentCount = 0,
     this.mine = false,
     this.canDelete = false,
@@ -94,6 +111,11 @@ class CommunityPost {
             .toList(),
         totalVotes: (json['totalVotes'] as num?)?.toInt() ?? 0,
         myOptionId: (json['myOptionId'] as num?)?.toInt(),
+        eventAt: parseApiTimestamp(json['eventAt']),
+        eventPlace: json['eventPlace'] as String?,
+        coming: (json['coming'] as num?)?.toInt() ?? 0,
+        iCome: json['iCome'] == true,
+        eventOpen: json['eventOpen'] == true,
         commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
         mine: json['mine'] == true,
         canDelete: json['canDelete'] == true,
@@ -166,6 +188,18 @@ class ReviewList {
   int get count => posts.length + comments.length;
 }
 
+/// What the Society Admin decided for the board.
+class BoardSettings {
+  final bool approveEveryPost;
+  final bool residentPolls;
+  const BoardSettings({this.approveEveryPost = false, this.residentPolls = true});
+
+  factory BoardSettings.fromJson(Map<String, dynamic> json) =>
+      BoardSettings(approveEveryPost: json['approveEveryPost'] == true, residentPolls: json['residentPolls'] != false);
+
+  Map<String, dynamic> toJson() => {'approveEveryPost': approveEveryPost, 'residentPolls': residentPolls};
+}
+
 class CommunityApi {
   CommunityApi._();
   static final CommunityApi instance = CommunityApi._();
@@ -185,21 +219,32 @@ class CommunityApi {
   Future<PostDetail> detail(String postId) async => PostDetail.fromJson(
       await _society.inSociety((t) => _api.get('$_base/posts/$postId', bearer: t)) as Map<String, dynamic>);
 
-  /// closesAt is sent as UTC wall-clock time without an offset, which is how the backend stores times.
+  Future<BoardSettings> settings() async => BoardSettings.fromJson(
+      await _society.inSociety((t) => _api.get('$_base/settings', bearer: t)) as Map<String, dynamic>);
+
+  Future<BoardSettings> saveSettings(BoardSettings settings) async => BoardSettings.fromJson(await _society
+      .inSociety((t) => _api.put('$_base/settings', bearer: t, body: settings.toJson())) as Map<String, dynamic>);
+
+  /// closesAt and eventAt are sent as UTC wall-clock time without an offset, which is how the backend stores times.
   Future<CommunityPost> create({required String kind, String? title, String? body, List<String>? options,
-          DateTime? closesAt}) async =>
+          DateTime? closesAt, DateTime? eventAt, String? eventPlace}) async =>
       _post(await _society.inSociety((t) => _api.post('$_base/posts', bearer: t, body: {
             'kind': kind,
             if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
             if (body != null && body.trim().isNotEmpty) 'body': body.trim(),
             if (options != null) 'options': options.map((o) => o.trim()).where((o) => o.isNotEmpty).toList(),
             if (closesAt != null) 'closesAt': utcWallClock(closesAt),
+            if (eventAt != null) 'eventAt': utcWallClock(eventAt),
+            if (eventPlace != null && eventPlace.trim().isNotEmpty) 'eventPlace': eventPlace.trim(),
           })));
 
   Future<void> delete(String postId) async => _society.inSociety((t) => _api.delete('$_base/posts/$postId', bearer: t));
 
   Future<CommunityPost> vote(String postId, int optionId) async => _post(await _society
       .inSociety((t) => _api.post('$_base/posts/$postId/vote', bearer: t, body: {'optionId': optionId})));
+
+  Future<CommunityPost> setComing(String postId, bool coming) async => _post(await _society
+      .inSociety((t) => _api.post('$_base/posts/$postId/coming', bearer: t, body: {'coming': coming})));
 
   Future<CommunityComment> comment(String postId, String body) async => CommunityComment.fromJson(await _society
       .inSociety((t) => _api.post('$_base/posts/$postId/comments', bearer: t, body: {'body': body.trim()}))

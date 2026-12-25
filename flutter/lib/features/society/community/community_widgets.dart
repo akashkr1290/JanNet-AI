@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_surfaces.dart';
+import '../gate/gate_widgets.dart';
 import 'community_api.dart';
 
 /// "2 h ago", "Yesterday", "5 Dec".
@@ -17,12 +18,22 @@ String agoLabel(DateTime? time, {DateTime? now}) {
   return '${time.day}/${time.month}';
 }
 
-/// One post, notice or poll on the board (Figma "Resident: Community board").
+/// "13/1/2027, 07:00 PM"
+String eventTime(DateTime time) {
+  final t = time.toLocal();
+  return '${t.day}/${t.month}/${t.year}, ${clockTime(t)}';
+}
+
+/// One post, notice, poll or event on the board (Figma "Resident: Community board").
 class PostCard extends StatelessWidget {
   final CommunityPost post;
   final VoidCallback? onTap;
   final ValueChanged<int>? onVote;
-  const PostCard({super.key, required this.post, this.onTap, this.onVote});
+  final ValueChanged<bool>? onComing;
+
+  /// Buttons under the post (the review list).
+  final Widget? actions;
+  const PostCard({super.key, required this.post, this.onTap, this.onVote, this.onComing, this.actions});
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +41,7 @@ class PostCard extends StatelessWidget {
     final (Color bg, Color fg) = switch (p.kind) {
       PostKind.notice => (JanColors.primaryLight, JanColors.primary),
       PostKind.poll => (JanColors.amberLight, JanColors.amberDark),
+      PostKind.event => (JanColors.tealLight, JanColors.teal),
       _ => (JanColors.surfaceAlt, JanColors.muted),
     };
     return Padding(
@@ -74,7 +86,7 @@ class PostCard extends StatelessWidget {
                 child: Text(
                   p.mine
                       ? trs('Waiting for the Society Admin. Only you can see it now.')
-                      : (p.moderationNote ?? trs('Waiting for review')),
+                      : trs(p.moderationNote ?? 'Waiting for review'),
                   style: TextStyle(fontSize: 12.5, color: JanColors.amberDark),
                 ),
               ),
@@ -82,6 +94,11 @@ class PostCard extends StatelessWidget {
             if (p.title != null) ...[
               const SizedBox(height: 6),
               Text(p.title!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
+            ],
+            if (p.eventAt != null) ...[
+              const SizedBox(height: 4),
+              Text([eventTime(p.eventAt!), if (p.eventPlace != null) p.eventPlace!].join('  |  '),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: JanColors.ink)),
             ],
             if (p.body.isNotEmpty) ...[
               const SizedBox(height: 4),
@@ -94,7 +111,34 @@ class PostCard extends StatelessWidget {
               Text(trs('{0} votes').replaceAll('{0}', '${p.totalVotes}'),
                   style: TextStyle(fontSize: 12, color: JanColors.muted)),
             ],
-            if (p.kind != PostKind.poll || p.commentCount > 0) ...[
+            if (p.eventAt != null) ...[
+              const SizedBox(height: JanSpace.xs),
+              Wrap(
+                spacing: JanSpace.sm,
+                runSpacing: JanSpace.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (p.eventOpen && onComing != null)
+                    p.iCome
+                        ? FilledButton.icon(
+                            onPressed: () => onComing!(false),
+                            icon: const Icon(Icons.check_rounded),
+                            label: const Text('I will come'),
+                          )
+                        : OutlinedButton(onPressed: () => onComing!(true), child: const Text('I will come')),
+                  Text(
+                    p.coming == 1
+                        ? trs('1 person is coming')
+                        : trs('{0} people are coming').replaceAll('{0}', '${p.coming}'),
+                    style: TextStyle(fontSize: 13, color: JanColors.muted),
+                  ),
+                ],
+              ),
+            ],
+            if (actions != null) ...[
+              const SizedBox(height: JanSpace.sm),
+              actions!,
+            ] else if (p.kind != PostKind.poll || p.commentCount > 0) ...[
               const SizedBox(height: 6),
               Row(
                 children: [

@@ -116,6 +116,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             onVote: (o) => _act(() async {
               await CommunityApi.instance.vote(p.postId, o);
             }),
+            onComing: (coming) => _act(() => CommunityApi.instance.setComing(p.postId, coming)),
           ),
           Wrap(
             spacing: JanSpace.xs,
