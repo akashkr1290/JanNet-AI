@@ -105,7 +105,7 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
               }
               final entries = snapshot.data!;
               if (entries.isEmpty) {
-                return const JanEmptyState(
+                return JanEmptyState(
                   icon: Icons.manage_search_rounded,
                   title: 'No entries',
                   message: 'No audit log entries match these filters.',
@@ -135,8 +135,8 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
             Container(
               width: 36,
               height: 36,
-              decoration: const BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
-              child: const Icon(Icons.history_rounded, size: 20, color: JanColors.primary),
+              decoration: BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
+              child: Icon(Icons.history_rounded, size: 20, color: JanColors.primary),
             ),
             const SizedBox(width: JanSpace.sm),
             Expanded(
@@ -144,21 +144,21 @@ class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(entry.actionType,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: JanColors.navy)),
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: JanColors.navy)),
                   const SizedBox(height: 2),
                   Text('${entry.entityType} #${entry.entityId} · by ${entry.actorName}',
-                      style: const TextStyle(fontSize: 12.5, color: JanColors.slate)),
+                      style: TextStyle(fontSize: 12.5, color: JanColors.slate)),
                   if (entry.createdAt != null)
                     Text(DateFormat('dd MMM yyyy, hh:mm a').format(entry.createdAt!),
-                        style: const TextStyle(fontSize: 12, color: JanColors.muted)),
+                        style: TextStyle(fontSize: 12, color: JanColors.muted)),
                   if (entry.details != null && entry.details!.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(JanSpace.xs),
-                      decoration: const BoxDecoration(color: JanColors.surfaceAlt, borderRadius: JanRadius.smAll),
+                      decoration: BoxDecoration(color: JanColors.surfaceAlt, borderRadius: JanRadius.smAll),
                       child: Text(entry.details!,
-                          style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: JanColors.ink)),
+                          style: TextStyle(fontSize: 12, fontFamily: 'monospace', color: JanColors.ink)),
                     ),
                   ],
                 ],

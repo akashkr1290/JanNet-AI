@@ -27,7 +27,7 @@ class StatTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: JanColors.background,
           borderRadius: JanRadius.lgAll,
-          border: Border.all(color: const Color(0x99FFFFFF)),
+          border: Border.all(color: JanColors.rim),
           boxShadow: JanShadows.card,
         ),
         child: Column(
@@ -40,8 +40,8 @@ class StatTile extends StatelessWidget {
               child: Icon(icon, color: color, size: 20),
             ),
             const SizedBox(height: JanSpace.xs),
-            Text('$value', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: JanColors.navy)),
-            Text(label, style: const TextStyle(fontSize: 12.5, color: JanColors.muted, fontWeight: FontWeight.w600)),
+            Text('$value', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: JanColors.navy)),
+            Text(label, style: TextStyle(fontSize: 12.5, color: JanColors.muted, fontWeight: FontWeight.w600)),
           ],
         ),
       ),

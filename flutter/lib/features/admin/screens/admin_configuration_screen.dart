@@ -177,7 +177,7 @@ class _DepartmentsTab extends StatelessWidget {
       row: (context, d, reload) => JanCard(
         child: ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(d.name, style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+          title: Text(d.name, style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
           subtitle: Text([
             'Area: ${d.areaLabel}',
             if (d.description != null) d.description!,
@@ -265,8 +265,8 @@ class _DepartmentsTab extends StatelessWidget {
                         onChanged: (v) => setDialogState(() => name.text = v ?? name.text),
                       ),
                       if (snap.hasData && current.isNotEmpty && !names.contains(current))
-                        const Padding(
-                          padding: EdgeInsets.only(top: 6),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
                           child: Text(
                               'No routing rule uses this name, so complaints will not reach this department. '
                               'Choose a department type above.',
@@ -275,7 +275,7 @@ class _DepartmentsTab extends StatelessWidget {
                     ]);
                   },
                 ),
-              const Text(
+              Text(
                   'Leave the area empty for a department that serves every area. For an office: choose State, '
                   'District, then a block or a Gram Panchayat / town, and the department type. Complaints from that '
                   'area then go to it: Gram Panchayat / town first, then block, then district.',
@@ -298,7 +298,7 @@ class _DepartmentsTab extends StatelessWidget {
                   },
                 )
               else
-                const Text('Assign a head after creating the department and a Department Head account in it.',
+                Text('Assign a head after creating the department and a Department Head account in it.',
                     style: TextStyle(color: JanColors.muted, fontSize: 13)),
             ]),
           ),
@@ -352,7 +352,7 @@ class _WardsTab extends StatelessWidget {
       row: (context, w, reload) => JanCard(
         child: ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(w.name, style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+          title: Text(w.name, style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
           subtitle: Text([
             if (w.code != null) 'Code ${w.code}',
             w.hasBoundary ? 'Boundary on record' : 'No boundary - not matched from GPS',
@@ -458,7 +458,7 @@ class _ZonesTab extends StatelessWidget {
       row: (context, z, reload) => JanCard(
         child: ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(z.name, style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+          title: Text(z.name, style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
           subtitle: Text('${sensitiveZoneTypeLabels[z.zoneType] ?? z.zoneType} · '
               '${z.latitude.toStringAsFixed(6)}, ${z.longitude.toStringAsFixed(6)} · ${z.radiusMeters} m'
               '${z.isActive ? '' : ' · Inactive'}'),
@@ -556,7 +556,7 @@ class _JurisdictionTab extends StatelessWidget {
       row: (context, item, reload) => JanCard(
         child: ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(item.referenceNumber, style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+          title: Text(item.referenceNumber, style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
           subtitle: Text('${item.category ?? 'Unclassified'} · ${item.status}\n'
               '${item.latitude.toStringAsFixed(6)}, ${item.longitude.toStringAsFixed(6)}'
               ' (${item.locationSource ?? 'unknown source'})'),

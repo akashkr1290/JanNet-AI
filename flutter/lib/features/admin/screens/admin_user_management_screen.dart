@@ -248,7 +248,7 @@ class _AdminUserManagementScreenState extends State<AdminUserManagementScreen> {
                   radius: 20,
                   backgroundColor: JanColors.primaryLight,
                   child: Text(initials.isEmpty ? '?' : initials,
-                      style: const TextStyle(color: JanColors.navy, fontWeight: FontWeight.w800)),
+                      style: TextStyle(color: JanColors.navy, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: JanSpace.sm),
                 Expanded(
@@ -256,9 +256,9 @@ class _AdminUserManagementScreenState extends State<AdminUserManagementScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(user.fullName,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: JanColors.navy)),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: JanColors.navy)),
                       Text('${user.role} · ${user.mobileNumber}',
-                          style: const TextStyle(fontSize: 12.5, color: JanColors.slate)),
+                          style: TextStyle(fontSize: 12.5, color: JanColors.slate)),
                     ],
                   ),
                 ),
@@ -302,7 +302,7 @@ class _AdminUserManagementScreenState extends State<AdminUserManagementScreen> {
                       ? null
                       : OutlinedButton.styleFrom(
                           foregroundColor: JanColors.error,
-                          side: const BorderSide(color: JanColors.error),
+                          side: BorderSide(color: JanColors.error),
                         ),
                   child: Text(isSuspended ? 'Activate' : 'Suspend'),
                 ),
@@ -330,7 +330,7 @@ class _RoleChoiceDialog extends StatelessWidget {
                 onPressed: () => Navigator.of(context).pop(r),
                 child: Row(
                   children: [
-                    if (r == currentRole) const Icon(Icons.check_rounded, size: 18, color: JanColors.teal),
+                    if (r == currentRole) Icon(Icons.check_rounded, size: 18, color: JanColors.teal),
                     if (r == currentRole) const SizedBox(width: 6),
                     Text(r),
                   ],
@@ -423,7 +423,7 @@ class _AddUserDialogState extends State<_AddUserDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      icon: const Icon(Icons.person_add_alt_1_rounded, color: JanColors.primary),
+      icon: Icon(Icons.person_add_alt_1_rounded, color: JanColors.primary),
       title: const Text('Add User'),
       content: Form(
         key: _formKey,
@@ -495,10 +495,10 @@ class _AddUserDialogState extends State<_AddUserDialog> {
         FilledButton(
           onPressed: _submitting ? null : _submit,
           child: _submitting
-              ? const SizedBox(
+              ? SizedBox(
                   height: 16,
                   width: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.white),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.onPrimary),
                 )
               : const Text('Create'),
         ),
@@ -517,7 +517,7 @@ class _AccountCreatedDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      icon: const Icon(Icons.check_circle_rounded, color: JanColors.teal, size: 40),
+      icon: Icon(Icons.check_circle_rounded, color: JanColors.teal, size: 40),
       title: const Text('Account Created'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

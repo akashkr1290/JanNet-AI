@@ -224,7 +224,7 @@ class _GovernmentDashboardScreenState extends State<GovernmentDashboardScreen> {
                           ),
                           Text(
                             'Data as of ${DateFormat('dd MMM yyyy, hh:mm a').format(data.overview.dataAsOf)}',
-                            style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                            style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                           ),
                         ],
                       ),
@@ -313,7 +313,7 @@ class _GovernmentDashboardScreenState extends State<GovernmentDashboardScreen> {
             ),
             const SizedBox(height: 6),
             Text('${clamped.toStringAsFixed(1)}% compliant (never escalated)',
-                style: const TextStyle(color: JanColors.slate)),
+                style: TextStyle(color: JanColors.slate)),
           ],
         ),
       ),
@@ -347,7 +347,7 @@ class _GovernmentDashboardScreenState extends State<GovernmentDashboardScreen> {
                 color: f.hasForecast ? JanColors.primary : JanColors.muted,
               ),
               const SizedBox(width: JanSpace.xs),
-              Expanded(child: Text(text, style: const TextStyle(color: JanColors.slate, height: 1.35))),
+              Expanded(child: Text(text, style: TextStyle(color: JanColors.slate, height: 1.35))),
             ],
           ),
         );
@@ -391,7 +391,7 @@ class _GovernmentDashboardScreenState extends State<GovernmentDashboardScreen> {
             SizedBox(
               width: 140,
               child: Text(label,
-                  style: const TextStyle(fontSize: 12.5, color: JanColors.slate), overflow: TextOverflow.ellipsis),
+                  style: TextStyle(fontSize: 12.5, color: JanColors.slate), overflow: TextOverflow.ellipsis),
             ),
             Expanded(
               child: ClipRRect(
@@ -409,7 +409,7 @@ class _GovernmentDashboardScreenState extends State<GovernmentDashboardScreen> {
               width: 40,
               child: Text(value.toString(),
                   textAlign: TextAlign.right,
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
             ),
           ],
         ),
@@ -426,11 +426,11 @@ class _GovernmentDashboardScreenState extends State<GovernmentDashboardScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.account_balance_outlined, color: JanColors.primary, size: 20),
+                Icon(Icons.account_balance_outlined, color: JanColors.primary, size: 20),
                 const SizedBox(width: JanSpace.xs),
                 Expanded(
                   child: Text(d.departmentName,
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
                 ),
               ],
             ),
@@ -507,7 +507,7 @@ class _GovernmentDashboardScreenState extends State<GovernmentDashboardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('${_formatCategory(r.category)} → ${r.departmentName}',
-                        style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                        style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
                     const SizedBox(height: JanSpace.xs),
                     Wrap(
                       spacing: JanSpace.xs,

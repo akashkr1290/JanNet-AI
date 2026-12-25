@@ -98,7 +98,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             }
             final notifications = snapshot.data!;
             if (notifications.isEmpty) {
-              return const JanEmptyState(
+              return JanEmptyState(
                 icon: Icons.notifications_none_rounded,
                 title: 'No notifications yet',
                 message: "Updates about your complaints will appear here.",
@@ -158,17 +158,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 children: [
                   Text(
                     notification.message,
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.ink, height: 1.35),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.ink, height: 1.35),
                   ),
                   const SizedBox(height: 4),
-                  Text(meta, style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                  Text(meta, style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                   if (failed) ...[
                     const SizedBox(height: 6),
-                    const Row(
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.error_outline, size: 16, color: JanColors.error),
-                        SizedBox(width: 4),
+                        const SizedBox(width: 4),
                         Text(
                           'Delivery failed',
                           style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: JanColors.error),

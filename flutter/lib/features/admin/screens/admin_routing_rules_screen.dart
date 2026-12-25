@@ -136,11 +136,11 @@ class _AdminRoutingRulesScreenState extends State<AdminRoutingRulesScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.alt_route_rounded, color: JanColors.primary, size: 20),
+                Icon(Icons.alt_route_rounded, color: JanColors.primary, size: 20),
                 const SizedBox(width: JanSpace.xs),
                 Expanded(
                   child: Text(rule.issueCategory,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: JanColors.navy)),
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: JanColors.navy)),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -173,9 +173,9 @@ class _AdminRoutingRulesScreenState extends State<AdminRoutingRulesScreen> {
             ),
             const SizedBox(height: JanSpace.xs),
             Text('${rule.departmentName} · SLA ${rule.slaHours}h · effective ${rule.effectiveFrom}',
-                style: const TextStyle(fontSize: 12.5, color: JanColors.slate)),
+                style: TextStyle(fontSize: 12.5, color: JanColors.slate)),
             Text('AI confidence ${rule.aiConfidenceThreshold}% · duplicate similarity ${rule.duplicateSimilarityThreshold}%',
-                style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
             if (rule.isActive) ...[
               const SizedBox(height: JanSpace.xs),
               Align(
@@ -254,7 +254,7 @@ class _AddRoutingRuleDialogState extends State<_AddRoutingRuleDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      icon: const Icon(Icons.alt_route_rounded, color: JanColors.primary),
+      icon: Icon(Icons.alt_route_rounded, color: JanColors.primary),
       title: const Text('Add Routing Rule'),
       content: Form(
         key: _formKey,
@@ -307,10 +307,10 @@ class _AddRoutingRuleDialogState extends State<_AddRoutingRuleDialog> {
         FilledButton(
           onPressed: _submitting ? null : _submit,
           child: _submitting
-              ? const SizedBox(
+              ? SizedBox(
                   height: 16,
                   width: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.white),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.onPrimary),
                 )
               : const Text('Create'),
         ),

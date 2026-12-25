@@ -132,7 +132,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(platformSettingLabels[setting.key] ?? setting.key,
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
                   const SizedBox(height: 2),
                   Text(
                     setting.overridden

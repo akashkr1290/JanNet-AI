@@ -174,8 +174,8 @@ class _StaffAreaPickerState extends State<StaffAreaPicker> {
   Widget build(BuildContext context) {
     final v = widget.value;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      const Padding(
-        padding: EdgeInsets.only(top: 8, bottom: 4),
+      Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 4),
         child: Text('Work area', style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
       ),
       Row(children: [
@@ -262,8 +262,8 @@ class _StaffAreaPickerState extends State<StaffAreaPicker> {
         ),
       if (widget.showWard && v.body != null)
         _wards.isEmpty
-            ? const Padding(
-                padding: EdgeInsets.only(top: 6),
+            ? Padding(
+                padding: const EdgeInsets.only(top: 6),
                 child: Text('No wards loaded for this body yet (LGD ward list not imported).',
                     style: TextStyle(color: JanColors.muted, fontSize: 12.5)),
               )
@@ -284,7 +284,7 @@ class _StaffAreaPickerState extends State<StaffAreaPicker> {
       if (v.summary.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text(v.summary, style: const TextStyle(color: JanColors.teal, fontWeight: FontWeight.w700)),
+          child: Text(v.summary, style: TextStyle(color: JanColors.teal, fontWeight: FontWeight.w700)),
         ),
     ]);
   }

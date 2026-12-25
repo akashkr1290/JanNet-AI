@@ -177,7 +177,7 @@ class _CitizenDashboardScreenState extends State<CitizenDashboardScreen> {
           JanCard(
             child: Row(
               children: [
-                const JanStateIllustration(icon: Icons.inbox_outlined, color: JanColors.teal, size: 84),
+                JanStateIllustration(icon: Icons.inbox_outlined, color: JanColors.teal, size: 84),
                 const SizedBox(width: JanSpace.md),
                 Expanded(
                   child: Column(
@@ -229,7 +229,7 @@ class _HeroCard extends StatelessWidget {
       children: [
         Text(
           AppStrings.of('hero_make_city_better'),
-          style: const TextStyle(fontSize: 28, height: 1.12, fontWeight: FontWeight.w800, color: JanColors.navy, letterSpacing: -0.6),
+          style: TextStyle(fontSize: 28, height: 1.12, fontWeight: FontWeight.w800, color: JanColors.navy, letterSpacing: -0.6),
         ),
         if (onReportIssue != null) ...[
           const SizedBox(height: JanSpace.md),
@@ -243,10 +243,10 @@ class _HeroCard extends StatelessWidget {
     );
     return JanCard(
       padding: const EdgeInsets.all(JanSpace.lg),
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFFD9F1EE), JanColors.surface, Color(0xFFE4ECEE)],
+        colors: [JanColors.washTop, JanColors.surface, JanColors.washEnd],
       ),
       child: LayoutBuilder(builder: (context, constraints) {
         if (constraints.maxWidth >= 520) {
@@ -294,14 +294,14 @@ class _RecentComplaintCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(category.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: JanColors.navy)),
-                Text(complaint.referenceNumber, style: const TextStyle(fontWeight: FontWeight.w600, color: JanColors.slate)),
+                Text(category.label, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: JanColors.navy)),
+                Text(complaint.referenceNumber, style: TextStyle(fontWeight: FontWeight.w600, color: JanColors.slate)),
                 const SizedBox(height: 2),
                 Text(
                   [if (created != null) DateFormat('dd MMM yyyy').format(created.toLocal()), meta].join(' · '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                  style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                 ),
               ],
             ),

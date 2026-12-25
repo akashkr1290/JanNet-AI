@@ -141,7 +141,7 @@ class _CommunityHeatmapScreenState extends State<CommunityHeatmapScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(JanSpace.lg, 0, JanSpace.lg, JanSpace.xs),
               child: Text('${trs(title)} - ${trs('by ward')}',
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: JanColors.navy)),
             ),
             if (rows.isEmpty)
               const Padding(padding: EdgeInsets.all(JanSpace.lg), child: Text('No complaints'))
@@ -155,11 +155,11 @@ class _CommunityHeatmapScreenState extends State<CommunityHeatmapScreen> {
                   itemBuilder: (context, i) => ListTile(
                     leading: CircleAvatar(
                       backgroundColor: JanColors.primaryLight,
-                      child: Text('${i + 1}', style: const TextStyle(color: JanColors.navy, fontWeight: FontWeight.w700)),
+                      child: Text('${i + 1}', style: TextStyle(color: JanColors.navy, fontWeight: FontWeight.w700)),
                     ),
                     title: Text(rows[i].wardName),
                     trailing: Text('${count(rows[i])}',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.ink)),
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.ink)),
                   ),
                 ),
               ),
@@ -177,7 +177,7 @@ class _InsightBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return JanCard(
       padding: const EdgeInsets.all(JanSpace.md),
-      gradient: const LinearGradient(colors: [Color(0xFFD9F1EE), JanColors.surface, Color(0xFFE4ECEE)]),
+      gradient: LinearGradient(colors: [JanColors.washTop, JanColors.surface, JanColors.washEnd]),
       child: Row(
         children: [
           const SizedBox(width: 120, child: JanCivicHero(height: 96)),
@@ -188,7 +188,7 @@ class _InsightBanner extends StatelessWidget {
               children: [
                 Text('Community Insights', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: JanColors.navy)),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Aggregated reports by ward - no personal details are ever shown.',
                   style: TextStyle(color: JanColors.muted, height: 1.4),
                 ),
@@ -230,7 +230,7 @@ class _WardCard extends StatelessWidget {
                   height: 32,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: JanColors.navy.withValues(alpha: 0.08), shape: BoxShape.circle),
-                  child: Text('$rank', style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                  child: Text('$rank', style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
                 ),
                 const SizedBox(width: JanSpace.sm),
                 Expanded(
@@ -238,7 +238,7 @@ class _WardCard extends StatelessWidget {
                     point.wardName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: JanColors.navy),
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: JanColors.navy),
                   ),
                 ),
                 Container(
@@ -261,7 +261,7 @@ class _WardCard extends StatelessWidget {
             const SizedBox(height: JanSpace.xs),
             Text(
               '${point.complaintCount} report(s) · ${point.openComplaintCount} open',
-              style: const TextStyle(color: JanColors.slate, fontWeight: FontWeight.w600),
+              style: TextStyle(color: JanColors.slate, fontWeight: FontWeight.w600),
             ),
           ],
         ),

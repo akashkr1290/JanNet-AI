@@ -123,12 +123,12 @@ class _OfficerDashboardScreenState extends State<OfficerDashboardScreen> {
               children: [
                 const JanSectionHeader(title: "Today's Tasks"),
                 if (d.todaysTasks.isEmpty)
-                  const JanCard(
+                  JanCard(
                     child: Row(
                       children: [
                         Icon(Icons.celebration_outlined, color: JanColors.teal),
-                        SizedBox(width: JanSpace.sm),
-                        Expanded(child: Text('Nothing overdue or due in the next 24 hours.')),
+                        const SizedBox(width: JanSpace.sm),
+                        const Expanded(child: Text('Nothing overdue or due in the next 24 hours.')),
                       ],
                     ),
                   ),
@@ -162,7 +162,7 @@ class _OfficerDashboardScreenState extends State<OfficerDashboardScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(t.referenceNumber,
-                                  style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                                  style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
                               Text(
                                 [
                                   t.category.replaceAll('_', ' '),
@@ -221,8 +221,8 @@ class _OfficerDashboardScreenState extends State<OfficerDashboardScreen> {
         children: [
           Icon(icon, color: JanColors.primary, size: 22),
           const SizedBox(width: JanSpace.sm),
-          Expanded(child: Text(label, style: const TextStyle(color: JanColors.slate))),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
+          Expanded(child: Text(label, style: TextStyle(color: JanColors.slate))),
+          Text(value, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
         ],
       ),
     );

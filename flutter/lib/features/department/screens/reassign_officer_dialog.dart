@@ -110,7 +110,7 @@ class _ReassignOfficerDialogState extends State<ReassignOfficerDialog> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.location_on_outlined, size: 18, color: JanColors.muted),
+                    Icon(Icons.location_on_outlined, size: 18, color: JanColors.muted),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text('Complaint area: ${widget.complaintArea}',
@@ -181,10 +181,10 @@ class _ReassignOfficerDialogState extends State<ReassignOfficerDialog> {
         FilledButton(
           onPressed: _canSubmit ? _submit : null,
           child: _submitting
-              ? const SizedBox(
+              ? SizedBox(
                   height: 16,
                   width: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.white),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.onPrimary),
                 )
               : Text(_isFirstAssignment ? 'Assign' : 'Reassign'),
         ),

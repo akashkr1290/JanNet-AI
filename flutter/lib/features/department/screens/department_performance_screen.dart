@@ -164,7 +164,7 @@ class _DepartmentPerformanceScreenState extends State<DepartmentPerformanceScree
                 if (perf.generatedAt != null)
                   Text(
                     'As of ${DateFormat('dd MMM yyyy, hh:mm a').format(perf.generatedAt!)}',
-                    style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                    style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                   ),
                 if (wide)
                   Row(
@@ -236,7 +236,7 @@ class _DepartmentPerformanceScreenState extends State<DepartmentPerformanceScree
             ),
             const SizedBox(height: 6),
             Text('${clamped.toStringAsFixed(1)}% compliant (never escalated)',
-                style: const TextStyle(color: JanColors.slate)),
+                style: TextStyle(color: JanColors.slate)),
           ],
         ),
       ),
@@ -256,12 +256,12 @@ class _DepartmentPerformanceScreenState extends State<DepartmentPerformanceScree
                 CircleAvatar(
                   radius: 18,
                   backgroundColor: JanColors.primaryLight,
-                  child: Text(initials, style: const TextStyle(color: JanColors.navy, fontWeight: FontWeight.w800)),
+                  child: Text(initials, style: TextStyle(color: JanColors.navy, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: JanSpace.sm),
                 Expanded(
                   child: Text(w.officerName,
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
                 ),
               ],
             ),

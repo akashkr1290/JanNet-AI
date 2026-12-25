@@ -97,7 +97,7 @@ class _PeriodReportScreenState extends State<PeriodReportScreen> {
                   'WEEKLY' => 'The 7 days ending on "To" (default: the week ending yesterday).',
                   _ => 'Any range up to one year.',
                 },
-                style: const TextStyle(color: JanColors.muted),
+                style: TextStyle(color: JanColors.muted),
               ),
               Wrap(spacing: JanSpace.sm, children: [
                 if (_type == 'CUSTOM')
@@ -152,7 +152,7 @@ class _PeriodReportScreenState extends State<PeriodReportScreen> {
             if (r.snapshotId != null)
               Padding(
                 padding: const EdgeInsets.only(top: JanSpace.sm),
-                child: Text('Stored as snapshot #${r.snapshotId}', style: const TextStyle(color: JanColors.muted)),
+                child: Text('Stored as snapshot #${r.snapshotId}', style: TextStyle(color: JanColors.muted)),
               ),
           ],
         ],
