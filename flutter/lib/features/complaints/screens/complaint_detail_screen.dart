@@ -149,13 +149,11 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         comment: _ratingCommentController.text.trim(),
       );
       if (!mounted) return;
-      setState(() => _existingRating = {
-            'rating': _selectedRatingStars,
-            'comment': _ratingCommentController.text.trim(),
-          });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Thanks for rating this resolution.')),
       );
+      // One step back: the page this complaint was opened from.
+      Navigator.of(context).pop();
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
