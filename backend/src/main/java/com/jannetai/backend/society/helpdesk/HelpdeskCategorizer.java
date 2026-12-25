@@ -5,6 +5,7 @@ import com.jannetai.backend.client.ai.AiServiceClient;
 import com.jannetai.backend.client.ai.AiSocietyCategorizeRequest;
 import com.jannetai.backend.client.ai.AiSocietyCategorizeResult;
 import com.jannetai.backend.config.AiServiceProperties;
+import com.jannetai.backend.society.helpdesk.dto.HelpdeskCategoryResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -12,7 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Set;
+import java.util.List;
 
 /**
  * Asks ai-service which category a new complaint belongs to. The complaint is
@@ -46,14 +47,16 @@ public class HelpdeskCategorizer {
         this.aiServiceProperties = aiServiceProperties;
     }
 
-    public Outcome categorize(String description, String locationType, MultipartFile firstPhoto, Set<String> knownCodes) {
+    public Outcome categorize(String description, String locationType, MultipartFile firstPhoto,
+                              List<HelpdeskCategoryResponse> categories) {
         if (!aiServiceProperties.isEnabled()) {
             return new Outcome(null, null, null, null, "AI_DISABLED");
         }
         AiSocietyCategorizeResult result;
         try {
             result = aiServiceClient.categorizeSocietyComplaint(
-                    new AiSocietyCategorizeRequest(description, locationType, HelpdeskMedia.base64(firstPhoto)));
+                    new AiSocietyCategorizeRequest(description, locationType, HelpdeskMedia.base64(firstPhoto),
+                            categories.stream().map(c -> new AiSocietyCategorizeRequest.Category(c.code(), c.name())).toList()));
         } catch (AiServiceCallException | IllegalStateException e) {
             log.warn("Society complaint category: ai-service call failed ({}); the maintenance team will pick it",
                     e instanceof AiServiceCallException ace ? ace.getErrorCode() : e.getClass().getSimpleName());
@@ -61,7 +64,7 @@ public class HelpdeskCategorizer {
                     e instanceof AiServiceCallException ace ? ace.getErrorCode() : "AI_SERVICE_ERROR");
         }
         String guess = result.category() == null ? null : result.category().strip().toUpperCase();
-        boolean known = guess != null && knownCodes.contains(guess);
+        boolean known = guess != null && categories.stream().anyMatch(c -> c.code().equals(guess));
         BigDecimal confidence = BigDecimal.valueOf(Math.max(0, Math.min(1, result.confidence())))
                 .setScale(3, RoundingMode.HALF_UP);
         String summary = result.summary() == null ? null : HelpdeskStore.truncate(result.summary().strip(), 300);

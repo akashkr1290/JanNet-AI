@@ -10,6 +10,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -40,13 +42,15 @@ class AiServiceClientSocietyCategorizeTest {
         server.expect(requestTo("http://ai.test/api/v1/ai/society/categorize"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("X-Internal-Api-Key", "internal-key"))
-                .andExpect(content().json("{\"description\":\"tap leaking\",\"location_type\":\"FLAT\",\"image_base64\":null}"))
+                .andExpect(content().json("{\"description\":\"tap leaking\",\"location_type\":\"FLAT\",\"image_base64\":null,"
+                        + "\"categories\":[{\"code\":\"PLUMBING\",\"name\":\"Plumbing\"}]}"))
                 .andRespond(withSuccess("{\"category\":\"PLUMBING\",\"confidence\":0.91,\"needs_review\":false,"
                         + "\"summary\":\"Kitchen tap leaks\",\"source\":\"GEMINI\",\"fallback_reason\":null,\"extra\":1}",
                         MediaType.APPLICATION_JSON));
 
         AiSocietyCategorizeResult result = client.categorizeSocietyComplaint(
-                new AiSocietyCategorizeRequest("tap leaking", "FLAT", null));
+                new AiSocietyCategorizeRequest("tap leaking", "FLAT", null,
+                        List.of(new AiSocietyCategorizeRequest.Category("PLUMBING", "Plumbing"))));
 
         server.verify();
         assertThat(result.category()).isEqualTo("PLUMBING");
@@ -62,7 +66,7 @@ class AiServiceClientSocietyCategorizeTest {
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED).contentType(MediaType.APPLICATION_JSON)
                         .body("{\"error_code\":\"UNAUTHORIZED\",\"message\":\"bad key\",\"details\":null}"));
 
-        assertThatThrownBy(() -> client.categorizeSocietyComplaint(new AiSocietyCategorizeRequest("x", "FLAT", null)))
+        assertThatThrownBy(() -> client.categorizeSocietyComplaint(new AiSocietyCategorizeRequest("x", "FLAT", null, List.of())))
                 .isInstanceOf(AiServiceCallException.class)
                 .satisfies(e -> assertThat(((AiServiceCallException) e).getErrorCode()).isEqualTo("UNAUTHORIZED"));
     }
