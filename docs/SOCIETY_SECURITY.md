@@ -34,6 +34,8 @@ isolation) and docs/ORACLE_CLOUD.md (the server).
 | Number plate photos | Never stored | |
 | Proof of the flat (join requests) | Until the request is decided, at most 30 days | `ProofSweepJob`, and at once with the decision |
 | Staff invitations (mobile number, role) | 30 days after the 48 hours end; the code only as a SHA-256 hash | `InvitationSweepJob` |
+| Bills, payments (UTR number), expenses with photo | As long as the society's database (accounts); user ids, no names | |
+| Receipt and ledger PDFs | Not stored; the link works for 10 minutes | `BillingFiles`, in memory |
 
 Residents never see a visitor's mobile number or another flat's daily help
 flats. Workers' positions are visible only to the maintenance team and the

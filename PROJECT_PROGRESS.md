@@ -394,4 +394,10 @@ approval of every post.
 - [x] Part 4, Staff Categories: the Society Admin ticks in a table which work each worker does, and
   adds, changes and removes categories with their time limits. The AI gets each society's own list, so
   complaints also go to added categories. No migration.
-- [ ] Part 5, Community Board: Notice, Poll and Event tabs, approval of every post.
+- [x] Part 5, Community Board: tabs for notices, polls, events and posts; events with "I will come";
+  the Society Admin can approve every post first and keep polls to themselves; one page to approve or
+  hide. Society migration V6.
+- [x] Part 6, Accounting and Billing: monthly drafts (by hand or automatic) that the Society Admin
+  sends, late penalty, UPI straight to the society with a UTR number the admin confirms, cash, cheque
+  and bank transfer, receipts as PDF, expenses, and a ledger for all residents that never shows who has
+  not paid. No payment gateway. Society migration V7.

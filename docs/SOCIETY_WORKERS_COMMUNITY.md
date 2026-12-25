@@ -54,7 +54,8 @@ Postman: folder "24. JanNet Society workers and community (Sections 5 and 7)".
 | --- | --- | --- |
 | Notice | Society Admin | Pinned, every member alerted, not checked by the AI |
 | Post | Any approved member | Comments |
-| Poll | Any approved member | 2 to 6 options, closes 1 hour to 30 days ahead (default 3 days), one vote per member (can change until it closes) |
+| Poll | Any approved member | 2 to 6 options, closes 1 hour to 30 days ahead (default 3 days), one vote per member (can change until it closes). The Society Admin can keep polls to themselves |
+| Event | Society Admin | Day, time and place; every member alerted; "I will come" until it starts. Only the number of people coming is shown |
 
 - Member posts and comments are checked by ai-service (`POST
   /api/v1/ai/society/moderate`): fixed rules for abuse (English, Hindi,
@@ -62,8 +63,10 @@ Postman: folder "24. JanNet Society workers and community (Sections 5 and 7)".
   second opinion only when `SOCIETY_MODERATION_USE_GEMINI=true` (default off).
 - A flagged post or comment is **HELD**: only its author and the Society Admin
   see it, and the Society Admin is alerted. The Society Admin approves or
-  hides it ("To review" on the board). If ai-service cannot be reached, the
+  hides it on the page "Review posts". If ai-service cannot be reached, the
   post is shown; the Society Admin can still hide it.
+- With "Approve every post first" on (default off), every post and poll of a
+  member is HELD until the Society Admin approves it.
 - Limits per person: 10 posts and 60 comments a day (HTTP 429 above).
 - Deleted and hidden posts are removed for good after 30 days.
 
@@ -80,7 +83,9 @@ Postman: folder "24. JanNet Society workers and community (Sections 5 and 7)".
 | `DELETE /api/v1/society/daily-help/{helperId}/flats/{unitId}`, `PUT .../notify` | Resident of that flat |
 | `GET /api/v1/society/daily-help/{helperId}/attendance?month=2026-12` | Linked flat, guard, Society Admin |
 | `GET /api/v1/society/daily-help/gate?q=`, `/inside`, `POST /{helperId}/in`, `/out` | Guard, Society Admin |
-| `GET /api/v1/society/community/posts`, `POST` | Any member (NOTICE: Society Admin) |
+| `GET /api/v1/society/community/posts`, `POST` | Any member (NOTICE and EVENT: Society Admin) |
+| `POST /api/v1/society/community/posts/{postId}/coming` | Any member |
+| `GET /api/v1/society/community/settings`, `PUT` | Any member / Society Admin |
 | `GET /api/v1/society/community/posts/{postId}`, `DELETE` | Any member / author or Society Admin |
 | `POST /api/v1/society/community/posts/{postId}/vote`, `/comments` | Any member |
 | `POST /api/v1/society/community/posts/{postId}/pin`, `/moderate`, `POST /comments/{commentId}/moderate`, `GET /review` | Society Admin |
