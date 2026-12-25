@@ -1,5 +1,6 @@
 package com.jannetai.backend.security;
 
+import com.jannetai.backend.exception.SessionReplacedException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jannetai.backend.exception.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,6 +23,9 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
+    /** V41: request attribute set by JwtAuthenticationFilter when a newer sign-in took this session. */
+    static final String SESSION_REPLACED = RestAuthenticationEntryPoint.class.getName() + ".sessionReplaced";
+
     private final ObjectMapper objectMapper;
 
     @Override
@@ -29,10 +33,11 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
                           AuthenticationException authException) throws IOException {
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        boolean replaced = Boolean.TRUE.equals(request.getAttribute(SESSION_REPLACED));
         ErrorResponse body = ErrorResponse.of(
                 HttpStatus.UNAUTHORIZED.value(),
-                "UNAUTHORIZED",
-                "Authentication is required to access this resource",
+                replaced ? SessionReplacedException.CODE : "UNAUTHORIZED",
+                replaced ? SessionReplacedException.MESSAGE : "Authentication is required to access this resource",
                 request.getRequestURI());
         objectMapper.writeValue(response.getWriter(), body);
     }

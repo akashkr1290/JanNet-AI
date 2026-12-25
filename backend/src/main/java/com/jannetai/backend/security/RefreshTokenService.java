@@ -1,5 +1,8 @@
 package com.jannetai.backend.security;
 
+import java.util.Optional;
+import com.jannetai.backend.repository.UserRepository;
+import com.jannetai.backend.exception.SessionReplacedException;
 import com.jannetai.backend.config.JwtProperties;
 import com.jannetai.backend.entity.RefreshToken;
 import com.jannetai.backend.entity.User;
@@ -27,16 +30,36 @@ import java.util.UUID;
 public class RefreshTokenService {
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final UserRepository userRepository;
     private final JwtProperties jwtProperties;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public record IssuedToken(String rawToken, RefreshToken entity) {
     }
 
-    /** Starts a brand-new token family - called only at login (not at rotation). */
+    /**
+     * Starts a brand-new token family - called only at login (not at rotation).
+     * V41: this device becomes the only signed-in device of the account; every
+     * other one is signed out.
+     */
     @Transactional
     public IssuedToken issueNewFamily(User user, String deviceLabel, String ipAddress) {
-        return issue(user, UUID.randomUUID().toString(), deviceLabel, ipAddress);
+        String familyId = UUID.randomUUID().toString();
+        makeActive(user, familyId);
+        return issue(user, familyId, deviceLabel, ipAddress);
+    }
+
+    /** V41: the device this account is signed in on now, if any (its newest usable token). */
+    @Transactional(readOnly = true)
+    public Optional<RefreshToken> openSession(Long userId) {
+        return refreshTokenRepository.findFirstByUser_UserIdAndRevokedAtIsNullAndExpiresAtAfterOrderByRefreshTokenIdDesc(
+                userId, LocalDateTime.now());
+    }
+
+    private void makeActive(User user, String familyId) {
+        refreshTokenRepository.revokeOtherFamilies(user.getUserId(), familyId, LocalDateTime.now());
+        userRepository.setActiveSession(user.getUserId(), familyId);
+        user.setActiveSessionId(familyId); // the column is not written from the entity; JwtService reads it here
     }
 
     private IssuedToken issue(User user, String familyId, String deviceLabel, String ipAddress) {
@@ -78,16 +101,27 @@ public class RefreshTokenService {
         RefreshToken existing = refreshTokenRepository.findByTokenHash(hash(rawToken))
                 .orElseThrow(() -> new InvalidRefreshTokenException("Refresh token not recognized"));
 
+        // V41: another device signed in after this one - say so, whatever state this token is in.
+        String active = existing.getUser().getActiveSessionId();
+        if (active != null && !active.equals(existing.getFamilyId())) {
+            refreshTokenRepository.revokeFamily(existing.getFamilyId(), LocalDateTime.now());
+            throw new SessionReplacedException();
+        }
         if (existing.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new InvalidRefreshTokenException("Refresh token has expired");
         }
         if (existing.getRevokedAt() != null) {
             // Reuse of a rotated/revoked token: treat as compromise, kill the family.
             refreshTokenRepository.revokeFamily(existing.getFamilyId(), LocalDateTime.now());
+            userRepository.clearActiveSession(existing.getUser().getUserId(), existing.getFamilyId());
             throw new InvalidRefreshTokenException(
                     "Refresh token was already used or revoked; all sessions in this family have been logged out");
         }
 
+        if (active == null) {
+            // Signed in before V41: the first device that renews its session becomes the active one.
+            makeActive(existing.getUser(), existing.getFamilyId());
+        }
         IssuedToken next = issue(existing.getUser(), existing.getFamilyId(), deviceLabel, ipAddress);
         existing.setRevokedAt(LocalDateTime.now());
         existing.setReplacedByTokenId(next.entity().getRefreshTokenId());
@@ -99,13 +133,17 @@ public class RefreshTokenService {
     @Transactional
     public void revokeFamilyOf(String rawToken) {
         refreshTokenRepository.findByTokenHash(hash(rawToken))
-                .ifPresent(t -> refreshTokenRepository.revokeFamily(t.getFamilyId(), LocalDateTime.now()));
+                .ifPresent(t -> {
+                    refreshTokenRepository.revokeFamily(t.getFamilyId(), LocalDateTime.now());
+                    userRepository.clearActiveSession(t.getUser().getUserId(), t.getFamilyId());
+                });
     }
 
     /** "Logout everywhere" / Admin-initiated remote revocation (SRS 27.5). */
     @Transactional
     public void revokeAllForUser(Long userId) {
         refreshTokenRepository.revokeAllForUser(userId, LocalDateTime.now());
+        userRepository.setActiveSession(userId, null);
     }
 
     private String generateRawToken() {

@@ -6,6 +6,7 @@ import com.jannetai.backend.entity.enums.UserStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -70,6 +71,17 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Page<User> searchAdminUsers(@Param("role") Role role, @Param("status") UserStatus status,
                                  @Param("departmentId") Long departmentId, @Param("search") String search,
                                  Pageable pageable);
+
+    /** V41: the one signed-in device of an account (a refresh-token family id), or null for none. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE users SET active_session_id = :sessionId WHERE user_id = :userId", nativeQuery = true)
+    int setActiveSession(@Param("userId") Long userId, @Param("sessionId") String sessionId);
+
+    /** V41: signs out only if {@code sessionId} is still the active device. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "UPDATE users SET active_session_id = NULL WHERE user_id = :userId AND active_session_id = :sessionId",
+            nativeQuery = true)
+    int clearActiveSession(@Param("userId") Long userId, @Param("sessionId") String sessionId);
 
     /** Phase 16 (Admin Dashboard, SRS 24.3 "active users" KPI tile). */
     long countByStatus(UserStatus status);

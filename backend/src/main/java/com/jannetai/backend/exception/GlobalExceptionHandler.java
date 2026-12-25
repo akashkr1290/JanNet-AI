@@ -116,6 +116,23 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", ex.getMessage(), request);
     }
 
+    /** V41: this device lost its session to a newer sign-in (more specific than the handler above). */
+    @ExceptionHandler(SessionReplacedException.class)
+    public ResponseEntity<ErrorResponse> handleSessionReplaced(SessionReplacedException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, SessionReplacedException.CODE, ex.getMessage(), request);
+    }
+
+    /** V41: details carry the other device's name and, when known, its last use (UTC, ISO-8601). */
+    @ExceptionHandler(SessionActiveElsewhereException.class)
+    public ResponseEntity<ErrorResponse> handleSessionActiveElsewhere(SessionActiveElsewhereException ex,
+                                                                      HttpServletRequest request) {
+        List<String> details = ex.getLastUsedAt() == null
+                ? List.of(ex.getDeviceName())
+                : List.of(ex.getDeviceName(), ex.getLastUsedAt() + "Z");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ErrorResponse.of(HttpStatus.CONFLICT.value(),
+                "SESSION_ACTIVE_ELSEWHERE", ex.getMessage(), request.getRequestURI(), details));
+    }
+
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleBadCredentials(BadCredentialsException ex, HttpServletRequest request) {
         return build(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Invalid credentials", request);

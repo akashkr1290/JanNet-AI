@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.Map;
 
 /**
  * Issues and validates access-token JWTs only. Refresh tokens are opaque
@@ -45,6 +46,13 @@ public class JwtService {
      * re-checks the society and the person's membership on every request.
      */
     public static final String CLAIM_SOCIETY_ID = "sid";
+
+    /**
+     * V41: the sign-in (refresh-token family) an access token belongs to.
+     * JwtAuthenticationFilter compares it with users.active_session_id, so a
+     * device that lost its session stops at once.
+     */
+    public static final String CLAIM_SESSION_ID = "ses";
 
     private final JwtProperties jwtProperties;
     @Value("${app.name:jannet-ai}")
@@ -88,11 +96,16 @@ public class JwtService {
                 .claim(CLAIM_USER_ID, user.getUserId())
                 .claim(CLAIM_ROLE, user.getRole().name())
                 .claim(CLAIM_TOKEN_TYPE, ACCESS_TOKEN_TYPE)
+                .claims(sessionClaim(user))
                 .issuer(issuer)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
                 .signWith(signingKey)
                 .compact();
+    }
+
+    private static Map<String, Object> sessionClaim(User user) {
+        return user.getActiveSessionId() == null ? Map.of() : Map.of(CLAIM_SESSION_ID, user.getActiveSessionId());
     }
 
     /**
@@ -113,6 +126,7 @@ public class JwtService {
                 .claim(CLAIM_ROLE, user.getRole().name())
                 .claim(CLAIM_TOKEN_TYPE, ACCESS_TOKEN_TYPE)
                 .claim(CLAIM_SOCIETY_ID, societyPublicId)
+                .claims(sessionClaim(user))
                 .issuer(issuer)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))

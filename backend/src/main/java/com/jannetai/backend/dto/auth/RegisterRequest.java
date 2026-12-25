@@ -32,10 +32,23 @@ public record RegisterRequest(
          * Audit GAP-004 (SRS 15.1/15.2): where the verification OTP is sent -
          * SMS (default when omitted) or EMAIL (requires {@code email}).
          */
-        OtpChannel otpChannel
+        OtpChannel otpChannel,
+
+        /**
+         * The citizen's city, town or Gram Panchayat (LGD code), found from the
+         * phone's location or a PIN code (PublicAreaController). Kept even where
+         * no ward is known, which is normal in villages.
+         */
+        Integer localBodyCode
 ) {
     /** Pre-GAP-004 shape (no channel): SMS, as before. */
     public RegisterRequest(String fullName, String mobileNumber, String email, String password, Long wardId) {
-        this(fullName, mobileNumber, email, password, wardId, null);
+        this(fullName, mobileNumber, email, password, wardId, null, null);
+    }
+
+    /** Without a home area (older apps). */
+    public RegisterRequest(String fullName, String mobileNumber, String email, String password, Long wardId,
+                           OtpChannel otpChannel) {
+        this(fullName, mobileNumber, email, password, wardId, otpChannel, null);
     }
 }

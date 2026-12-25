@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -82,7 +83,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Claims claims = jwtService.parseAccessToken(token);
                 Long userId = claims.get("uid", Long.class);
                 Optional<User> user = userRepository.findById(userId);
-                if (user.isPresent()) {
+                if (user.isPresent() && !isActiveSession(claims, user.get())) {
+                    // V41: signed out, or the account was opened on another device.
+                    if (user.get().getActiveSessionId() != null) {
+                        request.setAttribute(RestAuthenticationEntryPoint.SESSION_REPLACED, Boolean.TRUE);
+                    }
+                } else if (user.isPresent()) {
                     UserPrincipal principal = new UserPrincipal(user.get());
                     // isEnabled/isAccountNonLocked reflect live status/lock state on
                     // every request, not just at token-issue time (SRS: suspended
@@ -101,6 +107,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SocietyContext.clear();
             }
         }
+    }
+
+    /**
+     * V41: the token belongs to the device that is signed in now. A token
+     * without a session (issued before V41) is accepted only while no newer
+     * sign-in has taken the account.
+     */
+    private static boolean isActiveSession(Claims claims, User user) {
+        return Objects.equals(claims.get(JwtService.CLAIM_SESSION_ID, String.class), user.getActiveSessionId());
     }
 
     /**

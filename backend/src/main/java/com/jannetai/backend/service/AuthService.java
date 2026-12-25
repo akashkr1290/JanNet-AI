@@ -1,6 +1,7 @@
 package com.jannetai.backend.service;
 
 import com.jannetai.backend.dto.auth.*;
+import com.jannetai.backend.dto.geo.LocalBodyRef;
 import com.jannetai.backend.entity.OtpVerification;
 import com.jannetai.backend.entity.User;
 import com.jannetai.backend.entity.Ward;
@@ -11,9 +12,11 @@ import com.jannetai.backend.entity.enums.UserStatus;
 import com.jannetai.backend.exception.*;
 import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.repository.WardRepository;
+import com.jannetai.backend.security.DeviceNames;
 import com.jannetai.backend.security.JwtService;
 import com.jannetai.backend.security.RefreshTokenService;
 import com.jannetai.backend.security.RoleConstants;
+import com.jannetai.backend.service.geo.GeoRepository;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +46,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final AuditService auditService;
+    private final GeoRepository geoRepository;
 
     /**
      * Pilot option (OTP_MFA_EMAIL_FALLBACK, default false): Admin/Super Admin
@@ -77,6 +81,13 @@ public class AuthService {
                     .orElseThrow(() -> new ResourceNotFoundException("Ward not found: " + request.wardId()));
         }
 
+        LocalBodyRef homeBody = request.localBodyCode() == null ? null : geoRepository.localBody(request.localBodyCode())
+                .orElseThrow(() -> new ResourceNotFoundException("Local body not found: " + request.localBodyCode()));
+        if (homeBody != null && ward != null && ward.getLocalBodyCode() != null
+                && !ward.getLocalBodyCode().equals(homeBody.code())) {
+            throw new IllegalArgumentException("The ward is not part of the chosen city, town or Gram Panchayat");
+        }
+
         User user = User.builder()
                 .fullName(request.fullName())
                 .mobileNumber(request.mobileNumber())
@@ -84,6 +95,8 @@ public class AuthService {
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .role(Role.CITIZEN) // self-registration is always CITIZEN; staff accounts are Admin-provisioned (Phase 14)
                 .ward(ward)
+                .localBodyCode(homeBody != null ? homeBody.code() : null)
+                .districtCode(homeBody != null ? homeBody.districtCode() : null)
                 .reputationScore(100) // matches V3's DEFAULT 100
                 .status(UserStatus.ACTIVE)
                 .failedLoginCount(0)
@@ -192,7 +205,8 @@ public class AuthService {
      * discard both, breaking the lockout feature and stranding the client
      * in an MFA state with no OTP actually saved.
      */
-    @Transactional(noRollbackFor = {MfaRequiredException.class, BadCredentialsExceptionWrapper.class})
+    @Transactional(noRollbackFor = {MfaRequiredException.class, BadCredentialsExceptionWrapper.class,
+            SessionActiveElsewhereException.class})
     public AuthResponse login(LoginRequest request, String deviceLabel, String ipAddress) {
         User user = userRepository.findByMobileNumberOrEmail(request.identifier(), request.identifier())
                 .orElseThrow(() -> new BadCredentialsExceptionWrapper());
@@ -208,6 +222,14 @@ public class AuthService {
         // whether MFA is still pending (MFA failure is tracked separately via
         // the OTP's own attempt_count, not the account lockout counter).
         resetFailedAttempts(user);
+
+        // V41: one device at a time. Asked only after the right password, and
+        // before any MFA code is sent.
+        if (Boolean.FALSE.equals(request.takeOver())) {
+            refreshTokenService.openSession(user.getUserId()).ifPresent(open -> {
+                throw new SessionActiveElsewhereException(DeviceNames.of(open.getDeviceLabel()), open.getIssuedAt());
+            });
+        }
 
         if (RoleConstants.requiresMfa(user.getRole())) {
             if (useEmailForMfa(user)) {

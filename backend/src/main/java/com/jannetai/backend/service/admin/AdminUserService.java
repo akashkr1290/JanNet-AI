@@ -198,6 +198,11 @@ public class AdminUserService {
 
         Role before = target.getRole();
         target.setRole(newRole);
+        if (before == Role.CITIZEN && newRole != Role.CITIZEN) {
+            // A citizen's home area is not a work area; the Admin sets that with updateArea.
+            target.setDistrictCode(null);
+            target.setLocalBodyCode(null);
+        }
         User saved = userRepository.save(target);
 
         auditService.record(actor, "ADMIN_USER_ROLE_CHANGED", "USER", saved.getUserId(),

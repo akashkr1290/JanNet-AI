@@ -58,7 +58,8 @@ public class User {
      * V34 staff jurisdiction, chosen by Admin with the location picker
      * (AdminUserService): the district and the Gram Panchayat / urban body
      * an officer or department head works for; {@link #ward} is their ward.
-     * NULL for citizens, Admins and accounts created before V34.
+     * For a citizen it is the home area chosen at registration (from the
+     * phone's location or a PIN code). NULL for Admins and older accounts.
      */
     @Column(name = "district_code", columnDefinition = "INT UNSIGNED")
     private Integer districtCode;
@@ -93,6 +94,14 @@ public class User {
 
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
+
+    /**
+     * V41: the one device signed in now (refresh_tokens.family_id), or null.
+     * Written only by {@code UserRepository#setActiveSession}: a full-row save
+     * of a User loaded a moment earlier must never bring back an old session.
+     */
+    @Column(name = "active_session_id", length = 36, columnDefinition = "CHAR(36)", insertable = false, updatable = false)
+    private String activeSessionId;
 
     /** Audit GAP-041 (V30): set when the account's personal data was erased; such an account stays suspended. */
     @Column(name = "erased_at")

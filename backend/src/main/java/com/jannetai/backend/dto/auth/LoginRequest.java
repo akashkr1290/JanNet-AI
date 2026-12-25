@@ -11,6 +11,17 @@ public record LoginRequest(
         String identifier,
 
         @NotBlank
-        String password
+        String password,
+
+        /**
+         * V41: what to do when the account is signed in on another device.
+         * false = answer 409 SESSION_ACTIVE_ELSEWHERE so the app can ask first;
+         * true or omitted (older apps) = sign in here and sign the other out.
+         */
+        Boolean takeOver
 ) {
+    /** Without the V41 question: sign in here. */
+    public LoginRequest(String identifier, String password) {
+        this(identifier, password, null);
+    }
 }
