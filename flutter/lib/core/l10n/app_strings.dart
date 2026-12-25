@@ -38,7 +38,7 @@ class AppStrings {
 
   static const Map<String, Map<String, String>> _strings = {
     'EN': {
-      'app_title': 'JanNet AI',
+      'app_title': 'NagrikConnect',
       'nav_home': 'Home',
       'nav_my_complaints': 'My Complaints',
       'nav_submit': 'Submit',
@@ -95,7 +95,7 @@ class AppStrings {
       'loc_search_hint': 'Search a place, landmark or road',
       'loc_search_area_hint': 'Type the area, colony or landmark (e.g. Republic Crossing, Ghaziabad)',
       'loc_know_pin': 'I know the PIN code',
-      'loc_not_served': 'This place is outside the area served by JanNet. You can still report it - an officer will review it.',
+      'loc_not_served': 'This place is outside the area served by NagrikConnect. You can still report it - an officer will review it.',
       'loc_search_village': 'Search the village name',
       'loc_no_photo_location': 'This photo has no location saved in it.',
       'loc_camera_tip': "Tip: turn on 'Location tag' in your phone's camera settings, or take the photo with this app's camera.",
@@ -161,7 +161,7 @@ class AppStrings {
       'loc_search_hint': 'जगह, लैंडमार्क या सड़क खोजें',
       'loc_search_area_hint': 'इलाका, कॉलोनी या लैंडमार्क लिखें (जैसे रिपब्लिक क्रॉसिंग, गाजियाबाद)',
       'loc_know_pin': 'मुझे पिन कोड पता है',
-      'loc_not_served': 'यह जगह JanNet के क्षेत्र से बाहर है। आप फिर भी शिकायत कर सकते हैं - अधिकारी जाँच करेंगे।',
+      'loc_not_served': 'यह जगह NagrikConnect के क्षेत्र से बाहर है। आप फिर भी शिकायत कर सकते हैं - अधिकारी जाँच करेंगे।',
       'loc_search_village': 'गाँव का नाम खोजें',
       'loc_no_photo_location': 'इस फोटो में जगह की जानकारी नहीं है।',
       'loc_camera_tip': "सुझाव: फ़ोन के कैमरा की सेटिंग में 'Location tag' चालू करें, या इस ऐप के कैमरे से फोटो लें।",

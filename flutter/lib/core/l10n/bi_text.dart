@@ -17,7 +17,7 @@ class BiText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mainStyle = style ?? const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: JanColors.ink);
+    final mainStyle = style ?? TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: JanColors.ink);
     // Rebuilds when the language is changed, even if the parent does not.
     return ValueListenableBuilder<String>(
       valueListenable: AppStrings.currentLanguage,
