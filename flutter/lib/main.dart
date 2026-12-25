@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 
 import 'core/app_preferences.dart';
 import 'core/auth/session_events.dart';
@@ -6,6 +7,7 @@ import 'core/l10n/app_strings.dart';
 import 'core/l10n/language_store.dart';
 import 'core/theme/jan_theme.dart';
 import 'core/theme/jan_tokens.dart';
+import 'core/theme/theme_store.dart';
 import 'core/widgets/jan_logo.dart';
 import 'core/widgets/jan_surfaces.dart';
 import 'features/auth/auth_api.dart';
@@ -30,19 +32,24 @@ class JannetApp extends StatefulWidget {
   State<JannetApp> createState() => _JannetAppState();
 }
 
-class _JannetAppState extends State<JannetApp> {
+class _JannetAppState extends State<JannetApp> with WidgetsBindingObserver {
   final _navigator = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
     super.initState();
-    AppStrings.currentLanguage.addListener(_languageChanged);
+    WidgetsBinding.instance.addObserver(this);
+    _usePalette();
+    ThemeStore.instance.choice.addListener(_themeChanged);
+    AppStrings.currentLanguage.addListener(_redrawAll);
     SessionEvents.instance.ended.addListener(_sessionEnded);
   }
 
   @override
   void dispose() {
-    AppStrings.currentLanguage.removeListener(_languageChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    ThemeStore.instance.choice.removeListener(_themeChanged);
+    AppStrings.currentLanguage.removeListener(_redrawAll);
     SessionEvents.instance.ended.removeListener(_sessionEnded);
     super.dispose();
   }
@@ -57,10 +64,25 @@ class _JannetAppState extends State<JannetApp> {
     openAsOnlyPage(navigator, SessionEndedScreen(reason: reason));
   }
 
-  /// A language change redraws every screen on the stack (also the ones built
-  /// with const widgets), so labels, hints and tooltips switch at once and no
+  /// The phone or browser switched between light and dark.
+  @override
+  void didChangePlatformBrightness() => _themeChanged();
+
+  void _usePalette() => JanColors.use(
+      ThemeStore.instance.paletteFor(WidgetsBinding.instance.platformDispatcher.platformBrightness));
+
+  void _themeChanged() {
+    final before = JanColors.palette;
+    _usePalette();
+    if (JanColors.palette == before) return;
+    setState(() {}); // a new ThemeData for the Material widgets
+    _redrawAll(); // and every widget that reads JanColors
+  }
+
+  /// A language or theme change redraws every screen on the stack (also the
+  /// ones built with const widgets), so everything switches at once and no
   /// screen loses its state or place.
-  void _languageChanged() {
+  void _redrawAll() {
     void rebuild(Element element) {
       element.markNeedsBuild();
       element.visitChildren(rebuild);
@@ -83,13 +105,19 @@ class _JannetAppState extends State<JannetApp> {
     return ValueListenableBuilder<bool>(
       valueListenable: AppPreferences.highContrast,
       builder: (context, highContrast, _) => MaterialApp(
-        title: 'JanNet AI',
+        title: 'NagrikConnect',
         navigatorKey: _navigator,
         debugShowCheckedModeBanner: false,
-        // UI redesign: the JanNet AI design system (lib/core/theme). The
+        // UI redesign: the NagrikConnect design system (lib/core/theme). The
         // high-contrast setting keeps the same components with deeper
         // text, borders and interactive colours.
-        theme: JanTheme.light(highContrast: highContrast),
+        theme: JanTheme.current(highContrast: highContrast),
+        themeAnimationDuration: Duration.zero, // colours outside the theme switch at once too
+        // Clock and battery icons stay readable on screens without an app bar.
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: JanColors.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+          child: child ?? const SizedBox.shrink(),
+        ),
         home: const _StartupGate(),
         // Real addresses for the legal pages (/#/privacy and /#/terms on the
         // web), so they can be linked from outside the app.
@@ -129,6 +157,7 @@ class _StartupGateState extends State<_StartupGate> {
 
   Future<Widget> _decide() async {
     await LanguageStore.instance.load();
+    await ThemeStore.instance.load();
     if (await AuthApi.instance.isLoggedIn) {
       return resolveHomeScreen();
     }
@@ -158,7 +187,7 @@ class _StartupGateState extends State<_StartupGate> {
   }
 }
 
-/// UI redesign: reference splash - JanNet AI mark, wordmark and tagline on
+/// UI redesign: the NagrikConnect mark, wordmark and tagline on
 /// the city backdrop while the session is checked. Shown only for as long
 /// as the startup checks above take.
 class _SplashScreen extends StatelessWidget {
@@ -170,21 +199,21 @@ class _SplashScreen extends StatelessWidget {
       body: JanBackdrop(
         child: Center(
           child: Semantics(
-            label: trs('JanNet AI is starting'),
+            label: trs('NagrikConnect is starting'),
             liveRegion: true,
-            child: const Column(
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                JanLogoMark(size: 96),
-                SizedBox(height: JanSpace.lg),
-                JanLogo(showMark: false, fontSize: 34),
-                SizedBox(height: JanSpace.xs),
+                const JanLogoMark(size: 96),
+                const SizedBox(height: JanSpace.lg),
+                const JanLogo(showMark: false, fontSize: 34),
+                const SizedBox(height: JanSpace.xs),
                 Text(
                   'Report civic issues. Track the fix.',
                   style: TextStyle(color: JanColors.muted, fontSize: 17, letterSpacing: 0.4),
                 ),
-                SizedBox(height: JanSpace.xxl),
-                SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
+                const SizedBox(height: JanSpace.xxl),
+                const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 3)),
               ],
             ),
           ),
