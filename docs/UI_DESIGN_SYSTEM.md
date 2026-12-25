@@ -1,4 +1,4 @@
-# JanNet AI – Flutter UI Design System
+# NagrikConnect: Flutter UI design system
 
 This describes the Flutter UI redesign (patch `jannet-ai-complete-ui-redesign.patch`).
 It restyles every existing screen to match the reference designs in `UI Photo.zip`.
@@ -9,8 +9,9 @@ are no new endpoints or new dependencies.
 
 | File | Purpose |
 |---|---|
-| `lib/core/theme/jan_tokens.dart` | Design tokens: `JanColors`, `JanSpace`, `JanRadius`, `JanShadows`, `JanBreakpoints` |
-| `lib/core/theme/jan_theme.dart` | `JanTheme.light({highContrast})` builds the full Material 3 `ThemeData` from the tokens |
+| `lib/core/theme/jan_tokens.dart` | Design tokens: `JanPalette` (light and dark), `JanColors`, `JanSpace`, `JanRadius`, `JanShadows`, `JanBreakpoints` |
+| `lib/core/theme/theme_store.dart` | `ThemeStore`: the light/dark choice on this device |
+| `lib/core/theme/jan_theme.dart` | `JanTheme.current({highContrast})` builds the full Material 3 `ThemeData` from the tokens |
 | `lib/core/widgets/jan_logo.dart` | Vector logo mark (`JanLogoMark`) and wordmark (`JanLogo`), with no image assets |
 | `lib/core/widgets/jan_illustrations.dart` | Skyline / civic-network painters, dashboard hero, state illustrations |
 | `lib/core/widgets/jan_surfaces.dart` | `JanBackdrop`, `ResponsiveCenter`, `JanCard`, `JanSectionHeader`, `JanPageHeading`, `JanFieldLabel`, `JanPage` |
@@ -23,26 +24,31 @@ are no new endpoints or new dependencies.
 | `lib/features/complaints/widgets/category_visuals.dart` | `CategoryVisual` / `CategoryTile` per complaint category |
 | `lib/features/complaints/widgets/status_timeline.dart` | `StatusTimeline`, shared by the citizen and officer detail screens |
 
-## 2. Colour
+## 2. Colour and themes
 
-The reference palette has sky blue `#5C9FD8`, navy `#203A5F`, teal `#38A9A2` and
-amber `#F3A83F`. Some of these fail WCAG AA for small text:
+There are two themes. **Light is light blue, dark is green.** The person picks "Same as device",
+"Light" or "Dark" in Settings > Theme, or with the sun/moon button on the first page and on the
+sign-in screens. The choice is kept on the device (`ThemeStore`).
 
-- white on sky: 2.8:1
-- white on teal: 2.9:1
-- white on amber: 2.0:1
+`JanPalette.light` and `JanPalette.dark` hold the colours. `JanColors.<name>` reads the palette in
+use, so it is **not a constant**: do not put it in a `const` expression, a `static const` or a
+default parameter value.
 
-So each colour has two roles:
+| Meaning | Name | Light | Dark |
+|---|---|---|---|
+| Main colour: buttons, links, selection | `primary` (text on it: `onPrimary`) | `#0F4FD8` | `#2FD6C4` |
+| Page | `background` | `#EAF1FF` | `#0D1B20` |
+| Cards | `card`, `surface` | `#FFFFFF`, `#F8FBFF` | see `jan_tokens.dart` |
+| Headings / text / small text | `navy` / `ink` / `muted` | `#0B1B3F` / `#0B1B3F` / `#475A82` | see `jan_tokens.dart` |
+| Panels that are dark in both themes | `contrast` (text on it: `white`) | `#0A2A7A` | `#0B3F3B` |
+| Highlight | `hot` | `#FFA81F` | `#FFB23E` |
+| Done | `teal` on `tealLight` | `#17693F` | `#8FE08A` |
 
-| Reference colour | Decorative use (logo, illustrations) | Text and filled-control use (AA) |
-|---|---|---|
-| Sky `#5C9FD8` | `JanColors.sky` | `JanColors.primary` `#2C6FAE` (5.3:1 with white) |
-| Teal `#38A9A2` | `JanColors.tealBrand` | `JanColors.teal` `#1F7F79` (4.8:1 with white) |
-| Amber `#F3A83F` | `JanColors.amber` (surfaces only) | Navy text on amber (5.7:1); `JanColors.amberDark` for amber-family text |
+Every text and background pair used for text is at least 4.5:1 in both themes
+(`test/core/theme/theme_test.dart`). The high-contrast setting works on top of both themes.
 
-Secondary text is `JanColors.muted` `#5B6B80`, at 4.7:1 or better on white and on the page
-background. The high-contrast user setting (`AppPreferences.highContrast`) is passed to
-`JanTheme.light(highContrast: true)`. That mode darkens the text and borders.
+A custom painter keeps `final JanPalette _palette = JanColors.palette;` and compares it in
+`shouldRepaint`, otherwise it keeps the old colours after a switch.
 
 ### Complaint status colours
 
@@ -50,7 +56,7 @@ Every status has a colour, an icon and a text label. The label is always shown, 
 colour is never the only signal.
 
 - Submitted / Under review: amber
-- Verified / Assigned: navy
+- Verified / Assigned: dark blue (light theme)
 - In progress / Reopened: blue
 - Resolved / Closed: teal
 - Rejected / Duplicate: red
@@ -63,7 +69,7 @@ colour is never the only signal.
   - Expanded is at 1024 px.
   - Content is capped at 1180 px and forms at 560 px.
 - **Home shells** (`JanShell`):
-  - Phones and tablets get the JanNet top bar and a floating rounded bottom navigation.
+  - Phones and tablets get the NagrikConnect top bar and a floating rounded bottom navigation.
   - At 1024 px and wider there is a navy side rail (logo, role, destinations, sign out), a slim top bar, and centred content.
 - **Auth screens**:
   - Phones get a single column form.

@@ -1,4 +1,7 @@
-# JANNet AI
+# NagrikConnect (formerly JanNet AI)
+
+> The app is called **NagrikConnect** since December 2026. Repository, package, database and
+> server names, the web address and complaint numbers (`JN-...`) still use the old name.
 
 An AI-assisted civic complaint management system. Citizens report civic issues
 (potholes, garbage overflow, water leakage, broken street lights, open manholes,

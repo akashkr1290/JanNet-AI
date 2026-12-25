@@ -56,7 +56,7 @@ POST ${SMS_PROVIDER_URL}
 Authorization: Bearer ${SMS_PROVIDER_API_KEY}
 Content-Type: application/json
 
-{"to": "+919876543210", "message": "Your JanNet AI OTP for registration is 482913. It expires in 5 minutes. ..."}
+{"to": "+919876543210", "message": "Your NagrikConnect OTP for registration is 482913. It expires in 5 minutes. ..."}
 ```
 
 Any 2xx response is treated as "accepted by the provider". `SMS_PROVIDER_URL`

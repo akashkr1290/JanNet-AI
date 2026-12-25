@@ -345,3 +345,16 @@ Patch: `akash-photo-relevance.patch` (one patch, applied by Akash). Problem: any
   - Database: V1 to V41 EXECUTED on MySQL 8.0.46, no errors.
   - Backend: Maven Central not reachable, so `mvn verify` NOT EXECUTED. The changed classes were compiled and their unit tests run with JUnit against small stand-ins for the Spring classes (96 of 98 passed; the 2 others depend on the PDF library and on Spring annotations that the stand-ins do not have).
   - Flutter: no SDK, so `flutter analyze` / `flutter test` NOT EXECUTED. Syntax and imports of every changed file were checked.
+
+## Round 4, batch 2: NagrikConnect name and themes (25 Dec 2026)
+
+- The app is called **NagrikConnect** in every visible text: app, web page, Android label, OTP
+  SMS/e-mail, staff e-mails, notifications, PDFs, CSV, assistant, and all six translations.
+  New N logo and icons. Unchanged on purpose: web address, complaint numbers (JN-), database,
+  server and repository names, package name and application id, storage keys, user agents.
+- **Light theme = light blue, dark theme = green**, on all screens. Choice "Same as device /
+  Light / Dark" in Settings, plus a sun/moon button on the first page and the sign-in screens.
+  See `docs/UI_DESIGN_SYSTEM.md` section 2.
+- The society home has a Settings button.
+- No database change and no API change.
+- Next: batch 3, the new first page.
