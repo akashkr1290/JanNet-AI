@@ -117,8 +117,22 @@ class UnitOption {
   final String? blockName;
   final String? unitType;
   final int? floor;
+  final String? blockId;
 
-  const UnitOption({required this.unitId, required this.label, this.blockName, this.unitType, this.floor});
+  /// People living in the unit and open join requests; only the Society Admin gets them.
+  final int? residents;
+  final int? waiting;
+
+  const UnitOption({
+    required this.unitId,
+    required this.label,
+    this.blockName,
+    this.unitType,
+    this.floor,
+    this.blockId,
+    this.residents,
+    this.waiting,
+  });
 
   factory UnitOption.fromJson(Map<String, dynamic> json) => UnitOption(
         unitId: (json['unitId'] as String?) ?? '',
@@ -126,6 +140,9 @@ class UnitOption {
         blockName: (json['blockName'] as String?),
         unitType: json['unitType'] as String?,
         floor: (json['floor'] as num?)?.toInt(),
+        blockId: json['blockId'] as String?,
+        residents: (json['residents'] as num?)?.toInt(),
+        waiting: (json['waiting'] as num?)?.toInt(),
       );
 }
 
@@ -337,6 +354,40 @@ class SocietyApi {
   Future<void> createBlock(String name, String kind) async {
     await _inside((t) => _api.post('/society/blocks', body: {'name': name, 'kind': kind}, bearer: t));
   }
+
+  Future<void> updateBlock(String blockId, String name, String kind) async {
+    await _inside((t) => _api.put('/society/blocks/$blockId', body: {'name': name, 'kind': kind}, bearer: t));
+  }
+
+  /// Only an empty block; otherwise the server answers with the reason.
+  Future<void> deleteBlock(String blockId) async {
+    await _inside((t) => _api.delete('/society/blocks/$blockId', bearer: t));
+  }
+
+  /// Adds a unit, or changes the one with [unitId].
+  Future<void> saveUnit({
+    String? unitId,
+    required String label,
+    String? blockId,
+    required String unitType,
+    int? floor,
+  }) async {
+    final body = {'label': label, 'blockId': blockId, 'unitType': unitType, 'floor': floor};
+    await _inside((t) => unitId == null
+        ? _api.post('/society/units', body: body, bearer: t)
+        : _api.put('/society/units/$unitId', body: body, bearer: t));
+  }
+
+  /// Only a unit nobody lives in; otherwise the server answers with the reason.
+  Future<void> deleteUnit(String unitId) async {
+    await _inside((t) => _api.delete('/society/units/$unitId', bearer: t));
+  }
+
+  /// [blockId] value for the units that belong to no block.
+  static const noBlock = 'none';
+
+  /// The server sends at most this many units at once.
+  static const maxUnits = 1000;
 
   Future<List<UnitOption>> units({String? blockId, String? query}) async {
     final json = await _inside(
