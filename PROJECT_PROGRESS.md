@@ -388,6 +388,8 @@ approval of every post.
 - [x] Part 2, Resident Access: owners and tenants add a photo of the rent agreement or electricity
   bill; the Society Admin sees checks per request, opens the proof, asks for a missing one, and can
   approve an owner or tenant only with a proof. The file is deleted with the decision. Migration V42.
-- [ ] Part 3, Facility Staff: invitation links.
+- [x] Part 3, Facility Staff: the Society Admin makes a one-time link for a guard, worker or
+  maintenance person and sends it on WhatsApp; the person registers or signs in and joins. New screen
+  "Manage Facility Staff" with joined and invited staff. Setting `SOCIETY_WEB_BASE_URL`. Migration V43.
 - [ ] Part 4, Staff Categories: add and edit.
 - [ ] Part 5, Community Board: Notice, Poll and Event tabs, approval of every post.

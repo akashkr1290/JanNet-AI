@@ -88,7 +88,7 @@ Calls under `/api/v1/society/**` need the **society token** from
 | `POST /api/v1/society/members/{id}/approve` | Society Admin, owner (tenant/family of own flat) | Approve |
 | `POST /api/v1/society/members/{id}/reject` | Same | Reject |
 | `POST /api/v1/society/members/{id}/remove` | Society Admin | Remove; an admin cannot remove their own admin role |
-| `POST /api/v1/society/members/staff` | Society Admin | `{"mobileNumber", "role"}` for an existing account |
+| `POST /api/v1/society/members/staff` | Society Admin | `{"mobileNumber", "role"}` for an existing account, added at once |
 
 Postman: folder **21. JanNet Society (Sections 1-2)** in
 `postman/JanNet_AI.postman_collection.json` (variables `societyId`,
@@ -112,8 +112,32 @@ Postman: folder **21. JanNet Society (Sections 1-2)** in
 | `GET /api/v1/society/members/{id}/proof` | Society Admin | `{"proofType", "url", "addedAt"}` |
 | `POST /api/v1/society/members/{id}/ask-proof` | Society Admin | Ask the person for a proof |
 
+## Staff invitations
+
+- The Society Admin enters a role (guard, worker, maintenance) and a mobile number and gets a link
+  `<web address>/#/join/XXXX-XXXX-XXXX` to send on WhatsApp. The person may not have an account yet.
+- The link works **once**, for **48 hours**, and only for an account with that mobile number. A new link
+  for the same number and role replaces the earlier one. The admin can cancel an open invitation.
+- Only the SHA-256 hash of the code is stored, so the link is shown once and cannot be read again.
+- Opening the link shows the society, the role and the last 4 digits of the number. A new person
+  registers with name, that number, e-mail (the verification code goes there) and password, signs in and
+  joins. In the Android app the link or code is entered under "Join your society".
+- A wrong, used, cancelled and expired code get the same answer (404), and look-ups are limited per network.
+- The society's admins are notified when somebody joins. `InvitationSweepJob` deletes an invitation 30
+  days after it ended.
+- Web address: `SOCIETY_WEB_BASE_URL`; when empty, the first address of `CORS_ALLOWED_ORIGINS`.
+
+| Method and path | Who | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/society/invitations` | Society Admin | `{"mobileNumber", "role"}`; answer has `code`, `link` and `shareText`. At most 50 a day |
+| `GET /api/v1/society/invitations` | Society Admin | Open invitations, without the link |
+| `POST /api/v1/society/invitations/{id}/cancel` | Society Admin | Cancel |
+| `GET /api/v1/public/society-invitations/{code}` | Everyone | Society, role, last 4 digits |
+| `POST /api/v1/societies/invitations/{code}/accept` | Signed-in person with that number | Join |
+
 ## Database changes
 
+- Platform database: `V43__society_staff_invitations.sql` adds `society_invitations`.
 - Platform database: `V42__resident_proof.sql` adds `proof_type`, `proof_key`, `proof_added_at` and
   `proof_requested_at` to `society_memberships`.
 
@@ -121,7 +145,7 @@ Postman: folder **21. JanNet Society (Sections 1-2)** in
   name and PIN code). No new tables.
 - Society databases: none. Blocks and units already exist from
   `database/society-migrations/V1__society_core.sql`.
-- The pending Sahayak insights patch must now use **V43** or later (V42 is taken).
+- The pending Sahayak insights patch must now use **V44** or later (V43 is taken).
 
 ## Privacy
 
