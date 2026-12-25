@@ -10,6 +10,7 @@ are no new endpoints or new dependencies.
 | File | Purpose |
 |---|---|
 | `lib/core/theme/jan_tokens.dart` | Design tokens: `JanPalette` (light and dark), `JanColors`, `JanSpace`, `JanRadius`, `JanShadows`, `JanBreakpoints` |
+| `web/first_page/` | 3D first page of the website (HTML); its colours in `first_page.css` must match `jan_tokens.dart` |
 | `lib/core/theme/theme_store.dart` | `ThemeStore`: the light/dark choice on this device |
 | `lib/core/theme/jan_theme.dart` | `JanTheme.current({highContrast})` builds the full Material 3 `ThemeData` from the tokens |
 | `lib/core/widgets/jan_logo.dart` | Vector logo mark (`JanLogoMark`) and wordmark (`JanLogo`), with no image assets |

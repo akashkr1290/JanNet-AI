@@ -357,4 +357,19 @@ Patch: `akash-photo-relevance.patch` (one patch, applied by Akash). Problem: any
   See `docs/UI_DESIGN_SYSTEM.md` section 2.
 - The society home has a Settings button.
 - No database change and no API change.
-- Next: batch 3, the new first page.
+
+## Round 4, batch 3: new first page of the website (25 Dec 2026)
+
+- The website shows a 3D first page (`flutter/web/first_page/`): Civic / Society switch, what you can
+  report, how it works, confirming the place, and the society section. Light blue and green themes,
+  all seven languages. It is plain HTML in a frame inside the app; `first_page_web.dart` answers its
+  messages (sign in, theme, language, privacy, terms).
+- The Android app keeps the drawn first page. So do browsers without WebGL, or when the page does not
+  answer within 15 seconds.
+- Motion stops for people who ask for reduced motion and slows down on weak devices.
+- Bills and events are not mentioned, because they are not built yet.
+- 3D source: `flutter/tool/first_page_3d/` (three.js, MIT). The built file is committed.
+- nginx: `X-Frame-Options` is now `SAMEORIGIN`, so the site can frame its own page; other sites still cannot.
+- `scripts/test-local.sh all` runs the backend, AI and Flutter checks with one command, now also the
+  society database tests.
+- No database change and no API change.
