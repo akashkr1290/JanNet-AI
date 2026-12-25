@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.UUID;
@@ -28,6 +29,9 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
+
+    /** How long a just-replaced token still works, for the same device only. */
+    private static final Duration ROTATION_GRACE = Duration.ofSeconds(60);
 
     private final RefreshTokenRepository refreshTokenRepository;
     private final UserRepository userRepository;
@@ -110,6 +114,11 @@ public class RefreshTokenService {
         if (existing.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new InvalidRefreshTokenException("Refresh token has expired");
         }
+        if (isRepeatOfLastRotation(existing, active)) {
+            // The app never received the answer (lost connection), or two browser tabs
+            // renewed together: give the same device another token instead of signing it out.
+            return issue(existing.getUser(), existing.getFamilyId(), deviceLabel, ipAddress);
+        }
         if (existing.getRevokedAt() != null) {
             // Reuse of a rotated/revoked token: treat as compromise, kill the family.
             refreshTokenRepository.revokeFamily(existing.getFamilyId(), LocalDateTime.now());
@@ -127,6 +136,13 @@ public class RefreshTokenService {
         existing.setReplacedByTokenId(next.entity().getRefreshTokenId());
         refreshTokenRepository.save(existing);
         return next;
+    }
+
+    /** Rotated (not signed out) moments ago, by the device that is still the active one. */
+    private static boolean isRepeatOfLastRotation(RefreshToken token, String activeSession) {
+        return token.getRevokedAt() != null && token.getReplacedByTokenId() != null
+                && token.getFamilyId().equals(activeSession)
+                && token.getRevokedAt().isAfter(LocalDateTime.now().minus(ROTATION_GRACE));
     }
 
     /** Logout: revoke just this token's family (this session/device). */

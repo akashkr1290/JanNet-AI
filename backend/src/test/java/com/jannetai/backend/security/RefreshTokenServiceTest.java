@@ -100,6 +100,39 @@ class RefreshTokenServiceTest {
         verify(users).clearActiveSession(1L, "phone");
     }
 
+    private void presentRotated(LocalDateTime revokedAt) {
+        when(tokens.findByTokenHash(anyString())).thenReturn(Optional.of(RefreshToken.builder().user(user)
+                .familyId("phone").expiresAt(LocalDateTime.now().plusDays(1)).revokedAt(revokedAt)
+                .replacedByTokenId(9L).build()));
+    }
+
+    @Test
+    void renewingTwiceBecauseTheAnswerWasLostDoesNotSignOut() {
+        user.setActiveSessionId("phone");
+        presentRotated(LocalDateTime.now().minusSeconds(10));
+
+        assertThat(service.validateAndRotate("raw", "device", "ip").entity().getFamilyId()).isEqualTo("phone");
+        verify(tokens, never()).revokeFamily(any(), any());
+    }
+
+    @Test
+    void replacedTokenStillEndsTheSessionLater() {
+        user.setActiveSessionId("phone");
+        presentRotated(LocalDateTime.now().minusMinutes(2));
+
+        assertThatThrownBy(() -> service.validateAndRotate("raw", "device", "ip"))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+        verify(tokens).revokeFamily(eq("phone"), any());
+    }
+
+    @Test
+    void replacedTokenDoesNotWorkAfterSigningOut() {
+        presentRotated(LocalDateTime.now().minusSeconds(10));
+
+        assertThatThrownBy(() -> service.validateAndRotate("raw", "device", "ip"))
+                .isInstanceOf(InvalidRefreshTokenException.class);
+    }
+
     @Test
     void signingOutEverywhereLeavesNoActiveDevice() {
         service.revokeAllForUser(1L);
