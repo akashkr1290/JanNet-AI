@@ -28,7 +28,8 @@ public class SocietyRateLimiter {
         COMMENT(60, Duration.ofDays(1)),
         DAILY_HELP_ADD(20, Duration.ofDays(1)),
         VISITOR_PASS(30, Duration.ofDays(1)),
-        STAFF_INVITE(50, Duration.ofDays(1));
+        STAFF_INVITE(50, Duration.ofDays(1)),
+        BILL_PAYMENT(20, Duration.ofDays(1));
 
         final int max;
         final Duration window;

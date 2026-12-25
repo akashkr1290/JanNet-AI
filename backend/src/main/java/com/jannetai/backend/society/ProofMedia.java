@@ -38,14 +38,18 @@ public class ProofMedia {
         if (photo == null || photo.isEmpty()) {
             throw new IllegalArgumentException("Add a photo of the proof");
         }
+        return storeIn(photo, "society/" + societyPublicId + "/proof/" + membershipPublicId);
+    }
+
+    /** Checks and stores a photo in a folder of the society; returns its storage key. */
+    public String storeIn(MultipartFile photo, String folder) {
         if (photo.getContentType() == null || !TYPES.contains(photo.getContentType())) {
             throw new IllegalArgumentException("The photo must be JPEG, PNG or WebP");
         }
         if (photo.getSize() > MAX_BYTES) {
             throw new IllegalArgumentException("The photo is too large (at most 5 MB)");
         }
-        return storageService.store(imageValidationService.validateAndSanitize(photo),
-                "society/" + societyPublicId + "/proof/" + membershipPublicId).storageKey();
+        return storageService.store(imageValidationService.validateAndSanitize(photo), folder).storageKey();
     }
 
     public String url(String storageKey) {
