@@ -97,57 +97,57 @@ def _run(coro):
 def test_without_key_uses_keywords(no_gemini_key):
     r = _run(svc.categorize("Kitchen tap leaking, pipe wet", "FLAT", None))
     assert r.source == CategorySource.KEYWORDS
-    assert r.category.value == "PLUMBING"
+    assert r.category == "PLUMBING"
     assert r.needs_review is False  # two keywords -> 0.7 >= 0.6
     assert r.fallback_reason == "GEMINI_API_KEY not configured"
 
 
 def test_weak_keyword_guess_needs_review(no_gemini_key):
     r = _run(svc.categorize("the fan", None, None))
-    assert r.category.value == "ELECTRICAL"
+    assert r.category == "ELECTRICAL"
     assert r.needs_review is True
 
 
 def test_confident_gemini_answer_is_used(gemini_key, monkeypatch):
-    async def fake(description, location_type, photo):
+    async def fake(description, location_type, photo, names):
         return "LIFT", 0.92, "Lift stops between floors"
     monkeypatch.setattr(svc, "_call_gemini", fake)
     r = _run(svc.categorize("lift ruk jata hai", "COMMON", None))
-    assert (r.category.value, r.confidence, r.needs_review, r.source) == ("LIFT", 0.92, False, CategorySource.GEMINI)
+    assert (r.category, r.confidence, r.needs_review, r.source) == ("LIFT", 0.92, False, CategorySource.GEMINI)
     assert r.summary == "Lift stops between floors"
 
 
 def test_unsure_gemini_answer_needs_review(gemini_key, monkeypatch):
-    async def fake(description, location_type, photo):
+    async def fake(description, location_type, photo, names):
         return "CLEANING", 0.48, None
     monkeypatch.setattr(svc, "_call_gemini", fake)
     r = _run(svc.categorize("something smells", "COMMON", None))
-    assert r.category.value == "CLEANING" and r.needs_review is True
+    assert r.category == "CLEANING" and r.needs_review is True
 
 
 def test_gemini_error_falls_back_to_keywords(gemini_key, monkeypatch):
-    async def boom(description, location_type, photo):
+    async def boom(description, location_type, photo, names):
         raise RuntimeError("quota")
     monkeypatch.setattr(svc, "_call_gemini", boom)
     r = _run(svc.categorize("No water, tank empty, motor off", None, None))
     assert r.source == CategorySource.KEYWORDS
-    assert r.category.value == "WATER"
+    assert r.category == "WATER"
     assert r.fallback_reason == "api_error: RuntimeError"
 
 
 def test_unusable_gemini_reply_falls_back(gemini_key, monkeypatch):
-    async def junk(description, location_type, photo):
+    async def junk(description, location_type, photo, names):
         return None, None, None
     monkeypatch.setattr(svc, "_call_gemini", junk)
     r = _run(svc.categorize("please help", None, None))
     assert r.fallback_reason == "unusable_reply"
-    assert r.category.value == "OTHER" and r.needs_review is True
+    assert r.category == "OTHER" and r.needs_review is True
 
 
 def test_photo_is_not_sent_unless_enabled(gemini_key, monkeypatch):
     seen = {}
 
-    async def fake(description, location_type, photo):
+    async def fake(description, location_type, photo, names):
         seen["photo"] = photo
         return "PLUMBING", 0.9, None
     monkeypatch.setattr(svc, "_call_gemini", fake)
@@ -156,6 +156,49 @@ def test_photo_is_not_sent_unless_enabled(gemini_key, monkeypatch):
     monkeypatch.setattr(get_settings(), "society_send_photos_to_gemini", True)
     _run(svc.categorize("tap", "FLAT", b"\xff\xd8\xff photo"))
     assert seen["photo"] == b"\xff\xd8\xff photo"
+
+
+# ---- the society's own categories ----
+
+OWN = {"PLUMBING": "Plumbing", "LIFT": "Garden", "C_1": "Pest control", "C_2": "कीट नियंत्रण", "OTHER": "Other"}
+
+
+def test_own_categories_are_found_by_their_name():
+    assert svc.keyword_guess("Need pest control in kitchen", OWN) == ("C_1", svc.KEYWORD_STRONG)
+    assert svc.keyword_guess("रसोई में कीट हैं", {"C_2": "कीट", "OTHER": "Other"}) == ("C_2", svc.KEYWORD_WEAK)
+    assert svc.keyword_guess("kitchen tap", OWN) == ("PLUMBING", svc.KEYWORD_WEAK)
+
+
+def test_renamed_and_removed_built_in_categories_lose_their_old_words():
+    assert svc.keyword_guess("lift is stuck", OWN) == ("OTHER", 0.0)
+    assert svc.keyword_guess("garden is dry", OWN) == ("LIFT", svc.KEYWORD_WEAK)
+    assert svc.keyword_guess("car in my parking", OWN) == ("OTHER", 0.0)
+
+
+def test_prompt_and_reply_use_the_own_list():
+    p = svc.build_prompt("cockroaches", "FLAT", False, OWN)
+    assert "Allowed categories: PLUMBING, LIFT, C_1, C_2, OTHER." in p
+    assert "C_1 = Pest control." in p and "LIFT = Garden." in p and "PARKING" not in p
+    assert svc.parse_reply('{"category": "C_1", "confidence": 0.9}', OWN)[0] == "C_1"
+    assert svc.parse_reply('{"category": "PARKING", "confidence": 0.9}', OWN)[0] is None
+
+
+def test_gemini_gets_the_own_list(gemini_key, monkeypatch):
+    async def fake(description, location_type, photo, names):
+        assert names == OWN
+        return "C_1", 0.9, None
+    monkeypatch.setattr(svc, "_call_gemini", fake)
+    assert _run(svc.categorize("cockroaches", "FLAT", None, OWN)).category == "C_1"
+
+
+def test_endpoint_takes_the_own_list(no_gemini_key):
+    own = [{"code": "C_1", "name": "Pest control"}]
+    r = client.post(URL, headers=AUTH, json={"description": "pest control please", "categories": own})
+    assert r.status_code == 200 and r.json()["category"] == "C_1"
+    r = client.post(URL, headers=AUTH, json={"description": "please help", "categories": own})
+    assert r.json()["category"] == "OTHER" and r.json()["needs_review"] is True
+    bad = [{"code": "c 1", "name": "Pest"}]
+    assert client.post(URL, headers=AUTH, json={"description": "tap", "categories": bad}).status_code == 422
 
 
 # ---- HTTP contract ----
