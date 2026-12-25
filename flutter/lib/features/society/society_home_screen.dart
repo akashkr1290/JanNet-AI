@@ -8,6 +8,9 @@ import '../../core/widgets/jan_surfaces.dart';
 import '../auth/auth_navigation.dart';
 import '../settings/screens/personal_settings_screen.dart';
 import 'audit/society_audit_screen.dart';
+import 'billing/billing_screen.dart';
+import 'billing/ledger_view.dart';
+import 'billing/my_bills_screen.dart';
 import 'community/community_board_screen.dart';
 import 'gate/guard_desk_screen.dart';
 import 'gate/resident_visitors_screen.dart';
@@ -140,7 +143,7 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             label: 'Community',
             icon: Icons.campaign_outlined,
             selectedIcon: Icons.campaign_rounded,
-            heading: 'Community',
+            heading: 'Community Board',
             builder: (_) => const CommunityBoardScreen(embedded: true),
           ),
         if (_session.isAdmin) ...[
@@ -265,6 +268,18 @@ class _SocietyOverview extends StatelessWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffCategoriesScreen())),
           ),
           _Step(
+            icon: Icons.campaign_outlined,
+            title: 'Community Board',
+            subtitle: 'Notices, polls and events, and posts that wait for your approval.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityBoardScreen())),
+          ),
+          _Step(
+            icon: Icons.account_balance_wallet_outlined,
+            title: 'Accounting and Billing',
+            subtitle: 'Monthly bills, payments, expenses and the ledger.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BillingScreen())),
+          ),
+          _Step(
             icon: Icons.history_rounded,
             title: 'Audit log',
             subtitle: 'Who changed what, and when.',
@@ -336,6 +351,19 @@ class _SocietyOverview extends StatelessWidget {
           ),
         ],
         if (resident) ...[
+          const JanSectionHeader(title: 'Bills'),
+          _Step(
+            icon: Icons.receipt_long_outlined,
+            title: 'My bills',
+            subtitle: 'Pay the maintenance with UPI and get your receipts.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyBillsScreen())),
+          ),
+          _Step(
+            icon: Icons.menu_book_outlined,
+            title: 'Society ledger',
+            subtitle: 'What the society received and what it spent.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LedgerScreen())),
+          ),
           const JanSectionHeader(title: 'Daily help'),
           _Step(
             icon: Icons.cleaning_services_outlined,
@@ -355,15 +383,17 @@ class _SocietyOverview extends StatelessWidget {
                 : onOpenTab('Visitors'),
           ),
         ],
-        const JanSectionHeader(title: 'Community'),
-        _Step(
-          icon: Icons.campaign_outlined,
-          title: 'Community board',
-          subtitle: 'Notices from the Society Admin, polls and posts from neighbours.',
-          onTap: () => resident && !session.isAdmin && !session.hasRole(SocietyRole.maintenance)
-              ? onOpenTab('Community')
-              : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityBoardScreen())),
-        ),
+        if (!session.isAdmin) ...[
+          const JanSectionHeader(title: 'Community'),
+          _Step(
+            icon: Icons.campaign_outlined,
+            title: 'Community Board',
+            subtitle: 'Notices and events from the Society Admin, polls and posts from neighbours.',
+            onTap: () => resident && !session.hasRole(SocietyRole.maintenance)
+                ? onOpenTab('Community')
+                : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommunityBoardScreen())),
+          ),
+        ],
       ],
     );
   }

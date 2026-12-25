@@ -73,6 +73,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
             body: 'To join a society you may add a photo of your rent agreement or electricity bill. Only the Society Admin of that society can see it. It is deleted when the request is decided, or after 30 days. Never add Aadhaar or another identity document.',
           ),
           _Section(
+            icon: Icons.receipt_long_outlined,
+            title: 'Maintenance bills',
+            body: 'Your society can send you maintenance bills. You pay straight to the society; we do not receive the money and never ask for your UPI PIN. The UTR number you enter is seen only by you and the Society Admin. The society ledger shows totals to all residents, never which flat has not paid.',
+          ),
+          _Section(
             icon: Icons.badge_outlined,
             title: 'Staff invitations',
             body: 'A Society Admin can enter the mobile number of a guard, worker or maintenance person to invite them. The number is used only for that invitation and is deleted 30 days after the invitation ends.',
