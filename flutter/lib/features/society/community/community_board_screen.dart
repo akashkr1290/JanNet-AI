@@ -11,10 +11,11 @@ import 'community_api.dart';
 import 'community_widgets.dart';
 import 'new_post_screen.dart';
 import 'post_detail_screen.dart';
+import 'review_posts_screen.dart';
 
-/// The community board (Figma "Resident: Community board"): notices from the
-/// Society Admin (pinned), polls and posts from members. The Society Admin
-/// also sees what the abuse/spam check held back ("To review").
+/// The community board: notices (pinned) and events from the Society Admin,
+/// polls and posts from members. The Society Admin also sees how many posts
+/// wait for approval and opens them with the board's settings.
 class CommunityBoardScreen extends StatefulWidget {
   final bool embedded;
   const CommunityBoardScreen({super.key, this.embedded = false});
@@ -24,12 +25,12 @@ class CommunityBoardScreen extends StatefulWidget {
 }
 
 class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
-  static const _filters = [null, PostKind.notice, PostKind.poll, PostKind.post];
-  static const _review = 'REVIEW';
+  static const _filters = [null, PostKind.notice, PostKind.poll, PostKind.event, PostKind.post];
 
   String? _filter;
   List<CommunityPost>? _posts;
-  ReviewList? _reviewList;
+  int _waiting = 0;
+  BoardSettings _settings = const BoardSettings();
   Object? _loadError;
 
   bool get _admin => SocietySession.instance.isAdmin;
@@ -42,12 +43,14 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
 
   Future<void> _load() async {
     try {
-      final review = _admin ? await CommunityApi.instance.review() : null;
-      final posts = _filter == _review ? review!.posts : await CommunityApi.instance.feed(kind: _filter);
+      final waiting = _admin ? (await CommunityApi.instance.review()).count : 0;
+      final settings = await CommunityApi.instance.settings();
+      final posts = await CommunityApi.instance.feed(kind: _filter);
       if (!mounted) return;
       setState(() {
         _posts = posts;
-        _reviewList = review;
+        _waiting = waiting;
+        _settings = settings;
         _loadError = null;
       });
     } catch (e) {
@@ -68,9 +71,14 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
     _load();
   }
 
-  Future<void> _vote(CommunityPost p, int optionId) async {
+  Future<void> _review() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReviewPostsScreen()));
+    _load();
+  }
+
+  Future<void> _change(CommunityPost p, Future<CommunityPost> Function() call) async {
     try {
-      final updated = await CommunityApi.instance.vote(p.postId, optionId);
+      final updated = await call();
       if (!mounted) return;
       setState(() => _posts = [for (final x in _posts ?? const <CommunityPost>[]) x.postId == p.postId ? updated : x]);
     } on ApiException catch (e) {
@@ -79,7 +87,7 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
   }
 
   Future<void> _new() async {
-    final created = await Navigator.of(context).push<CommunityPost>(MaterialPageRoute(builder: (_) => const NewPostScreen()));
+    final created = await Navigator.of(context).push<CommunityPost>(MaterialPageRoute(builder: (_) => NewPostScreen(settings: _settings)));
     if (created == null || !mounted) return;
     if (created.held) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -88,17 +96,9 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
     _load();
   }
 
-  static String _filterLabel(String? f) => switch (f) {
-        null => 'All',
-        PostKind.notice => 'Notices',
-        PostKind.poll => 'Polls',
-        _ => 'Posts',
-      };
-
   @override
   Widget build(BuildContext context) {
     final posts = _posts;
-    final reviewCount = _reviewList?.count ?? 0;
     Widget list;
     if (posts == null && _loadError != null) {
       list = JanErrorState(message: _loadError.toString(), onRetry: _load);
@@ -115,23 +115,48 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
               runSpacing: JanSpace.xs,
               children: [
                 for (final f in _filters)
-                  HelpdeskFilterChip(label: _filterLabel(f), selected: _filter == f, onTap: () => _setFilter(f)),
-                if (_admin)
-                  HelpdeskFilterChip(
-                      label: 'To review', count: reviewCount, selected: _filter == _review, onTap: () => _setFilter(_review)),
+                  HelpdeskFilterChip(label: f == null ? 'All' : PostKind.label(f), selected: _filter == f, onTap: () => _setFilter(f)),
               ],
             ),
             const SizedBox(height: JanSpace.sm),
+            if (_admin)
+              Padding(
+                padding: const EdgeInsets.only(bottom: JanSpace.xs),
+                child: JanCard(
+                  onTap: _review,
+                  color: _waiting > 0 ? JanColors.amberLight : null,
+                  padding: const EdgeInsets.all(14),
+                  borderRadius: JanRadius.mdAll,
+                  child: Row(
+                    children: [
+                      Icon(Icons.fact_check_outlined, color: _waiting > 0 ? JanColors.amberDark : JanColors.muted),
+                      const SizedBox(width: JanSpace.sm),
+                      Expanded(
+                        child: Text(
+                          switch (_waiting) {
+                            0 => trs('Approval and board settings'),
+                            1 => trs('1 post waits for your approval'),
+                            _ => trs('{0} posts wait for your approval').replaceAll('{0}', '$_waiting'),
+                          },
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, color: _waiting > 0 ? JanColors.amberDark : JanColors.ink),
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: JanColors.muted),
+                    ],
+                  ),
+                ),
+              ),
             if (posts.isEmpty)
-              Text(_filter == _review ? 'Nothing is waiting for review.' : 'Nothing here yet. Start with a post or a poll.',
+              Text(_filter == null ? 'Nothing here yet. Start with a post or a poll.' : 'Nothing here yet.',
                   style: TextStyle(color: JanColors.muted)),
-            for (final p in posts) PostCard(post: p, onTap: () => _open(p), onVote: (o) => _vote(p, o)),
-            if (_filter == _review && (_reviewList?.comments.isNotEmpty ?? false)) ...[
-              const SizedBox(height: JanSpace.sm),
-              Text(trs('{0} comments wait for review. Open the post to see them.')
-                  .replaceAll('{0}', '${_reviewList!.comments.length}'),
-                  style: TextStyle(color: JanColors.muted)),
-            ],
+            for (final p in posts)
+              PostCard(
+                post: p,
+                onTap: () => _open(p),
+                onVote: (o) => _change(p, () => CommunityApi.instance.vote(p.postId, o)),
+                onComing: (coming) => _change(p, () => CommunityApi.instance.setComing(p.postId, coming)),
+              ),
           ],
         ),
       );
@@ -140,11 +165,11 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
       heroTag: 'community-new-post',
       onPressed: _new,
       icon: const Icon(Icons.add_rounded),
-      label: const Text('New post'),
+      label: Text(_admin ? 'New notice, poll or event' : 'New post'),
     );
     if (widget.embedded) {
       return Stack(children: [Positioned.fill(child: list), Positioned(right: 16, bottom: 16, child: fab)]);
     }
-    return JanPage(title: 'Community', body: list, maxWidth: 760, floatingActionButton: fab);
+    return JanPage(title: 'Community Board', body: list, maxWidth: 760, floatingActionButton: fab);
   }
 }
