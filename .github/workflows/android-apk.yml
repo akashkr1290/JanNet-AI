@@ -70,22 +70,39 @@ jobs:
 
       - name: flutter build apk --release
         working-directory: flutter
-        run: flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+        # One APK per processor type instead of one that carries all three (the
+        # third, x86_64, is only for emulators). Debug symbols go to a file of
+        # their own; they are needed to read a crash report of this build.
+        run: >-
+          flutter build apk --release --split-per-abi
+          --target-platform android-arm,android-arm64
+          --split-debug-info=build/symbols
+          --dart-define=API_BASE_URL="$API_BASE_URL"
 
-      - name: Name the APK after the version
+      - name: Name the APKs after the version
         id: apk
         run: |
-          ref="${GITHUB_REF_NAME//\//-}"
-          out="JanNetAI-${ref}-${GITHUB_SHA::7}.apk"
-          cp flutter/build/app/outputs/flutter-apk/app-release.apk "$out"
-          ls -l "$out"
-          sha256sum "$out"
-          echo "file=$out" >> "$GITHUB_OUTPUT"
+          base="NagrikConnect-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}"
+          out=flutter/build/app/outputs/flutter-apk
+          mkdir apk
+          cp "$out/app-arm64-v8a-release.apk" "apk/${base}-most-phones.apk"
+          cp "$out/app-armeabi-v7a-release.apk" "apk/${base}-old-phones.apk"
+          ls -lh apk | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum apk/*
+          echo "name=$base" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK
+      - name: Upload the APKs
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.file }}
-          path: ${{ steps.apk.outputs.file }}
+          name: ${{ steps.apk.outputs.name }}
+          path: apk/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload the debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.name }}-symbols
+          path: flutter/build/symbols
+          if-no-files-found: error
+          retention-days: 90
