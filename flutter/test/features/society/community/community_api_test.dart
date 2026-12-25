@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jannet_ai/features/society/community/community_api.dart';
 import 'package:jannet_ai/features/society/community/community_widgets.dart';
+import 'package:jannet_ai/features/society/community/review_posts_screen.dart';
 
 CommunityPost _poll({int? mine, bool open = true}) => CommunityPost.fromJson({
       'postId': 'p-1',
@@ -81,5 +82,46 @@ void main() {
     await tester.tap(find.text('1 Jan lunch'));
     expect(voted, isNull);
     expect(find.textContaining('Closed'), findsOneWidget);
+  });
+
+  CommunityPost event({bool open = true, bool iCome = false, int coming = 18}) => CommunityPost.fromJson({
+        'postId': 'p-3', 'kind': 'EVENT', 'title': 'Lohri evening', 'body': '', 'authorName': 'Admin',
+        'status': 'VISIBLE', 'eventAt': '2027-01-13T13:30:00', 'eventPlace': 'Main lawn', 'coming': coming,
+        'iCome': iCome, 'eventOpen': open,
+      });
+
+  testWidgets('an event shows when, where and how many come, and takes "I will come"', (tester) async {
+    bool? answer;
+    Future<void> show(CommunityPost p) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: SingleChildScrollView(child: PostCard(post: p, onComing: (coming) => answer = coming))),
+        ));
+    await show(event());
+    expect(find.textContaining('Main lawn'), findsOneWidget);
+    expect(find.text('18 people are coming'), findsOneWidget);
+    await tester.tap(find.text('I will come'));
+    expect(answer, isTrue);
+    await show(event(iCome: true, coming: 1));
+    expect(find.text('1 person is coming'), findsOneWidget);
+    await tester.tap(find.text('I will come'));
+    expect(answer, isFalse);
+    await show(event(open: false));
+    expect(find.text('I will come'), findsNothing);
+  });
+
+  testWidgets('the two board switches change one setting each', (tester) async {
+    final wanted = <Map<String, dynamic>>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: BoardSettingsCard(settings: BoardSettings.fromJson({}), onChanged: (s) => wanted.add(s.toJson())),
+      ),
+    ));
+    expect(find.textContaining('Off: only posts'), findsOneWidget);
+    await tester.tap(find.byType(Switch).at(0));
+    await tester.tap(find.byType(Switch).at(1));
+    expect(wanted, [
+      {'approveEveryPost': true, 'residentPolls': true},
+      {'approveEveryPost': false, 'residentPolls': false},
+    ]);
   });
 }
