@@ -329,3 +329,19 @@ Patch: `akash-photo-relevance.patch` (one patch, applied by Akash). Problem: any
 - **Deploy script.** `jannet-oracle.sh deploy` re-runs itself with sudo (the config folder is root-only, so the config check failed as the ubuntu user).
 - **Server access.** No Elastic IP and SSH allowed from one home IP: when the home IP changes, run `AWS_PROFILE=jannet deployment/aws/new-server.sh allow-ssh <ip>`.
 - **Repository clean-up (24 Dec 2026).** Deleted the branches `backup-before-email-fix` and `backup/main-before-author-fix` (kept as a local bundle on Akash's laptop). They held pre-author-fix commits with placeholder authors (`patch-builder@localhost`, `apni-asli@email.com`). The contributors API lists 4 contributors (akashkr1290, sonuyadav2604, shivangi907, nanni123v), which matches every commit on `main`.
+
+---
+
+## Round 4, batch 1: app fixes (25 Dec 2026)
+
+- **One device per account.** A sign-in makes this device the only one (V41 `users.active_session_id`, the refresh-token family id; also claim `ses` in access tokens). The other device stops at its next request with 401 `SESSION_REPLACED`.
+  - `POST /auth/login` with `takeOver: false` answers 409 `SESSION_ACTIVE_ELSEWHERE` (details: device, last use) after the right password and before any MFA code. `true` or omitted signs in here, so app versions up to 0.9.1 keep working.
+  - Sessions from before V41 stay valid until the next sign-in.
+- **No automatic sign-out.** The app cleared the sign-in on any failed renewal, also on a weak connection or a busy server. It now does so only on 401, 403 or 423, and says why. The server also accepts a renewal repeated within 60 seconds by the same device (answer lost on the way, or two browser tabs).
+- **Home area.** Registration and My Profile find the city, town or Gram Panchayat from the phone's location or a PIN code (`GET /public/areas/...`, own data only, limited per network) instead of the four placeholder wards of V15. `localBodyCode` is optional in `RegisterRequest` and `UpdateProfileRequest`. It is part of the data export and is removed on erasure.
+- **Gate register.** The link opens a web page with a Download PDF button and works for 15 minutes (it was one download within 5 minutes).
+- **App.** Back goes to the previous tab and asks before closing the app; signing in clears the pages behind it; Sign out asks first; rating returns one step back; Civic / Society on the first page and at the top of both homes; no Ask Sahayak button over the report form; a new report starts empty, and an unfinished one is offered as Continue or Start new; mobile number fields take 10 digits.
+- **Verification in the sandbox.**
+  - Database: V1 to V41 EXECUTED on MySQL 8.0.46, no errors.
+  - Backend: Maven Central not reachable, so `mvn verify` NOT EXECUTED. The changed classes were compiled and their unit tests run with JUnit against small stand-ins for the Spring classes (96 of 98 passed; the 2 others depend on the PDF library and on Spring annotations that the stand-ins do not have).
+  - Flutter: no SDK, so `flutter analyze` / `flutter test` NOT EXECUTED. Syntax and imports of every changed file were checked.
