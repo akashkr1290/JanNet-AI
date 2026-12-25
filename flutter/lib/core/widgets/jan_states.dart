@@ -61,7 +61,7 @@ class JanLoadingView extends StatelessWidget {
             ),
             const SizedBox(height: JanSpace.md),
             ExcludeSemantics(
-              child: Text(message, style: const TextStyle(color: JanColors.muted, fontWeight: FontWeight.w600)),
+              child: Text(message, style: TextStyle(color: JanColors.muted, fontWeight: FontWeight.w600)),
             ),
           ],
         ),
@@ -96,7 +96,7 @@ class JanSkeletonList extends StatelessWidget {
           itemBuilder: (_, __) => Container(
             padding: const EdgeInsets.all(JanSpace.md),
             decoration: BoxDecoration(
-              color: JanColors.white.withValues(alpha: 0.7),
+              color: JanColors.card.withValues(alpha: 0.7),
               borderRadius: JanRadius.lgAll,
               border: Border.all(color: JanColors.divider),
             ),
@@ -136,7 +136,7 @@ class JanEmptyState extends StatelessWidget {
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
-  final Color color;
+  final Color? color;
 
   const JanEmptyState({
     super.key,
@@ -145,7 +145,7 @@ class JanEmptyState extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
-    this.color = JanColors.teal,
+    this.color,
   });
 
   @override
@@ -154,7 +154,7 @@ class JanEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          JanStateIllustration(icon: icon, color: color),
+          JanStateIllustration(icon: icon, color: color ?? JanColors.teal),
           const SizedBox(height: JanSpace.lg),
           Semantics(
             header: true,
@@ -165,7 +165,7 @@ class JanEmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: JanSpace.xs),
-          Text(message, textAlign: TextAlign.center, style: const TextStyle(color: JanColors.muted, height: 1.45)),
+          Text(message, textAlign: TextAlign.center, style: TextStyle(color: JanColors.muted, height: 1.45)),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: JanSpace.lg),
             FilledButton(onPressed: onAction, child: Text(actionLabel!)),
@@ -240,7 +240,7 @@ class JanErrorState extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge?.copyWith(color: JanColors.navy, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: JanSpace.xs),
-            Text(message, textAlign: TextAlign.center, style: const TextStyle(color: JanColors.muted, height: 1.45)),
+            Text(message, textAlign: TextAlign.center, style: TextStyle(color: JanColors.muted, height: 1.45)),
             if (onRetry != null) ...[
               const SizedBox(height: JanSpace.lg),
               FilledButton.icon(
@@ -338,7 +338,7 @@ Future<void> showJanSuccessDialog(
                 ),
               ),
               const SizedBox(height: JanSpace.xs),
-              Text(message, textAlign: TextAlign.center, style: const TextStyle(color: JanColors.muted, height: 1.45)),
+              Text(message, textAlign: TextAlign.center, style: TextStyle(color: JanColors.muted, height: 1.45)),
               const SizedBox(height: JanSpace.lg),
               SizedBox(
                 width: double.infinity,

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../theme/jan_tokens.dart';
 import '../l10n/tr_text.dart';
 
-/// The JanNet AI page background: the soft grey page with two faint teal
+/// The NagrikConnect page background: the soft page with two faint
 /// "liquid" glows (top right, and bottom left when [skyline] is on - the
 /// name is kept from the earlier skyline design). Purely decorative.
 class JanBackdrop extends StatelessWidget {
@@ -18,7 +18,7 @@ class JanBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(color: JanColors.background),
+      decoration: BoxDecoration(color: JanColors.background),
       child: CustomPaint(
         painter: _BackdropPainter(skyline: skyline),
         child: child,
@@ -29,6 +29,7 @@ class JanBackdrop extends StatelessWidget {
 
 class _BackdropPainter extends CustomPainter {
   final bool skyline;
+  final JanPalette _palette = JanColors.palette;
   _BackdropPainter({required this.skyline});
 
   void _glow(Canvas canvas, Offset center, double radius, Color color, double alpha) {
@@ -41,14 +42,15 @@ class _BackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final r = math.min(size.shortestSide * 0.6, 520.0);
-    _glow(canvas, Offset(size.width * 0.94, size.height * 0.04), r, JanColors.tealBrand, 0.16);
+    _glow(canvas, Offset(size.width * 0.94, size.height * 0.04), r, JanColors.brand, 0.16);
     if (skyline && size.height > 320) {
       _glow(canvas, Offset(size.width * 0.02, size.height * 0.82), r * 0.9, JanColors.sky, 0.12);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _BackdropPainter oldDelegate) => oldDelegate.skyline != skyline;
+  bool shouldRepaint(covariant _BackdropPainter oldDelegate) =>
+      oldDelegate.skyline != skyline || oldDelegate._palette != _palette;
 }
 
 /// Centres [child] and caps its width - keeps content readable on web and
@@ -110,7 +112,7 @@ class JanCard extends StatelessWidget {
         color: gradient == null ? (color ?? JanColors.background) : null,
         gradient: gradient,
         borderRadius: borderRadius,
-        border: Border.all(color: borderColor ?? const Color(0x99FFFFFF)),
+        border: Border.all(color: borderColor ?? JanColors.rim),
         boxShadow: elevated ? JanShadows.card : null,
       ),
       child: Material(
@@ -148,7 +150,7 @@ class JanSectionHeader extends StatelessWidget {
               header: true,
               child: Text(
                 title.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.9,
@@ -204,7 +206,7 @@ class JanFieldLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6, left: 2),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: JanColors.slate),
+        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: JanColors.slate),
       ),
     );
   }

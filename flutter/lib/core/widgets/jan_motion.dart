@@ -137,7 +137,7 @@ class JanLiftCard extends StatefulWidget {
   final String? semanticLabel;
   final EdgeInsetsGeometry padding;
   final BorderRadius borderRadius;
-  final Color accent;
+  final Color? accent;
 
   const JanLiftCard({
     super.key,
@@ -146,7 +146,7 @@ class JanLiftCard extends StatefulWidget {
     this.semanticLabel,
     this.padding = const EdgeInsets.all(JanSpace.md),
     this.borderRadius = JanRadius.lgAll,
-    this.accent = JanColors.primary,
+    this.accent,
   });
 
   @override
@@ -173,9 +173,9 @@ class _JanLiftCardState extends State<JanLiftCard> {
           curve: Curves.easeOutCubic,
           transform: Matrix4.translationValues(0, active && !reduce ? -5 : 0, 0),
           decoration: BoxDecoration(
-            color: JanColors.white,
+            color: JanColors.card,
             borderRadius: widget.borderRadius,
-            border: Border.all(color: active ? widget.accent : JanColors.divider, width: active ? 1.6 : 1),
+            border: Border.all(color: active ? (widget.accent ?? JanColors.primary) : JanColors.divider, width: active ? 1.6 : 1),
             boxShadow: active ? JanShadows.lifted : JanShadows.card,
           ),
           child: Material(
@@ -222,9 +222,9 @@ class JanGlass extends StatelessWidget {
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: JanColors.white.withValues(alpha: opacity),
+            color: JanColors.glass.withValues(alpha: opacity),
             borderRadius: borderRadius,
-            border: Border.all(color: JanColors.white.withValues(alpha: 0.75)),
+            border: Border.all(color: JanColors.glassEdge.withValues(alpha: 0.75)),
           ),
           child: child,
         ),
@@ -295,13 +295,13 @@ class _JanBubblesState extends State<JanBubbles> with SingleTickerProviderStateM
                             gradient: RadialGradient(
                               center: const Alignment(-0.4, -0.4),
                               colors: [
-                                JanColors.white.withValues(alpha: 0.85),
-                                JanColors.electricGlow.withValues(alpha: 0.22),
-                                JanColors.electricGlow.withValues(alpha: 0.06),
+                                JanColors.glass.withValues(alpha: 0.85),
+                                JanColors.glow.withValues(alpha: 0.22),
+                                JanColors.glow.withValues(alpha: 0.06),
                               ],
                               stops: const [0.0, 0.55, 1.0],
                             ),
-                            border: Border.all(color: JanColors.white.withValues(alpha: 0.6)),
+                            border: Border.all(color: JanColors.glassEdge.withValues(alpha: 0.6)),
                           ),
                         ),
                       ),
@@ -319,10 +319,10 @@ class _JanBubblesState extends State<JanBubbles> with SingleTickerProviderStateM
 /// Soft pulsing rings behind [child] - the "you are here" location pulse.
 class JanPulse extends StatefulWidget {
   final Widget child;
-  final Color color;
+  final Color? color;
   final double size;
 
-  const JanPulse({super.key, required this.child, this.color = JanColors.primary, this.size = 64});
+  const JanPulse({super.key, required this.child, this.color, this.size = 64});
 
   @override
   State<JanPulse> createState() => _JanPulseState();
@@ -363,7 +363,7 @@ class _JanPulseState extends State<JanPulse> with SingleTickerProviderStateMixin
                 final p = _controller.value;
                 return CustomPaint(
                   size: Size.square(widget.size),
-                  painter: _PulsePainter(progress: p, color: widget.color, still: !_controller.isAnimating),
+                  painter: _PulsePainter(progress: p, color: widget.color ?? JanColors.primary, still: !_controller.isAnimating),
                 );
               },
             ),
@@ -425,6 +425,7 @@ class JanSuccessMark extends StatelessWidget {
 
 class _SuccessPainter extends CustomPainter {
   final double t;
+  final JanPalette _palette = JanColors.palette;
   _SuccessPainter(this.t);
 
   @override
@@ -455,11 +456,11 @@ class _SuccessPainter extends CustomPainter {
           ..strokeWidth = size.width * 0.075
           ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round
-          ..color = JanColors.white,
+          ..color = JanColors.onPrimary,
       );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _SuccessPainter old) => old.t != t;
+  bool shouldRepaint(covariant _SuccessPainter old) => old.t != t || old._palette != _palette;
 }

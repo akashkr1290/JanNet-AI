@@ -36,7 +36,7 @@ class JanStepProgress extends StatelessWidget {
                   value: v,
                   minHeight: 6,
                   backgroundColor: JanColors.skeleton,
-                  valueColor: const AlwaysStoppedAnimation(JanColors.primary),
+                  valueColor: AlwaysStoppedAnimation(JanColors.primary),
                 ),
               ),
             ),

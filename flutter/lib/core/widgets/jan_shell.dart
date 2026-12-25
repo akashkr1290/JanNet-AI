@@ -175,8 +175,8 @@ class _JanShellLayout extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(JanSpace.md, JanSpace.xs, JanSpace.md, 0),
               child: DefaultTextStyle.merge(
-                style: const TextStyle(color: JanColors.navy),
-                child: IconTheme.merge(data: const IconThemeData(color: JanColors.navy), child: identity),
+                style: TextStyle(color: JanColors.navy),
+                child: IconTheme.merge(data: IconThemeData(color: JanColors.navy), child: identity),
               ),
             ),
           ),
@@ -273,10 +273,10 @@ class _WideTopBar extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [JanColors.white.withValues(alpha: 0.72), JanColors.white.withValues(alpha: 0.45)],
+          colors: [JanColors.glass.withValues(alpha: 0.72), JanColors.glass.withValues(alpha: 0.45)],
         ),
-        border: Border.all(color: JanColors.white.withValues(alpha: 0.9), width: 1.2),
-        boxShadow: const [BoxShadow(color: Color(0x59A6B0C0), blurRadius: 20, offset: Offset(0, 8))],
+        border: Border.all(color: JanColors.glassEdge.withValues(alpha: 0.9), width: 1.2),
+        boxShadow: [BoxShadow(color: JanColors.shade.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 8))],
       ),
       child: Row(
         children: [
@@ -319,7 +319,7 @@ class _SideRail extends StatelessWidget {
       decoration: BoxDecoration(
         color: JanColors.background,
         borderRadius: const BorderRadius.all(Radius.circular(28)),
-        border: Border.all(color: const Color(0x99FFFFFF)),
+        border: Border.all(color: JanColors.rim),
         boxShadow: JanShadows.raised,
       ),
       child: SafeArea(
@@ -343,12 +343,12 @@ class _SideRail extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(22, 0, 20, 18),
               child: identity != null
                   ? DefaultTextStyle.merge(
-                      style: const TextStyle(color: JanColors.navy),
-                      child: IconTheme.merge(data: const IconThemeData(color: JanColors.navy), child: identity!),
+                      style: TextStyle(color: JanColors.navy),
+                      child: IconTheme.merge(data: IconThemeData(color: JanColors.navy), child: identity!),
                     )
                   : Text(
                       roleLabel.toUpperCase(),
-                      style: const TextStyle(color: JanColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1),
+                      style: TextStyle(color: JanColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1),
                     ),
             ),
             if (modeSwitch != null)

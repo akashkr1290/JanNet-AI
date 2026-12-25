@@ -124,8 +124,8 @@ class _JanMapState extends State<JanMap> {
         await c.addCircle(ml.CircleOptions(
           geometry: _l(m.point),
           circleRadius: photo ? 7 : 8,
-          circleColor: _hex(photo ? JanColors.white : JanColors.primary),
-          circleStrokeColor: _hex(photo ? JanColors.navy : JanColors.white),
+          circleColor: _hex(photo ? JanColors.white : JanPalette.light.primary),
+          circleStrokeColor: _hex(photo ? JanPalette.light.navy : JanColors.white),
           circleStrokeWidth: 3,
         ));
       }

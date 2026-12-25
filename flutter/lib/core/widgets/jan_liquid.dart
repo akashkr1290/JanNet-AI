@@ -74,12 +74,13 @@ class _JanLiquidBackdropState extends State<JanLiquidBackdrop> with SingleTicker
 
 class _BlobPainter extends CustomPainter {
   final double t;
+  final JanPalette _palette = JanColors.palette;
   _BlobPainter(this.t);
 
-  static const _blobs = [
-    (Color(0xFF2CC5BE), 0.15, 0.20, 0.55, 0.0),
-    (Color(0xFF0EA5A0), 0.85, 0.35, 0.50, 2.1),
-    (Color(0xFF7FDCD6), 0.30, 0.85, 0.42, 4.2),
+  static List<(Color, double, double, double, double)> get _blobs => [
+    (JanColors.sky, 0.15, 0.20, 0.55, 0.0),
+    (JanColors.brand, 0.85, 0.35, 0.50, 2.1),
+    (JanColors.glow, 0.30, 0.85, 0.42, 4.2),
   ];
 
   @override
@@ -98,7 +99,7 @@ class _BlobPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BlobPainter old) => old.t != t;
+  bool shouldRepaint(_BlobPainter old) => old.t != t || old._palette != _palette;
 }
 
 /// Frosted glass: blurs what is behind it, with a light sheen and edge.
@@ -131,11 +132,11 @@ class JanGlass extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                JanColors.white.withValues(alpha: opacity),
-                JanColors.white.withValues(alpha: opacity - 0.14),
+                JanColors.glass.withValues(alpha: opacity),
+                JanColors.glass.withValues(alpha: opacity - 0.14),
               ],
             ),
-            border: Border.all(color: JanColors.white.withValues(alpha: 0.7), width: 1.2),
+            border: Border.all(color: JanColors.glassEdge.withValues(alpha: 0.7), width: 1.2),
           ),
           child: padding == null ? child : Padding(padding: padding!, child: child),
         ),
@@ -145,7 +146,7 @@ class JanGlass extends StatelessWidget {
 }
 
 /// Floating liquid-glass bar (the phone bottom navigation): frosted and
-/// translucent over a soft teal glow, with a bright rim and a raised shade.
+/// translucent over a soft glow, with a bright rim and a raised shade.
 class JanGlassBar extends StatelessWidget {
   final Widget child;
   final BorderRadius borderRadius;
@@ -161,15 +162,15 @@ class JanGlassBar extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        boxShadow: const [
-          BoxShadow(color: Color(0x80A6B0C0), blurRadius: 26, offset: Offset(0, 12)),
-          BoxShadow(color: Color(0x1F0EA5A0), blurRadius: 30, offset: Offset(0, 4)),
+        boxShadow: [
+          BoxShadow(color: JanColors.shade.withValues(alpha: 0.5), blurRadius: 26, offset: const Offset(0, 12)),
+          BoxShadow(color: JanColors.brand.withValues(alpha: 0.12), blurRadius: 30, offset: const Offset(0, 4)),
         ],
       ),
       child: ClipRRect(
         borderRadius: borderRadius,
         child: Stack(children: [
-          const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _BarGlowPainter()))),
+          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _BarGlowPainter()))),
           BackdropFilter(
             filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
             child: DecoratedBox(
@@ -178,9 +179,9 @@ class JanGlassBar extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [JanColors.white.withValues(alpha: 0.80), JanColors.white.withValues(alpha: 0.58)],
+                  colors: [JanColors.glass.withValues(alpha: 0.80), JanColors.glass.withValues(alpha: 0.58)],
                 ),
-                border: Border.all(color: JanColors.white.withValues(alpha: 0.9), width: 1.2),
+                border: Border.all(color: JanColors.glassEdge.withValues(alpha: 0.9), width: 1.2),
               ),
               child: child,
             ),
@@ -192,13 +193,13 @@ class JanGlassBar extends StatelessWidget {
 }
 
 class _BarGlowPainter extends CustomPainter {
-  const _BarGlowPainter();
+  final JanPalette _palette = JanColors.palette;
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final (x, y, r, color, a) in const [
-      (0.18, 0.9, 0.55, Color(0xFF0EA5A0), 0.30),
-      (0.82, 0.2, 0.45, Color(0xFF2CC5BE), 0.22),
+    for (final (x, y, r, color, a) in [
+      (0.18, 0.9, 0.55, JanColors.brand, 0.30),
+      (0.82, 0.2, 0.45, JanColors.sky, 0.22),
     ]) {
       final center = Offset(size.width * x, size.height * y);
       final radius = size.width * r;
@@ -212,13 +213,13 @@ class _BarGlowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BarGlowPainter old) => false;
+  bool shouldRepaint(_BarGlowPainter old) => old._palette != _palette;
 }
 
 /// Three dots that rise and fall like drops while the assistant is answering.
 class JanTypingDots extends StatefulWidget {
-  final Color color;
-  const JanTypingDots({super.key, this.color = JanColors.primary});
+  final Color? color;
+  const JanTypingDots({super.key, this.color});
 
   @override
   State<JanTypingDots> createState() => _JanTypingDotsState();
@@ -237,6 +238,7 @@ class _JanTypingDotsState extends State<JanTypingDots> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
+    final color = widget.color ?? JanColors.primary;
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
@@ -250,7 +252,7 @@ class _JanTypingDotsState extends State<JanTypingDots> with SingleTickerProvider
                 height: 9,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: [widget.color, widget.color.withValues(alpha: 0.55)]),
+                  gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.55)]),
                 ),
               ),
             ),
@@ -289,18 +291,18 @@ class JanLiquidButton extends StatelessWidget {
             borderRadius: radius,
             boxShadow: [
               BoxShadow(color: JanColors.primary.withValues(alpha: 0.45), blurRadius: 22, offset: const Offset(0, 8)),
-              BoxShadow(color: JanColors.tealBrand.withValues(alpha: 0.25), blurRadius: 30, offset: const Offset(0, 2)),
+              BoxShadow(color: JanColors.brand.withValues(alpha: 0.25), blurRadius: 30, offset: const Offset(0, 2)),
             ],
           ),
           child: Material(
             type: MaterialType.transparency,
             child: Ink(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 borderRadius: radius,
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF0B827C), JanColors.primary, Color(0xFF085C58)],
+                  colors: [JanColors.primary, JanColors.primary, JanColors.primaryDeep],
                 ),
               ),
               child: InkWell(
@@ -327,10 +329,10 @@ class JanLiquidButton extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(icon, color: JanColors.white),
+                      Icon(icon, color: JanColors.onPrimary),
                       const SizedBox(width: 10),
                       Text(label,
-                          style: const TextStyle(color: JanColors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+                          style: TextStyle(color: JanColors.onPrimary, fontWeight: FontWeight.w700, fontSize: 15)),
                     ]),
                   ),
                 ]),

@@ -28,12 +28,12 @@ class ErrorText extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.error_outline_rounded, color: JanColors.error, size: 20),
+            Icon(Icons.error_outline_rounded, color: JanColors.error, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(color: JanColors.error, fontWeight: FontWeight.w600, height: 1.4),
+                style: TextStyle(color: JanColors.error, fontWeight: FontWeight.w600, height: 1.4),
               ),
             ),
           ],

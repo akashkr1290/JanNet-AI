@@ -154,7 +154,7 @@ class _JanOtpInputState extends State<JanOtpInput> {
     } else if (filled) {
       border = JanColors.teal;
       fill = JanColors.teal;
-      digit = JanColors.white;
+      digit = JanColors.onPrimary;
     } else if (active) {
       border = JanColors.primary;
     }
@@ -166,7 +166,7 @@ class _JanOtpInputState extends State<JanOtpInput> {
         color: fill,
         borderRadius: JanRadius.mdAll,
         border: Border.all(color: border, width: active || widget.hasError ? 2 : 1.4),
-        boxShadow: active ? const [BoxShadow(color: Color(0x400EA5A0), blurRadius: 12)] : null,
+        boxShadow: active ? [BoxShadow(color: JanColors.brand.withValues(alpha: 0.25), blurRadius: 12)] : null,
       ),
       child: filled
           ? Text(text[i], style: TextStyle(fontSize: w * 0.5, fontWeight: FontWeight.w800, color: digit))

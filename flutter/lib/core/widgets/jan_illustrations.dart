@@ -56,18 +56,20 @@ class SkylinePainter extends CustomPainter {
 
 /// A network of connected civic nodes spanning an arc across the box.
 class CivicNetworkPainter extends CustomPainter {
-  final Color lineColor;
-  final List<Color> nodeColors;
+  final JanPalette _palette = JanColors.palette;
+  final Color? lineColor;
+  final List<Color>? nodeColors;
   final int seed;
 
-  const CivicNetworkPainter({
-    this.lineColor = const Color(0x665C9FD8),
-    this.nodeColors = const [JanColors.sky, JanColors.tealBrand, JanColors.amber],
+  CivicNetworkPainter({
+    this.lineColor,
+    this.nodeColors,
     this.seed = 7,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
+    final nodeColors = this.nodeColors ?? [JanColors.sky, JanColors.brand, JanColors.hot];
     final rnd = math.Random(seed);
     final points = <Offset>[];
     const count = 11;
@@ -79,7 +81,7 @@ class CivicNetworkPainter extends CustomPainter {
       points.add(Offset(x, y));
     }
     final line = Paint()
-      ..color = lineColor
+      ..color = lineColor ?? JanColors.sky.withValues(alpha: 0.4)
       ..strokeWidth = 1.2;
     for (var i = 0; i < points.length; i++) {
       if (i + 1 < points.length) canvas.drawLine(points[i], points[i + 1], line);
@@ -95,7 +97,7 @@ class CivicNetworkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CivicNetworkPainter oldDelegate) =>
-      oldDelegate.lineColor != lineColor || oldDelegate.seed != seed;
+      oldDelegate.lineColor != lineColor || oldDelegate.seed != seed || oldDelegate._palette != _palette;
 }
 
 /// Circular icon badge used inside illustrations.
@@ -113,10 +115,10 @@ class _IconBubble extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: JanColors.white, width: 2),
-        boxShadow: const [BoxShadow(color: Color(0x22203A5F), blurRadius: 8, offset: Offset(0, 3))],
+        border: Border.all(color: JanColors.card, width: 2),
+        boxShadow: [BoxShadow(color: JanColors.shade.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))],
       ),
-      child: Icon(icon, color: JanColors.white, size: size * 0.52),
+      child: Icon(icon, color: JanColors.onPrimary, size: size * 0.52),
     );
   }
 }
@@ -142,7 +144,7 @@ class JanCivicHero extends StatelessWidget {
             children: [
               Positioned.fill(
                 top: h * 0.35,
-                child: const CustomPaint(painter: SkylinePainter(color: Color(0x805C9FD8), windows: true)),
+                child: CustomPaint(painter: SkylinePainter(color: JanColors.sky.withValues(alpha: 0.5), windows: true)),
               ),
               Positioned.fill(child: CustomPaint(painter: CivicNetworkPainter(seed: 3))),
               Positioned(
@@ -163,7 +165,7 @@ class JanCivicHero extends StatelessWidget {
               Positioned(
                 left: w * 0.5 - bubble * 0.6,
                 bottom: h * 0.02,
-                child: Icon(Icons.location_on, size: bubble * 1.2, color: JanColors.tealBrand),
+                child: Icon(Icons.location_on, size: bubble * 1.2, color: JanColors.brand),
               ),
             ],
           );
@@ -177,13 +179,14 @@ class JanCivicHero extends StatelessWidget {
 /// large icon, orbited by a few connected civic nodes.
 class JanStateIllustration extends StatelessWidget {
   final IconData icon;
-  final Color color;
+  final Color? color;
   final double size;
 
-  const JanStateIllustration({super.key, required this.icon, this.color = JanColors.primary, this.size = 132});
+  const JanStateIllustration({super.key, required this.icon, this.color, this.size = 132});
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? JanColors.primary;
     return ExcludeSemantics(
       child: SizedBox.square(
         dimension: size,
@@ -210,6 +213,7 @@ class JanStateIllustration extends StatelessWidget {
 
 class _OrbitPainter extends CustomPainter {
   final Color color;
+  final JanPalette _palette = JanColors.palette;
   _OrbitPainter({required this.color});
 
   @override
@@ -229,12 +233,13 @@ class _OrbitPainter extends CustomPainter {
     for (var i = 0; i + 1 < pts.length; i++) {
       canvas.drawLine(pts[i], pts[i + 1], line);
     }
-    final colors = [JanColors.sky, JanColors.tealBrand, JanColors.amber, color];
+    final colors = [JanColors.sky, JanColors.brand, JanColors.amber, color];
     for (var i = 0; i < pts.length; i++) {
       canvas.drawCircle(pts[i], 4.5, Paint()..color = colors[i % colors.length]);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _OrbitPainter oldDelegate) => oldDelegate.color != color;
+  bool shouldRepaint(covariant _OrbitPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate._palette != _palette;
 }
