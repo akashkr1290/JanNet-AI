@@ -23,6 +23,11 @@ class UserProfile {
   final String? departmentName;
   final String? wardName;
 
+  /// The citizen's city, town or Gram Panchayat (staff: their work area).
+  final int? localBodyCode;
+  final String? localBodyName;
+  final String? districtName;
+
   UserProfile({
     required this.userId,
     required this.fullName,
@@ -35,6 +40,9 @@ class UserProfile {
     this.wardId,
     this.departmentName,
     this.wardName,
+    this.localBodyCode,
+    this.localBodyName,
+    this.districtName,
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
@@ -50,6 +58,9 @@ class UserProfile {
       wardId: (json['wardId'] as num?)?.toInt(),
       departmentName: json['departmentName'] as String?,
       wardName: json['wardName'] as String?,
+      localBodyCode: (json['localBodyCode'] as num?)?.toInt(),
+      localBodyName: json['localBodyName'] as String?,
+      districtName: json['districtName'] as String?,
     );
   }
 
@@ -64,8 +75,8 @@ class UserProfile {
         _ => role.replaceAll('_', ' '),
       };
 
-  /// Where this person works: their department, or (citizens) their ward.
-  String? get unitName => departmentName ?? (role == 'CITIZEN' ? wardName : null);
+  /// Where this person works: their department, or (citizens) their ward or town.
+  String? get unitName => departmentName ?? (role == 'CITIZEN' ? wardName ?? localBodyName : null);
 
   /// Side-bar line under the name, e.g. "Department Head · Public Works".
   String get roleAndUnit => [roleLabel(role), if (unitName != null && unitName!.isNotEmpty) unitName!].join(' · ');
@@ -91,12 +102,14 @@ class UserApi {
   }
 
   /// PUT /api/v1/users/me (UserController, Phase 5 - UpdateProfileRequest:
-  /// `fullName` + `wardId` only). NOTE: `wardId: null` CLEARS the ward
-  /// server-side, so callers must pass the current ward to keep it.
-  Future<UserProfile> updateMe({required String fullName, required int? wardId}) async {
+  /// `fullName`, `wardId`, `localBodyCode`). NOTE: `wardId: null` CLEARS the
+  /// ward server-side, so callers must pass the current ward to keep it; a
+  /// null [localBodyCode] keeps the saved one.
+  Future<UserProfile> updateMe({required String fullName, required int? wardId, int? localBodyCode}) async {
     final json = await _client.put('/users/me', body: {
       'fullName': fullName,
       'wardId': wardId,
+      if (localBodyCode != null) 'localBodyCode': localBodyCode,
     }) as Map<String, dynamic>;
     return UserProfile.fromJson(json);
   }

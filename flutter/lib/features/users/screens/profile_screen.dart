@@ -6,8 +6,7 @@ import '../../../core/validators.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
-import '../../wards/models/ward.dart';
-import '../../wards/wards_api.dart';
+import '../../auth/widgets/home_area_field.dart';
 import '../user_api.dart';
 import '../../../core/l10n/tr_text.dart';
 
@@ -18,7 +17,7 @@ import '../../../core/l10n/tr_text.dart';
 /// docs recorded that nothing let a citizen set their ward after
 /// registration. This screen closes that gap with the existing API only.
 ///
-/// Editable: full name, and ward (citizens only). Mobile number and email
+/// Editable: full name, and home area (citizens only). Mobile number and email
 /// are shown read-only: PUT /users/me deliberately does not accept them
 /// (changing a login identifier needs a re-verification flow the SRS does
 /// not define - PROJECT_INTEGRATION.md Section 6, "Profile update excludes
@@ -36,10 +35,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late Future<UserProfile> _future;
   UserProfile? _profile;
 
-  List<Ward>? _wards;
-  bool _loadingWards = false;
-  String? _wardsError;
-  int? _wardId;
+  /// Set once a new home area is confirmed; null keeps the saved one.
+  HomeArea? _newArea;
+  bool _changingArea = false;
 
   bool _saving = false;
   String? _error;
@@ -60,27 +58,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final me = await UserApi.instance.me();
     _profile = me;
     _nameController.text = me.fullName;
-    _wardId = me.wardId;
-    if (me.role == 'CITIZEN') _loadWards();
     return me;
   }
 
   void _reload() => setState(() => _future = _load());
-
-  Future<void> _loadWards() async {
-    setState(() {
-      _loadingWards = true;
-      _wardsError = null;
-    });
-    try {
-      final wards = await WardsApi.instance.listActiveWards();
-      if (mounted) setState(() => _wards = wards);
-    } catch (e) {
-      if (mounted) setState(() => _wardsError = e is ApiException ? e.message : 'Could not load the ward list.');
-    } finally {
-      if (mounted) setState(() => _loadingWards = false);
-    }
-  }
 
   Future<void> _save() async {
     final profile = _profile;
@@ -90,14 +71,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _error = null;
     });
     try {
-      // PUT /users/me treats wardId:null as "clear the ward", so anyone who
-      // cannot edit the ward here sends their current one back unchanged.
-      final wardToSend = (profile.role == 'CITIZEN' && _wards != null) ? _wardId : profile.wardId;
-      final updated = await UserApi.instance.updateMe(fullName: _nameController.text.trim(), wardId: wardToSend);
+      // PUT /users/me treats wardId:null as "clear the ward": send the saved
+      // one back unless a new area (with or without a ward) was confirmed.
+      final area = _newArea;
+      await UserApi.instance.updateMe(
+        fullName: _nameController.text.trim(),
+        wardId: area == null ? profile.wardId : area.ward?.wardId,
+        localBodyCode: area?.body.code,
+      );
+      final updated = await UserApi.instance.me(); // with the names of the new area
       if (!mounted) return;
       setState(() {
         _profile = updated;
-        _wardId = updated.wardId;
+        _newArea = null;
+        _changingArea = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated.')));
     } on ApiException catch (e) {
@@ -149,8 +136,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       if (isCitizen) ...[
                         const SizedBox(height: JanSpace.md),
-                        const JanFieldLabel('Ward / Area'),
-                        _wardField(),
+                        const JanFieldLabel('Home area'),
+                        _homeArea(p),
                       ],
                       const SizedBox(height: JanSpace.md),
                       if (_error != null) ...[
@@ -281,54 +268,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _wardField() {
-    if (_loadingWards) {
-      return const InputDecorator(
-        decoration: InputDecoration(prefixIcon: Icon(Icons.location_city_outlined)),
-        child: Row(
-          children: [
-            SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-            SizedBox(width: JanSpace.sm),
-            Text('Loading wards...'),
-          ],
+  /// The saved home area, or the search for a new one (same as registration).
+  Widget _homeArea(UserProfile p) {
+    if (_changingArea) {
+      return HomeAreaField(
+        enabled: !_saving,
+        onChanged: (area) => setState(() => _newArea = area),
+        onUnavailable: () {},
+      );
+    }
+    final lines = [
+      if (p.wardName != null) p.wardName!,
+      if (p.localBodyName != null) p.localBodyName!,
+      if (p.districtName != null) p.districtName!,
+    ];
+    return Row(
+      children: [
+        const Icon(Icons.location_on_outlined, color: JanColors.primary),
+        const SizedBox(width: JanSpace.sm),
+        Expanded(child: Text(lines.isEmpty ? 'Not set' : lines.join(', '))),
+        TextButton(
+          onPressed: _saving ? null : () => setState(() => _changingArea = true),
+          child: Text(lines.isEmpty ? 'Add' : 'Change'),
         ),
-      );
-    }
-    if (_wardsError != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ErrorText('$_wardsError Your current ward is kept unchanged.'),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _loadWards,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry loading wards'),
-            ),
-          ),
-        ],
-      );
-    }
-    final wards = _wards ?? const <Ward>[];
-    // Keep the saved ward selectable even if it is no longer active.
-    final knownIds = wards.map((w) => w.wardId).toSet();
-    final current = (_wardId != null && !knownIds.contains(_wardId)) ? null : _wardId;
-    return DropdownButtonFormField<int?>(
-      key: ValueKey<int>(wards.length),
-      initialValue: current,
-      isExpanded: true,
-      decoration: const InputDecoration(prefixIcon: Icon(Icons.location_city_outlined)),
-      items: [
-        const DropdownMenuItem<int?>(value: null, child: Text('Not set')),
-        for (final w in wards)
-          DropdownMenuItem<int?>(
-            value: w.wardId,
-            child: Text(w.code != null && w.code!.isNotEmpty ? '${w.name} (${w.code})' : w.name,
-                overflow: TextOverflow.ellipsis),
-          ),
       ],
-      onChanged: _saving ? null : (v) => setState(() => _wardId = v),
     );
   }
 

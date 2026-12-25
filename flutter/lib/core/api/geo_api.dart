@@ -51,6 +51,29 @@ class GeoApi {
     return PincodeArea.fromJson(json);
   }
 
+  // ---- Registration (backend PublicAreaController): no sign-in needed ----
+
+  /// GET /public/areas/locate - the area a point is in.
+  Future<AreaMatch> publicAreaOf(GeoPoint p) async {
+    final json = await _client.get('/public/areas/locate', query: {
+      'lat': p.latitude.toStringAsFixed(6),
+      'lng': p.longitude.toStringAsFixed(6),
+    }) as Map<String, dynamic>;
+    return AreaMatch.fromJson(json);
+  }
+
+  /// GET /public/areas/pincodes/{pin}
+  Future<PincodeArea> publicPincode(String pin) async {
+    final json = await _client.get('/public/areas/pincodes/$pin') as Map<String, dynamic>;
+    return PincodeArea.fromJson(json);
+  }
+
+  /// GET /public/areas/local-bodies/{code}/wards
+  Future<List<WardRef>> publicWards(int localBodyCode) async {
+    final json = await _client.get('/public/areas/local-bodies/$localBodyCode/wards') as List<dynamic>;
+    return json.map((e) => WardRef.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
   Future<List<StateRef>> states() async {
     final json = await _client.get('/geo/states') as List<dynamic>;
     return json.map((e) => StateRef.fromJson(e as Map<String, dynamic>)).toList();

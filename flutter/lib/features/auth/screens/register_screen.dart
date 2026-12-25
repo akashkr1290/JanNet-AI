@@ -1,3 +1,4 @@
+import '../../../core/mobile_number.dart';
 import '../../settings/screens/privacy_policy_screen.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/theme/jan_tokens.dart';
@@ -8,24 +9,19 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/validators.dart';
-import '../../wards/models/ward.dart';
-import '../../wards/wards_api.dart';
 import '../auth_api.dart';
+import '../widgets/home_area_field.dart';
 import 'otp_verification_screen.dart';
 import '../../../core/l10n/tr_text.dart';
 
 /// SRS Screen 16.1 "Registration / Login" (registration half) - Phase 17.
-/// Public/unauthenticated screen (SecurityConfig permits `/auth/**`
-/// without a token). Fields match RegisterRequest: Full Name, Mobile
-/// Number, Email (optional), Ward/Area, Password.
+/// Public/unauthenticated screen (SecurityConfig permits `/auth/**` and
+/// `/public/areas/**` without a token). Fields match RegisterRequest: Full
+/// Name, Mobile Number, Email (optional), home area, Password.
 ///
-/// Post-UI gap fix: SRS 16.1's "Ward/Area (dropdown)" is now collected.
-/// The Phase 17 blocker (GET /api/v1/wards needs a JWT) was removed by
-/// Gap-backlog Patch 8's public GET /api/v1/public/wards
-/// (PublicWardController), which this screen now loads. The ward is
-/// required whenever the list loads; if it cannot be loaded (e.g. the
-/// server is unreachable) the citizen can retry, or register without one
-/// (RegisterRequest.wardId is nullable) and set it later from My Profile.
+/// The home area (SRS 16.1 "Ward/Area") is found from the phone's location or
+/// a PIN code, see HomeAreaField. It is asked for, but registration can go on
+/// without one when none could be found.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -48,41 +44,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // Audit GAP-004 (SRS 15.1/15.2): verify by SMS (default) or by e-mail.
   String _otpChannel = 'SMS';
 
-  // Ward/Area picker (SRS 16.1), loaded from the public ward endpoint.
-  List<Ward>? _wards;
-  bool _loadingWards = false;
-  String? _wardsError;
-  int? _selectedWardId;
+  HomeArea? _homeArea;
+  bool _areaUnavailable = false;
+  String? _areaError;
 
   static final _mobilePattern = RegExp(r'^[6-9]\d{9}$');
   static final _passwordPattern =
       RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$');
 
-  @override
-  void initState() {
-    super.initState();
-    _loadWards();
-  }
-
-  Future<void> _loadWards() async {
-    setState(() {
-      _loadingWards = true;
-      _wardsError = null;
-    });
-    try {
-      final wards = await WardsApi.instance.listPublicWards();
-      if (mounted) setState(() => _wards = wards);
-    } catch (e) {
-      if (mounted) {
-        setState(() => _wardsError = e is ApiException ? e.message : 'Could not load the ward list.');
-      }
-    } finally {
-      if (mounted) setState(() => _loadingWards = false);
-    }
-  }
-
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final fieldsValid = _formKey.currentState!.validate();
+    final areaMissing = _homeArea == null && !_areaUnavailable;
+    setState(() => _areaError = areaMissing ? 'Find your area and confirm it.' : null);
+    if (!fieldsValid || areaMissing) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -95,7 +69,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         mobileNumber: mobile,
         email: email,
         password: _passwordController.text,
-        wardId: _selectedWardId,
+        localBodyCode: _homeArea?.body.code,
+        wardId: _homeArea?.ward?.wardId,
         otpChannel: _otpChannel,
       );
       if (!mounted) return;
@@ -134,65 +109,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   void _openTerms() =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TermsOfUseScreen()));
 
-  Widget _wardField() {
-    if (_loadingWards) {
-      return Semantics(
-        liveRegion: true,
-        child: const InputDecorator(
-          decoration: InputDecoration(prefixIcon: Icon(Icons.location_city_outlined)),
-          child: Row(
-            children: [
-              SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-              SizedBox(width: JanSpace.sm),
-              Text('Loading wards...'),
-            ],
-          ),
-        ),
-      );
-    }
-    if (_wardsError != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ErrorText('$_wardsError You can retry, or continue and set your ward later in My Profile.'),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _loadWards,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry loading wards'),
-            ),
-          ),
-        ],
-      );
-    }
-    final wards = _wards ?? const <Ward>[];
-    if (wards.isEmpty) {
-      return const Text(
-        'No wards are configured yet. You can set your ward later in My Profile.',
-        style: TextStyle(color: JanColors.muted),
-      );
-    }
-    return DropdownButtonFormField<int>(
-      initialValue: _selectedWardId,
-      isExpanded: true,
-      decoration: InputDecoration(
-        hintText: trs('Select your ward'),
-        prefixIcon: Icon(Icons.location_city_outlined),
-      ),
-      items: [
-        for (final w in wards)
-          DropdownMenuItem<int>(
-            value: w.wardId,
-            child: Text(w.code != null && w.code!.isNotEmpty ? '${w.name} (${w.code})' : w.name,
-                overflow: TextOverflow.ellipsis),
-          ),
-      ],
-      onChanged: _loading ? null : (v) => setState(() => _selectedWardId = v),
-      validator: (v) => v == null ? 'Select your ward' : null,
-    );
-  }
-
   // UI redesign: reference "Create your account". Validation rules, the API
   // call and the OTP hand-off above are unchanged.
   @override
@@ -227,6 +143,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextFormField(
                 controller: _mobileController,
                 keyboardType: TextInputType.phone,
+                inputFormatters: mobileNumberInput,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.telephoneNumberNational],
                 decoration: InputDecoration(
@@ -268,8 +185,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 onSelectionChanged: _loading ? null : (s) => setState(() => _otpChannel = s.first),
               ),
               const SizedBox(height: JanSpace.md),
-              const JanFieldLabel('Ward / Area'),
-              _wardField(),
+              const JanFieldLabel('Where do you live?'),
+              HomeAreaField(
+                enabled: !_loading,
+                onChanged: (area) => setState(() {
+                  _homeArea = area;
+                  _areaUnavailable = false;
+                  _areaError = null;
+                }),
+                onUnavailable: () => setState(() => _areaUnavailable = true),
+              ),
+              if (_areaError != null) ...[const SizedBox(height: JanSpace.xs), ErrorText(_areaError!)],
               const SizedBox(height: JanSpace.md),
               const JanFieldLabel('Create Password'),
               TextFormField(
