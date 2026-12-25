@@ -84,14 +84,14 @@ class _BudgetApprovalCardState extends State<BudgetApprovalCard> {
           Container(
             width: 40,
             height: 40,
-            decoration: const BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
-            child: const Icon(Icons.currency_rupee_rounded, color: JanColors.primary, size: 22),
+            decoration: BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
+            child: Icon(Icons.currency_rupee_rounded, color: JanColors.primary, size: 22),
           ),
           const SizedBox(width: JanSpace.sm),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Estimated Budget', style: TextStyle(fontSize: 12.5, color: JanColors.muted, fontWeight: FontWeight.w600)),
-              Text(range, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
+              Text('Estimated Budget', style: TextStyle(fontSize: 12.5, color: JanColors.muted, fontWeight: FontWeight.w600)),
+              Text(range, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
             ]),
           ),
         ]),

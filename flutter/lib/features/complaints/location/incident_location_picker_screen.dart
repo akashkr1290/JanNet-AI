@@ -345,11 +345,11 @@ class _IncidentLocationPickerScreenState extends State<IncidentLocationPickerScr
                       alignment: Alignment.centerLeft,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(color: JanColors.white, borderRadius: JanRadius.smAll, boxShadow: JanShadows.card),
+                        decoration: BoxDecoration(color: JanColors.card, borderRadius: JanRadius.smAll, boxShadow: JanShadows.card),
                         child: Text(_outlineLabel!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
+                            style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
                       ),
                     ),
                   ),
@@ -391,7 +391,7 @@ class _IncidentLocationPickerScreenState extends State<IncidentLocationPickerScr
                     ),
                   if (_message != null) ...[
                     const SizedBox(height: JanSpace.xs),
-                    Semantics(liveRegion: true, child: Text(_message!, style: const TextStyle(color: JanColors.muted))),
+                    Semantics(liveRegion: true, child: Text(_message!, style: TextStyle(color: JanColors.muted))),
                   ],
                 ]),
               ),
@@ -492,8 +492,8 @@ class _IncidentLocationPickerScreenState extends State<IncidentLocationPickerScr
                       onTap: () => _pickResult(r),
                     ),
                   if (_results!.any((r) => r.source == 'OSM'))
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 2, 16, 8),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
                       child: Text('Landmarks: © OpenStreetMap contributors', style: TextStyle(fontSize: 11, color: JanColors.muted)),
                     ),
                 ]),
@@ -520,7 +520,7 @@ class _PinLabel extends StatelessWidget {
         height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: JanColors.navy, borderRadius: JanRadius.smAll, boxShadow: JanShadows.card),
+        decoration: BoxDecoration(color: JanColors.contrast, borderRadius: JanRadius.smAll, boxShadow: JanShadows.card),
         child: const Text('Problem location',
             style: TextStyle(color: JanColors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
       );
@@ -534,7 +534,7 @@ class _MapButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: JanColors.white,
+        color: JanColors.card,
         shape: const CircleBorder(),
         elevation: 2,
         child: IconButton(tooltip: trs(tooltip), icon: Icon(icon), onPressed: onPressed),

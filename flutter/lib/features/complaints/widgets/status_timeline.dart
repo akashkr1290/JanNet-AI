@@ -21,7 +21,7 @@ class StatusTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (history.isEmpty) {
-      return const JanCard(child: Text('No status updates yet.', style: TextStyle(color: JanColors.muted)));
+      return JanCard(child: Text('No status updates yet.', style: TextStyle(color: JanColors.muted)));
     }
     final entries = [...history]
       ..sort((a, b) => (a.changedAt ?? DateTime(0)).compareTo(b.changedAt ?? DateTime(0)));
@@ -56,12 +56,12 @@ class StatusTimeline extends StatelessWidget {
               width: 28,
               child: Column(
                 children: [
-                  Container(width: 2, height: 6, color: isFirst ? Colors.transparent : JanColors.tealBrand),
+                  Container(width: 2, height: 6, color: isFirst ? Colors.transparent : JanColors.brand),
                   Container(
                     width: 22,
                     height: 22,
                     decoration: BoxDecoration(
-                      color: current ? JanColors.white : JanColors.teal,
+                      color: current ? JanColors.card : JanColors.teal,
                       shape: BoxShape.circle,
                       border: Border.all(color: current ? visual.color : JanColors.teal, width: current ? 3 : 0),
                     ),
@@ -73,10 +73,10 @@ class StatusTimeline extends StatelessWidget {
                               decoration: BoxDecoration(color: visual.color, shape: BoxShape.circle),
                             ),
                           )
-                        : const Icon(Icons.check_rounded, size: 14, color: JanColors.white),
+                        : Icon(Icons.check_rounded, size: 14, color: JanColors.onPrimary),
                   ),
                   Expanded(
-                    child: Container(width: 2, color: isLast ? Colors.transparent : JanColors.tealBrand),
+                    child: Container(width: 2, color: isLast ? Colors.transparent : JanColors.brand),
                   ),
                 ],
               ),
@@ -98,7 +98,7 @@ class StatusTimeline extends StatelessWidget {
                         child: Text(entry.reason!, style: const TextStyle(fontSize: 13.5, height: 1.4)),
                       ),
                     const SizedBox(height: 2),
-                    Text(meta, style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                    Text(meta, style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                   ],
                 ),
               ),

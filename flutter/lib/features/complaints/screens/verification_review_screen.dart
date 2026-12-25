@@ -134,7 +134,7 @@ class _VerificationReviewScreenState extends State<VerificationReviewScreen> {
                       children: [
                         Text(c.referenceNumber,
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(color: JanColors.navy)),
-                        Text(CategoryVisual.of(c.category).label, style: const TextStyle(color: JanColors.muted)),
+                        Text(CategoryVisual.of(c.category).label, style: TextStyle(color: JanColors.muted)),
                       ],
                     ),
                   ),
@@ -189,10 +189,10 @@ class _VerificationReviewScreenState extends State<VerificationReviewScreen> {
                 FilledButton.icon(
                   onPressed: _submitting ? null : () => _submit('VERIFIED', category: _overrideCategory),
                   icon: _submitting
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2.2, color: JanColors.white),
+                          child: CircularProgressIndicator(strokeWidth: 2.2, color: JanColors.onPrimary),
                         )
                       : const Icon(Icons.check_rounded),
                   label: Text(_overrideCategory == c.category ? 'Accept AI Classification' : 'Verify with Override'),
@@ -212,7 +212,7 @@ class _VerificationReviewScreenState extends State<VerificationReviewScreen> {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: JanColors.error,
-                    side: const BorderSide(color: JanColors.error),
+                    side: BorderSide(color: JanColors.error),
                   ),
                   onPressed: _submitting || _rejectionReasonCode == null
                       ? null
@@ -258,15 +258,15 @@ class _VerificationReviewScreenState extends State<VerificationReviewScreen> {
   Widget _aiPredictionCard(ComplaintDetail c) {
     final ai = c.aiClassification;
     return JanCard(
-      gradient: const LinearGradient(colors: [JanColors.infoLight, JanColors.white]),
+      gradient: LinearGradient(colors: [JanColors.infoLight, JanColors.card]),
       borderColor: JanColors.primaryLight,
       elevated: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(children: [
+          Row(children: [
             Icon(Icons.smart_toy_outlined, size: 20, color: JanColors.primary),
-            SizedBox(width: 6),
+            const SizedBox(width: 6),
             Text('AI Prediction', style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
           ]),
           const SizedBox(height: JanSpace.xs),
@@ -277,7 +277,7 @@ class _VerificationReviewScreenState extends State<VerificationReviewScreen> {
           ],
           if (ai != null && ai.nothingRecognised && ai.decision == null) ...[
             const SizedBox(height: 4),
-            const Text('The detection model did not recognise the issue - please check the photo.',
+            Text('The detection model did not recognise the issue - please check the photo.',
                 style: TextStyle(color: JanColors.muted)),
           ] else if (ai?.confidence != null) ...[
             const SizedBox(height: 4),
@@ -296,9 +296,9 @@ class _VerificationReviewScreenState extends State<VerificationReviewScreen> {
           ],
           if (ai?.duplicateFlagged == true) ...[
             const SizedBox(height: JanSpace.xs),
-            const Row(children: [
+            Row(children: [
               Icon(Icons.copy_all_rounded, size: 16, color: JanColors.amberDark),
-              SizedBox(width: 4),
+              const SizedBox(width: 4),
               Expanded(
                 child: Text('Flagged as a possible duplicate',
                     style: TextStyle(color: JanColors.amberDark, fontWeight: FontWeight.w700)),

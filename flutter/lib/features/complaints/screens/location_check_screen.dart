@@ -95,12 +95,12 @@ class _LocationCheckScreenState extends State<LocationCheckScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('${it.referenceNumber} · ${cat.label}', style: const TextStyle(fontWeight: FontWeight.w800)),
                       if (it.localBodyName != null) Text(it.localBodyName!),
-                      Text(it.reasonText, style: const TextStyle(color: JanColors.muted)),
+                      Text(it.reasonText, style: TextStyle(color: JanColors.muted)),
                       if (it.suggestedWardName != null)
-                        Text('Suggested: ${it.suggestedWardName}', style: const TextStyle(color: JanColors.primary)),
+                        Text('Suggested: ${it.suggestedWardName}', style: TextStyle(color: JanColors.primary)),
                     ]),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: JanColors.muted),
+                  Icon(Icons.chevron_right_rounded, color: JanColors.muted),
                 ]),
               );
             },
@@ -179,7 +179,7 @@ class _CheckSheetState extends State<_CheckSheet> {
         padding: const EdgeInsets.fromLTRB(JanSpace.md, 0, JanSpace.md, JanSpace.md),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(it.referenceNumber, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          Text(it.reasonText, style: const TextStyle(color: JanColors.muted)),
+          Text(it.reasonText, style: TextStyle(color: JanColors.muted)),
           const SizedBox(height: JanSpace.sm),
           if (it.point != null) IncidentMapPreview(point: it.point!, height: 200, zoom: 15, outline: _outline),
           const SizedBox(height: JanSpace.sm),
@@ -188,7 +188,7 @@ class _CheckSheetState extends State<_CheckSheet> {
           if (_wards == null)
             const LinearProgressIndicator()
           else if (_wards!.isEmpty)
-            const Text('This body has no ward list - confirm the area as it is.', style: TextStyle(color: JanColors.muted))
+            Text('This body has no ward list - confirm the area as it is.', style: TextStyle(color: JanColors.muted))
           else
             Wrap(spacing: JanSpace.xs, runSpacing: JanSpace.xs, children: [
               for (final w in _wards!)

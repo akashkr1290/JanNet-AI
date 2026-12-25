@@ -196,7 +196,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Complaint Details'),
-        backgroundColor: JanColors.navy,
+        backgroundColor: JanColors.contrast,
         foregroundColor: JanColors.white,
         iconTheme: const IconThemeData(color: JanColors.white),
         titleTextStyle: const TextStyle(color: JanColors.white, fontSize: 20, fontWeight: FontWeight.w700),
@@ -240,13 +240,13 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
             if (canReopen) ...[
               const SizedBox(height: JanSpace.md),
               FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: JanColors.navy),
+                style: FilledButton.styleFrom(backgroundColor: JanColors.primary),
                 onPressed: _reopening ? null : _reopen,
                 icon: _reopening
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 18,
                         width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.white),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.onPrimary),
                       )
                     : const Icon(Icons.restart_alt_rounded),
                 label: Text(AppStrings.of('action_reopen_not_resolved')),
@@ -296,9 +296,9 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
   Widget _header(ComplaintDetail c) {
     return Container(
       padding: const EdgeInsets.fromLTRB(JanSpace.md, 0, JanSpace.md, JanSpace.lg),
-      decoration: const BoxDecoration(
-        color: JanColors.navy,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(JanRadius.xl)),
+      decoration: BoxDecoration(
+        color: JanColors.contrast,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(JanRadius.xl)),
       ),
       child: Center(
         child: Wrap(
@@ -309,10 +309,10 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: JanColors.white, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: JanColors.card, borderRadius: BorderRadius.circular(14)),
               child: Text(
                 'Complaint ID: ${c.referenceNumber}',
-                style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy),
+                style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy),
               ),
             ),
             StatusBadge(status: c.status),
@@ -340,7 +340,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
             Expanded(
               child: Text(
                 submitted != null ? 'Submitted $submitted\nNo photo available' : 'No photo available',
-                style: const TextStyle(color: JanColors.muted, height: 1.4),
+                style: TextStyle(color: JanColors.muted, height: 1.4),
               ),
             ),
           ],
@@ -393,7 +393,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
               bottom: 10,
               child: CircleAvatar(
                 radius: 18,
-                backgroundColor: Color(0xB3203A5F),
+                backgroundColor: Color(0xB30B1B3F),
                 child: Icon(Icons.zoom_out_map_rounded, color: JanColors.white, size: 20),
               ),
             ),
@@ -415,7 +415,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
           return const JanCard(child: LinearProgressIndicator());
         }
         if (snap.hasError || snap.data == null) {
-          return const JanCard(
+          return JanCard(
             child: Text('Assignment details are not available right now.', style: TextStyle(color: JanColors.muted)),
           );
         }
@@ -440,7 +440,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
             if (a.history.length > 1) ...[
               const SizedBox(height: JanSpace.xs),
               Text('Moved ${a.history.length - 1} time(s): ${a.history.map((h) => h.departmentName ?? '-').join(' → ')}',
-                  style: const TextStyle(color: JanColors.muted, fontSize: 12.5)),
+                  style: TextStyle(color: JanColors.muted, fontSize: 12.5)),
             ],
           ]),
         );
@@ -459,7 +459,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
           Expanded(
             child: TextRich(
               TextSpan(children: [
-                TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                TextSpan(text: '$label: ', style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
                 TextSpan(text: value),
               ]),
               style: const TextStyle(height: 1.45, fontSize: 15),
@@ -523,7 +523,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
               spacing: JanSpace.xs,
               children: [
                 if (c.isReopened) _flagChip('Reopened', Icons.restart_alt_rounded, JanColors.primary),
-                if (c.isEscalated) _flagChip('Escalated', Icons.priority_high_rounded, const Color(0xFF9A4E0E)),
+                if (c.isEscalated) _flagChip('Escalated', Icons.priority_high_rounded, JanColors.orangeDark),
               ],
             ),
           if (c.rejectionReasonCode != null) ...[
@@ -548,7 +548,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
   // Gap-backlog Patch 29/42: photos with tap-to-zoom (ComplaintImage.viewUrl).
   Widget _photoGallery(ComplaintDetail c) {
     if (c.images.isEmpty) {
-      return const JanCard(child: Text('No photos', style: TextStyle(color: JanColors.muted)));
+      return JanCard(child: Text('No photos', style: TextStyle(color: JanColors.muted)));
     }
     return SizedBox(
       height: 128,
@@ -590,12 +590,12 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: image.imageType == 'AFTER' ? JanColors.teal : JanColors.navy,
+                          color: image.imageType == 'AFTER' ? JanColors.teal : JanColors.contrast,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           image.imageType,
-                          style: const TextStyle(color: JanColors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
+                          style: TextStyle(color: (image.imageType == 'AFTER' ? JanColors.onPrimary : JanColors.white), fontSize: 10.5, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -615,7 +615,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
       height: 128,
       color: JanColors.skeleton,
       alignment: Alignment.center,
-      child: const Icon(Icons.image_not_supported_outlined, color: JanColors.muted),
+      child: Icon(Icons.image_not_supported_outlined, color: JanColors.muted),
     );
   }
 
@@ -665,19 +665,19 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     return Padding(
       padding: const EdgeInsets.only(top: JanSpace.md),
       child: JanCard(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFE2F4F2), Color(0xFFF2F8FD)],
+          colors: [JanColors.primaryLight, JanColors.surface],
         ),
-        borderColor: const Color(0xFFBFE3DF),
+        borderColor: JanColors.border,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
               Icon(icon, color: color, size: 22),
               const SizedBox(width: JanSpace.xs),
-              const Text(
+              Text(
                 'AI ANALYSIS',
                 style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.9, color: JanColors.navy, fontSize: 13.5),
               ),
@@ -691,7 +691,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
             if (confidence != null) ...[
               const SizedBox(height: JanSpace.sm),
               Row(children: [
-                const Text('AI Confidence: ', style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                Text('AI Confidence: ', style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
                 Text('${confidence.toStringAsFixed(0)}%', style: const TextStyle(fontWeight: FontWeight.w600)),
               ]),
               const SizedBox(height: 6),
@@ -701,13 +701,13 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
                   value: (confidence / 100).clamp(0.0, 1.0),
                   minHeight: 8,
                   color: color,
-                  backgroundColor: JanColors.white,
+                  backgroundColor: JanColors.card,
                 ),
               ),
             ],
             if (ai.duplicateFlagged) ...[
               const SizedBox(height: JanSpace.sm),
-              const Text(
+              Text(
                 'Flagged as a possible duplicate of an existing complaint',
                 style: TextStyle(fontSize: 13, color: JanColors.slate),
               ),
@@ -767,7 +767,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Resolution details',
+            Text('Resolution details',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
             const SizedBox(height: JanSpace.sm),
             if (resolvedBy != null) _infoRow(Icons.engineering_outlined, 'Resolved by', resolvedBy),
@@ -787,16 +787,16 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     return Padding(
       padding: const EdgeInsets.only(top: JanSpace.lg),
       child: JanCard(
-        borderColor: JanColors.tealBrand,
+        borderColor: JanColors.brand,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Is the issue fixed?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
+            Text('Is the issue fixed?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
             const SizedBox(height: 4),
             Text(
               'Confirming closes the complaint. If it is not fixed, reopen it below with a reason.'
               '${deadline != null ? ' If you do nothing, it is closed automatically on $deadline.' : ''}',
-              style: const TextStyle(color: JanColors.muted, height: 1.4),
+              style: TextStyle(color: JanColors.muted, height: 1.4),
             ),
             const SizedBox(height: JanSpace.md),
             FilledButton.icon(
@@ -821,7 +821,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Your rating', style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+              Text('Your rating', style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
               const SizedBox(height: 4),
               Semantics(
                 label: trs('$stars out of 5 stars'),
@@ -849,7 +849,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('How was the resolution?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
+            Text('How was the resolution?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
             const SizedBox(height: JanSpace.xs),
             Row(
               children: List.generate(5, (i) {
@@ -879,10 +879,10 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
               FilledButton(
                 onPressed: _submittingRating ? null : _submitRating,
                 child: _submittingRating
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 18,
                         width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.white),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.onPrimary),
                       )
                     : const Text('Submit Rating'),
               ),
@@ -901,7 +901,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Disagree with this decision?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
+            Text('Disagree with this decision?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: JanColors.navy)),
             const SizedBox(height: JanSpace.sm),
             TextField(
               controller: _appealReasonController,

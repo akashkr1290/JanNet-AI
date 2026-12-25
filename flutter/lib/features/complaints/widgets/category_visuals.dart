@@ -18,23 +18,23 @@ class CategoryVisual {
   static CategoryVisual of(String? category) {
     switch (category) {
       case 'POTHOLE':
-        return const CategoryVisual('Pothole', Icons.edit_road_rounded, JanColors.teal, JanColors.tealLight);
+        return CategoryVisual('Pothole', Icons.edit_road_rounded, JanColors.teal, JanColors.tealLight);
       case 'GARBAGE_OVERFLOW':
-        return const CategoryVisual('Garbage', Icons.delete_outline_rounded, JanColors.amberDark, JanColors.amberLight);
+        return CategoryVisual('Garbage', Icons.delete_outline_rounded, JanColors.amberDark, JanColors.amberLight);
       case 'WATER_LEAKAGE':
-        return const CategoryVisual('Water Leakage', Icons.water_drop_outlined, JanColors.primary, JanColors.infoLight);
+        return CategoryVisual('Water Leakage', Icons.water_drop_outlined, JanColors.primary, JanColors.infoLight);
       case 'BROKEN_STREET_LIGHT':
-        return const CategoryVisual('Street Light', Icons.light_outlined, Color(0xFF9A4E0E), Color(0xFFFCE9D8));
+        return CategoryVisual('Street Light', Icons.light_outlined, JanColors.orangeDark, JanColors.orangeLight);
       case 'OPEN_MANHOLE':
-        return const CategoryVisual('Open Manhole', Icons.radio_button_checked_rounded, JanColors.slate, Color(0xFFE7ECF2));
+        return CategoryVisual('Open Manhole', Icons.radio_button_checked_rounded, JanColors.slate, JanColors.inset);
       case 'ILLEGAL_CONSTRUCTION':
-        return const CategoryVisual('Illegal Construction', Icons.domain_disabled_outlined, JanColors.navy, JanColors.inset);
+        return CategoryVisual('Illegal Construction', Icons.domain_disabled_outlined, JanColors.navy, JanColors.inset);
       default:
         return CategoryVisual(
           _titleCase(category ?? 'General'),
           Icons.report_outlined,
           JanColors.muted,
-          const Color(0xFFEDF1F6),
+          JanColors.inset,
         );
     }
   }

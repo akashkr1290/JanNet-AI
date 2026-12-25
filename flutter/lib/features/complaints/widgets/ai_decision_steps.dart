@@ -53,9 +53,9 @@ class _StepRow extends StatelessWidget {
               TextSpan(children: [
                 TextSpan(
                   text: '${step.title}: ',
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy),
                 ),
-                TextSpan(text: step.detail, style: const TextStyle(color: JanColors.ink, height: 1.35)),
+                TextSpan(text: step.detail, style: TextStyle(color: JanColors.ink, height: 1.35)),
               ]),
             ),
           ),

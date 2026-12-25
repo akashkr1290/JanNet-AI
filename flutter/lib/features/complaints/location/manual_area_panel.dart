@@ -311,7 +311,7 @@ class _ManualAreaPanelState extends State<ManualAreaPanel> {
           for (final v in _villages.take(30))
             _Choice(icon: Icons.holiday_village_outlined, title: v.name, subtitle: v.detail, onTap: () => _pickVillage(v)),
           if (_villages.isEmpty && area.towns.isEmpty)
-            const Text('Type the village name above to find it.', style: TextStyle(color: JanColors.muted)),
+            Text('Type the village name above to find it.', style: TextStyle(color: JanColors.muted)),
         ]);
       case _Step.body:
         children.addAll([
@@ -342,7 +342,7 @@ class _ManualAreaPanelState extends State<ManualAreaPanel> {
             [_village?.name, _body?.label, _ward?.name, _pinArea?.district?.name].whereType<String>().join(' · '),
             onEdit: () => setState(() => _step = _Step.place),
           ),
-          const BiText('loc_move_pin', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: JanColors.navy)),
+          BiText('loc_move_pin', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: JanColors.navy)),
         ]);
     }
     if (_busy && _step != _Step.pin) children.add(const LinearProgressIndicator());
@@ -357,7 +357,7 @@ class _Crumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        const Icon(Icons.check_circle_rounded, color: JanColors.teal, size: 20),
+        Icon(Icons.check_circle_rounded, color: JanColors.teal, size: 20),
         const SizedBox(width: JanSpace.xs),
         Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700))),
         TextButton(onPressed: onEdit, child: const Text('Change')),

@@ -97,7 +97,7 @@ class _AreaConfirmCardState extends State<AreaConfirmCard> {
       return Row(children: [
         const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
         const SizedBox(width: JanSpace.sm),
-        Text(AppStrings.of('loc_finding_address'), style: const TextStyle(color: JanColors.muted)),
+        Text(AppStrings.of('loc_finding_address'), style: TextStyle(color: JanColors.muted)),
       ]);
     }
     final a = widget.address;
@@ -108,11 +108,11 @@ class _AreaConfirmCardState extends State<AreaConfirmCard> {
     final headline = [a.landmark, a.formattedAddress].whereType<String>().where((s) => s.isNotEmpty).toList();
     if (headline.isNotEmpty) {
       children.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.place_rounded, color: JanColors.error, size: 20),
+        Icon(Icons.place_rounded, color: JanColors.error, size: 20),
         const SizedBox(width: JanSpace.xs),
         Expanded(
           child: Text(headline.toSet().join(' - '),
-              maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(color: JanColors.slate)),
+              maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: JanColors.slate)),
         ),
       ]));
       children.add(const SizedBox(height: JanSpace.xs));
@@ -126,11 +126,11 @@ class _AreaConfirmCardState extends State<AreaConfirmCard> {
     if (accepted != null && (accepted.villageCode != null || accepted.localBodyCode != null)) {
       // ---- accepted: summary + ward
       children.add(Row(children: [
-        const Icon(Icons.check_circle_rounded, color: JanColors.teal),
+        Icon(Icons.check_circle_rounded, color: JanColors.teal),
         const SizedBox(width: JanSpace.xs),
         Expanded(
           child: Text(accepted.summary,
-              style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.ink, fontSize: 15.5)),
+              style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.ink, fontSize: 15.5)),
         ),
         TextButton(
           onPressed: () => widget.onChanged(null),
@@ -152,7 +152,7 @@ class _AreaConfirmCardState extends State<AreaConfirmCard> {
             if (m.block != null && !(body?.isUrban ?? false)) '${m.block!.name} block',
             if (m.district != null) m.district!.name,
           ].join(', '),
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: JanColors.navy),
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: JanColors.navy),
         ),
         const SizedBox(height: JanSpace.sm),
         Row(children: [
@@ -218,15 +218,15 @@ class _AreaConfirmCardState extends State<AreaConfirmCard> {
     final m = _match;
     if (accepted.wardId != null && m.ward != null && m.ward!.wardId == accepted.wardId && m.wardMatch == 'BOUNDARY') {
       return Row(children: [
-        const Icon(Icons.verified_rounded, color: JanColors.teal, size: 20),
+        Icon(Icons.verified_rounded, color: JanColors.teal, size: 20),
         const SizedBox(width: JanSpace.xs),
-        Expanded(child: Text('${accepted.wardName} - from the ward map', style: const TextStyle(color: JanColors.teal, fontWeight: FontWeight.w600))),
+        Expanded(child: Text('${accepted.wardName} - from the ward map', style: TextStyle(color: JanColors.teal, fontWeight: FontWeight.w600))),
       ]);
     }
     if (_loadingWards) return const LinearProgressIndicator();
     final wards = _wards ?? const <WardRef>[];
     if (wards.isEmpty) {
-      return const Text('No ward list is loaded for this place yet - the office will assign the ward.',
+      return Text('No ward list is loaded for this place yet - the office will assign the ward.',
           style: TextStyle(color: JanColors.muted));
     }
     final suggested = m.suggestedWard;
@@ -237,7 +237,7 @@ class _AreaConfirmCardState extends State<AreaConfirmCard> {
         suggested != null
             ? 'There is no ward map for this spot. ${suggested.shortLabel} is nearby - choose your ward if you know it. The office will check it.'
             : 'There is no ward map for this spot. Choose your ward if you know it - the office will check it.',
-        style: const TextStyle(color: JanColors.muted),
+        style: TextStyle(color: JanColors.muted),
       ),
       const SizedBox(height: JanSpace.xs),
       Wrap(spacing: JanSpace.xs, runSpacing: JanSpace.xs, children: [

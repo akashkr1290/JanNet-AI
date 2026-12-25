@@ -47,7 +47,7 @@ class _DetectionOverlayImageState extends State<DetectionOverlayImage> {
     if (size == null || size.height == 0) {
       return Image.network(widget.url,
           semanticLabel: trs('Complaint photo'),
-          errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, size: 48, color: JanColors.muted));
+          errorBuilder: (_, __, ___) => Icon(Icons.broken_image_outlined, size: 48, color: JanColors.muted));
     }
     return Semantics(
       label: trs(widget.boxes.isEmpty
@@ -69,12 +69,15 @@ class _BoxPainter extends CustomPainter {
   final List<DetectedBox> boxes;
   _BoxPainter(this.boxes);
 
+  /// Drawn on the photo, so the same in both themes; the dark label text on it is 8:1.
+  static const _box = Color(0xFFFFA81F);
+
   @override
   void paint(Canvas canvas, Size size) {
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3
-      ..color = JanColors.amber; // brand amber; navy label text on it is 5.7:1
+      ..color = _box;
     for (final b in boxes) {
       final rect = Rect.fromLTRB(b.x1 * size.width, b.y1 * size.height, b.x2 * size.width, b.y2 * size.height);
       canvas.drawRect(rect, stroke);
@@ -82,10 +85,10 @@ class _BoxPainter extends CustomPainter {
         text: TextSpan(
           text: ' ${b.className.replaceAll('_', ' ')} ${b.confidence.toStringAsFixed(0)}% ',
           style: const TextStyle(
-            color: JanColors.navy,
+            color: Color(0xFF0B1B3F),
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            backgroundColor: JanColors.amber,
+            backgroundColor: _box,
           ),
         ),
         textDirection: TextDirection.ltr,

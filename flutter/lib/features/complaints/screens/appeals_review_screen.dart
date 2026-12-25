@@ -106,31 +106,31 @@ class _AppealsReviewScreenState extends State<AppealsReviewScreen> {
                     Container(
                       width: 40,
                       height: 40,
-                      decoration: const BoxDecoration(color: JanColors.amberLight, borderRadius: JanRadius.smAll),
-                      child: const Icon(Icons.gavel_rounded, color: JanColors.amberDark, size: 22),
+                      decoration: BoxDecoration(color: JanColors.amberLight, borderRadius: JanRadius.smAll),
+                      child: Icon(Icons.gavel_rounded, color: JanColors.amberDark, size: 22),
                     ),
                     const SizedBox(width: JanSpace.sm),
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('Complaint #$complaintId',
-                            style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+                            style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
                         if (created != null)
                           Text('Appealed ${fmt.format(created)}',
-                              style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                              style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                       ]),
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(color: JanColors.amberLight, borderRadius: BorderRadius.circular(10)),
-                      child: const Text('Pending',
+                      child: Text('Pending',
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: JanColors.amberDark)),
                     ),
                   ]),
                   const SizedBox(height: JanSpace.sm),
                   Container(
                     padding: const EdgeInsets.all(JanSpace.sm),
-                    decoration: const BoxDecoration(color: JanColors.surfaceAlt, borderRadius: JanRadius.mdAll),
-                    child: Text(a['reason'] as String? ?? '', style: const TextStyle(color: JanColors.slate, height: 1.4)),
+                    decoration: BoxDecoration(color: JanColors.surfaceAlt, borderRadius: JanRadius.mdAll),
+                    child: Text(a['reason'] as String? ?? '', style: TextStyle(color: JanColors.slate, height: 1.4)),
                   ),
                   const SizedBox(height: JanSpace.sm),
                   Wrap(spacing: JanSpace.xs, runSpacing: JanSpace.xs, alignment: WrapAlignment.end, children: [

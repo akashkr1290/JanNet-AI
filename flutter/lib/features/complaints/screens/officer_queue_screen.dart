@@ -108,9 +108,9 @@ class _OfficerQueueScreenState extends State<OfficerQueueScreen> {
           padding: const EdgeInsets.symmetric(horizontal: JanSpace.md),
           child: Row(
             children: [
-              const Icon(Icons.sort_rounded, size: 18, color: JanColors.muted),
+              Icon(Icons.sort_rounded, size: 18, color: JanColors.muted),
               const SizedBox(width: JanSpace.xs),
-              const Text('Sort by', style: TextStyle(color: JanColors.muted)),
+              Text('Sort by', style: TextStyle(color: JanColors.muted)),
               const SizedBox(width: JanSpace.xs),
               DropdownButton<String>(
                 value: _sort,

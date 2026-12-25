@@ -239,7 +239,7 @@ class ComplaintSummaryCard extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
-        colors: [status.background.withValues(alpha: 0.55), JanColors.white],
+        colors: [status.background.withValues(alpha: 0.55), JanColors.card],
         stops: const [0.0, 0.6],
       ),
       child: Column(
@@ -258,13 +258,13 @@ class ComplaintSummaryCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: JanColors.white,
+                        color: JanColors.card,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: JanColors.divider),
                       ),
                       child: Text(
                         'ID: ${complaint.referenceNumber}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: JanColors.slate),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: JanColors.slate),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -272,9 +272,9 @@ class ComplaintSummaryCard extends StatelessWidget {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: JanColors.navy, height: 1.3),
+                      style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: JanColors.navy, height: 1.3),
                     ),
-                    Text(category.label, style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                    Text(category.label, style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                   ],
                 ),
               ),
@@ -283,17 +283,17 @@ class ComplaintSummaryCard extends StatelessWidget {
           const Divider(height: 18),
           Row(
             children: [
-              const Icon(Icons.event_outlined, size: 16, color: JanColors.muted),
+              Icon(Icons.event_outlined, size: 16, color: JanColors.muted),
               const SizedBox(width: 4),
               Text(
                 created != null ? DateFormat('dd MMM yyyy').format(created.toLocal()) : '-',
-                style: const TextStyle(fontSize: 12.5, color: JanColors.slate, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 12.5, color: JanColors.slate, fontWeight: FontWeight.w600),
               ),
               if (complaint.corroborationCount > 0) ...[
                 const SizedBox(width: JanSpace.sm),
-                const Icon(Icons.groups_outlined, size: 16, color: JanColors.muted),
+                Icon(Icons.groups_outlined, size: 16, color: JanColors.muted),
                 const SizedBox(width: 4),
-                Text('+${complaint.corroborationCount}', style: const TextStyle(fontSize: 12.5, color: JanColors.slate)),
+                Text('+${complaint.corroborationCount}', style: TextStyle(fontSize: 12.5, color: JanColors.slate)),
               ],
               const Spacer(),
               if (trailing != null) ...[trailing!, const SizedBox(width: JanSpace.xs)],

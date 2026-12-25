@@ -577,7 +577,7 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
     const aiNote = JanBanner(
       tone: JanBannerTone.info,
       icon: Icons.auto_awesome_outlined,
-      message: 'JanNet AI checks the photo as soon as you add it - it must show the problem itself '
+      message: 'NagrikConnect checks the photo as soon as you add it - it must show the problem itself '
           '(road, garbage, water, street light, drain...). After you submit, it identifies the issue '
           'and routes it to the right department - no need to pick a category.',
     );
@@ -634,10 +634,10 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
         FilledButton.icon(
           onPressed: busy ? null : _submit,
           icon: _submitting
-              ? const SizedBox(
+              ? SizedBox(
                   height: 20,
                   width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2.4, color: JanColors.white),
+                  child: CircularProgressIndicator(strokeWidth: 2.4, color: JanColors.onPrimary),
                 )
               : const Icon(Icons.send_rounded),
           label: Text(_submitting ? 'Submitting...' : 'Report Now'),
@@ -728,11 +728,11 @@ class _UnfinishedReport extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('You have an unfinished report',
+                Text('You have an unfinished report',
                     style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: JanColors.navy)),
                 const SizedBox(height: JanSpace.xxs),
                 Text(trs('Saved: {0}').replaceAll('{0}', DateFormat('dd MMM yyyy, hh:mm a').format(draft.savedAt)),
-                    style: const TextStyle(color: JanColors.slate)),
+                    style: TextStyle(color: JanColors.slate)),
                 if (photo != null) ...[
                   const SizedBox(height: JanSpace.md),
                   ClipRRect(
@@ -750,7 +750,7 @@ class _UnfinishedReport extends StatelessWidget {
                 const SizedBox(height: JanSpace.xs),
                 OutlinedButton(onPressed: onStartNew, child: const Text('Start a new report')),
                 const SizedBox(height: JanSpace.xs),
-                const Text('Starting a new report deletes the unfinished one.',
+                Text('Starting a new report deletes the unfinished one.',
                     textAlign: TextAlign.center, style: TextStyle(color: JanColors.slate)),
               ],
             ),
@@ -780,13 +780,13 @@ class _StepHeader extends StatelessWidget {
               width: 26,
               height: 26,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: JanColors.navy, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: JanColors.contrast, shape: BoxShape.circle),
               child: Text('$number', style: const TextStyle(color: JanColors.white, fontWeight: FontWeight.w800, fontSize: 13)),
             ),
             const SizedBox(width: JanSpace.xs),
             Text(
               title.toUpperCase(),
-              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.9, color: JanColors.navy),
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, letterSpacing: 0.9, color: JanColors.navy),
             ),
           ],
         ),
@@ -836,9 +836,9 @@ class _PhotoStep extends StatelessWidget {
             padding: const EdgeInsets.all(JanSpace.lg),
             child: Column(
               children: [
-                const JanStateIllustration(icon: Icons.photo_camera_outlined, color: JanColors.primary, size: 112),
+                JanStateIllustration(icon: Icons.photo_camera_outlined, color: JanColors.primary, size: 112),
                 const SizedBox(height: JanSpace.sm),
-                const Text(
+                Text(
                   'Add a photo of the issue',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: JanColors.navy),
                 ),
@@ -848,7 +848,7 @@ class _PhotoStep extends StatelessWidget {
                       ? 'Choose a JPEG, PNG or WEBP photo (up to 10 MB) from this device.'
                       : 'A clear photo helps the AI and officers understand the problem.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: JanColors.muted),
+                  style: TextStyle(color: JanColors.muted),
                 ),
                 const SizedBox(height: JanSpace.md),
                 if (picking)
@@ -876,7 +876,7 @@ class _PhotoStep extends StatelessWidget {
         else
           JanCard(
             padding: const EdgeInsets.all(JanSpace.xs),
-            borderColor: JanColors.tealBrand,
+            borderColor: JanColors.brand,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -897,11 +897,11 @@ class _PhotoStep extends StatelessWidget {
                           height: 230,
                           color: JanColors.surfaceAlt,
                           alignment: Alignment.center,
-                          child: const Column(
+                          child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.broken_image_outlined, size: 40, color: JanColors.muted),
-                              SizedBox(height: 6),
+                              const SizedBox(height: 6),
                               Text('Preview not available for this photo', style: TextStyle(color: JanColors.muted)),
                             ],
                           ),
@@ -910,7 +910,7 @@ class _PhotoStep extends StatelessWidget {
                       if (uploading)
                         Positioned.fill(
                           child: Container(
-                            color: const Color(0x99203A5F),
+                            color: const Color(0x990B1B3F),
                             alignment: Alignment.center,
                             child: const Column(
                               mainAxisSize: MainAxisSize.min,
@@ -927,7 +927,7 @@ class _PhotoStep extends StatelessWidget {
                           top: 8,
                           right: 8,
                           child: Material(
-                            color: const Color(0xB3203A5F),
+                            color: const Color(0xB30B1B3F),
                             shape: const CircleBorder(),
                             child: IconButton(
                               tooltip: trs('Remove photo'),
@@ -949,10 +949,10 @@ class _PhotoStep extends StatelessWidget {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Icon(Icons.check_circle_rounded, color: JanColors.teal, size: 18),
+                      Icon(Icons.check_circle_rounded, color: JanColors.teal, size: 18),
                       Text(
                         'Photo added · ${_size(photo!.upload.bytes.length)}',
-                        style: const TextStyle(color: JanColors.teal, fontWeight: FontWeight.w700),
+                        style: TextStyle(color: JanColors.teal, fontWeight: FontWeight.w700),
                       ),
                       TextButton.icon(
                         onPressed: busy ? null : () => onPick(ImageSource.camera),
@@ -1066,7 +1066,7 @@ class _IncidentLocationStep extends StatelessWidget {
       final area = location.area;
       if (area != null && (area.villageCode != null || area.localBodyCode != null) && address == null) {
         // area accepted earlier (picker or restored draft)
-        children.add(Text(area.summary, style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.ink)));
+        children.add(Text(area.summary, style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.ink)));
       } else if (address != null || lookingUpAddress) {
         children.add(JanCard(
           child: AreaConfirmCard(
@@ -1083,11 +1083,11 @@ class _IncidentLocationStep extends StatelessWidget {
       children.addAll([
         JanCard(
           child: Row(children: [
-            const Icon(Icons.map_outlined, color: JanColors.navy),
+            Icon(Icons.map_outlined, color: JanColors.navy),
             const SizedBox(width: JanSpace.xs),
             Expanded(
               child: Text('Approximate location: ${location.fallbackWardName ?? 'your ward'}',
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: JanColors.slate)),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: JanColors.slate)),
             ),
           ]),
         ),
@@ -1117,7 +1117,7 @@ class _IncidentLocationStep extends StatelessWidget {
             detected.source == DetectedSource.captureGps
                 ? 'This is where you took the photo. Is the problem here?'
                 : 'This is where the photo was taken. Is the problem here?',
-            style: const TextStyle(color: JanColors.slate, fontWeight: FontWeight.w600),
+            style: TextStyle(color: JanColors.slate, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: JanSpace.xs),
           FilledButton.icon(
@@ -1139,7 +1139,7 @@ class _IncidentLocationStep extends StatelessWidget {
         borderColor: JanColors.amber,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(note ?? AppStrings.of('loc_no_photo_location'),
-              style: const TextStyle(color: JanColors.slate, fontWeight: FontWeight.w600)),
+              style: TextStyle(color: JanColors.slate, fontWeight: FontWeight.w600)),
           const SizedBox(height: JanSpace.sm),
           const BiText('loc_at_place_now'),
           const SizedBox(height: JanSpace.sm),
@@ -1165,16 +1165,16 @@ class _IncidentLocationStep extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: JanSpace.xs),
-          Text(AppStrings.of('loc_camera_tip'), style: const TextStyle(color: JanColors.muted, fontSize: 12.5)),
+          Text(AppStrings.of('loc_camera_tip'), style: TextStyle(color: JanColors.muted, fontSize: 12.5)),
         ]),
       ));
     } else {
       children.add(JanCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            const Icon(Icons.place_outlined, color: JanColors.navy),
+            Icon(Icons.place_outlined, color: JanColors.navy),
             const SizedBox(width: JanSpace.xs),
-            const Expanded(
+            Expanded(
               child: Text('Add a photo first - if it was taken with your camera we can usually find the place for you.',
                   style: TextStyle(color: JanColors.slate, fontWeight: FontWeight.w600)),
             ),
@@ -1214,8 +1214,8 @@ class _ConfirmedRow extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: JanSpace.xs,
         children: [
-          const Icon(Icons.check_circle_rounded, size: 20, color: JanColors.teal),
-          Text(text, style: const TextStyle(color: JanColors.teal, fontWeight: FontWeight.w700)),
+          Icon(Icons.check_circle_rounded, size: 20, color: JanColors.teal),
+          Text(text, style: TextStyle(color: JanColors.teal, fontWeight: FontWeight.w700)),
           TextButton.icon(
             onPressed: onChange,
             icon: const Icon(Icons.edit_location_alt_outlined, size: 18),

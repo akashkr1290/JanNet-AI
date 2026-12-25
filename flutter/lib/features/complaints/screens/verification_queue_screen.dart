@@ -73,7 +73,7 @@ class _VerificationQueueScreenState extends State<VerificationQueueScreen> {
               final c = complaints[i];
               return ComplaintSummaryCard(
                 complaint: c,
-                trailing: const Icon(Icons.chevron_right_rounded, color: JanColors.muted),
+                trailing: Icon(Icons.chevron_right_rounded, color: JanColors.muted),
                 onTap: () async {
                   await Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => VerificationReviewScreen(complaintId: c.complaintId),

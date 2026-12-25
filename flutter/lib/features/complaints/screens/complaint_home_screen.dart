@@ -89,7 +89,7 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
               : JanLiquidButton(
                   icon: Icons.support_agent_rounded,
                   label: 'Ask Sahayak',
-                  tooltip: 'Ask JanNet Sahayak',
+                  tooltip: 'Ask NagrikConnect Sahayak',
                   onPressed: _openAssistant,
                 ),
           actions: [

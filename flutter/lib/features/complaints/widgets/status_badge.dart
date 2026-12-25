@@ -19,27 +19,27 @@ class StatusVisual {
   static StatusVisual of(ComplaintStatus status) {
     switch (status) {
       case ComplaintStatus.submitted:
-        return const StatusVisual(JanColors.amberDark, JanColors.amberLight, Icons.inbox_outlined);
+        return StatusVisual(JanColors.amberDark, JanColors.amberLight, Icons.inbox_outlined);
       case ComplaintStatus.aiProcessing:
-        return const StatusVisual(JanColors.amberDark, JanColors.amberLight, Icons.auto_awesome_outlined);
+        return StatusVisual(JanColors.amberDark, JanColors.amberLight, Icons.auto_awesome_outlined);
       case ComplaintStatus.verified:
-        return const StatusVisual(JanColors.navy, JanColors.inset, Icons.verified_outlined);
+        return StatusVisual(JanColors.navy, JanColors.inset, Icons.verified_outlined);
       case ComplaintStatus.assigned:
-        return const StatusVisual(JanColors.navy, JanColors.inset, Icons.assignment_ind_outlined);
+        return StatusVisual(JanColors.navy, JanColors.inset, Icons.assignment_ind_outlined);
       case ComplaintStatus.inProgress:
-        return const StatusVisual(JanColors.primary, JanColors.infoLight, Icons.construction_outlined);
+        return StatusVisual(JanColors.primary, JanColors.infoLight, Icons.construction_outlined);
       case ComplaintStatus.reopened:
-        return const StatusVisual(JanColors.primary, JanColors.infoLight, Icons.restart_alt_rounded);
+        return StatusVisual(JanColors.primary, JanColors.infoLight, Icons.restart_alt_rounded);
       case ComplaintStatus.resolved:
-        return const StatusVisual(JanColors.teal, JanColors.tealLight, Icons.task_alt_rounded);
+        return StatusVisual(JanColors.teal, JanColors.tealLight, Icons.task_alt_rounded);
       case ComplaintStatus.closed:
-        return const StatusVisual(JanColors.teal, JanColors.tealLight, Icons.lock_outline_rounded);
+        return StatusVisual(JanColors.teal, JanColors.tealLight, Icons.lock_outline_rounded);
       case ComplaintStatus.rejected:
-        return const StatusVisual(JanColors.error, JanColors.errorLight, Icons.block_rounded);
+        return StatusVisual(JanColors.error, JanColors.errorLight, Icons.block_rounded);
       case ComplaintStatus.duplicate:
-        return const StatusVisual(JanColors.error, JanColors.errorLight, Icons.content_copy_rounded);
+        return StatusVisual(JanColors.error, JanColors.errorLight, Icons.content_copy_rounded);
       case ComplaintStatus.escalated:
-        return const StatusVisual(Color(0xFF9A4E0E), Color(0xFFFCE9D8), Icons.priority_high_rounded);
+        return StatusVisual(JanColors.orangeDark, JanColors.orangeLight, Icons.priority_high_rounded);
     }
   }
 }

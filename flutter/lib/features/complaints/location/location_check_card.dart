@@ -85,7 +85,7 @@ class LocationCheckCard extends StatelessWidget {
             children: [
               for (final f in l.flags)
                 Chip(
-                  avatar: const Icon(Icons.flag_outlined, size: 16, color: JanColors.amberDark),
+                  avatar: Icon(Icons.flag_outlined, size: 16, color: JanColors.amberDark),
                   label: Text(flagLabel(f)),
                   backgroundColor: JanColors.amberLight,
                   side: BorderSide.none,
@@ -100,15 +100,15 @@ class LocationCheckCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: TextRich(
               TextSpan(children: [
-                TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.slate)),
+                TextSpan(text: '$label: ', style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.slate)),
                 TextSpan(text: value),
               ]),
-              style: const TextStyle(fontSize: 13.5, color: JanColors.ink),
+              style: TextStyle(fontSize: 13.5, color: JanColors.ink),
             ),
           ),
         if (l.hasPoint && l.hasDetected)
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
             child: Text('Red pin: problem location confirmed by the citizen. Camera dot: location from the photo.',
                 style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
           ),

@@ -281,7 +281,7 @@ class _OfficerComplaintDetailScreenState extends State<OfficerComplaintDetailScr
                       const SizedBox(height: JanSpace.sm),
                     ] else if (c.assignedOfficerName != null) ...[
                       Text('Government Officer: ${c.assignedOfficerName}',
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
+                          style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
                       const SizedBox(height: JanSpace.sm),
                     ],
                     if (nextOptions.isNotEmpty) ...[
@@ -304,8 +304,8 @@ class _OfficerComplaintDetailScreenState extends State<OfficerComplaintDetailScr
                         icon: const Icon(Icons.priority_high_rounded),
                         label: const Text('Escalate'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF9A4E0E),
-                          side: const BorderSide(color: Color(0xFF9A4E0E)),
+                          foregroundColor: JanColors.orangeDark,
+                          side: BorderSide(color: JanColors.orangeDark),
                         ),
                       ),
                     ],
@@ -356,11 +356,11 @@ class _OfficerComplaintDetailScreenState extends State<OfficerComplaintDetailScr
 
               JanSectionHeader(
                 title: 'Internal Notes',
-                trailing: const Row(
+                trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.lock_outline_rounded, size: 14, color: JanColors.muted),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Text('Staff only', style: TextStyle(fontSize: 12, color: JanColors.muted)),
                   ],
                 ),
@@ -369,7 +369,7 @@ class _OfficerComplaintDetailScreenState extends State<OfficerComplaintDetailScr
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
+                    Text(
                       'Visible to staff only - never shown to the citizen.',
                       style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                     ),
@@ -418,7 +418,7 @@ class _OfficerComplaintDetailScreenState extends State<OfficerComplaintDetailScr
   Widget _summaryCard(ComplaintDetail c) {
     final category = CategoryVisual.of(c.category);
     return JanCard(
-      gradient: const LinearGradient(colors: [JanColors.navy, JanColors.navyDeep]),
+      gradient: LinearGradient(colors: [JanColors.contrast, JanColors.contrastDeep]),
       elevated: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,7 +437,7 @@ class _OfficerComplaintDetailScreenState extends State<OfficerComplaintDetailScr
                     ),
                     Text(
                       '${category.label}${c.severity != null ? ' · ${c.severity}' : ''}',
-                      style: const TextStyle(color: Color(0xFFC9D8EA), fontWeight: FontWeight.w600),
+                      style: TextStyle(color: JanColors.onContrastSoft, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -469,7 +469,7 @@ class _OfficerComplaintDetailScreenState extends State<OfficerComplaintDetailScr
           Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
+            decoration: BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
             child: Icon(icon, size: 20, color: JanColors.primary),
           ),
           const SizedBox(width: JanSpace.sm),
@@ -477,10 +477,10 @@ class _OfficerComplaintDetailScreenState extends State<OfficerComplaintDetailScr
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 12.5, color: JanColors.muted, fontWeight: FontWeight.w600)),
+                Text(label, style: TextStyle(fontSize: 12.5, color: JanColors.muted, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
-                Text(value, style: const TextStyle(color: JanColors.ink, height: 1.4)),
-                if (extra != null) Text(extra, style: const TextStyle(fontSize: 12.5, color: JanColors.slate)),
+                Text(value, style: TextStyle(color: JanColors.ink, height: 1.4)),
+                if (extra != null) Text(extra, style: TextStyle(fontSize: 12.5, color: JanColors.slate)),
               ],
             ),
           ),
@@ -523,14 +523,14 @@ class _OfficerComplaintDetailScreenState extends State<OfficerComplaintDetailScr
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(note.note, style: const TextStyle(color: JanColors.ink, height: 1.4)),
+            Text(note.note, style: TextStyle(color: JanColors.ink, height: 1.4)),
             const SizedBox(height: 4),
             Text(
               [
                 if (note.authorName != null) note.authorName!,
                 if (note.createdAt != null) formatter.format(note.createdAt!),
               ].join(' · '),
-              style: const TextStyle(fontSize: 12, color: JanColors.amberDark, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 12, color: JanColors.amberDark, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -704,7 +704,7 @@ class _StatusUpdateSheetState extends State<_StatusUpdateSheet> {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Text('Current: ', style: TextStyle(color: JanColors.muted)),
+              Text('Current: ', style: TextStyle(color: JanColors.muted)),
               StatusBadge(status: widget.complaint.status),
             ],
           ),
@@ -759,7 +759,7 @@ class _StatusUpdateSheetState extends State<_StatusUpdateSheet> {
                       ),
                     )
                   else
-                    const Icon(Icons.no_photography_outlined, color: JanColors.error),
+                    Icon(Icons.no_photography_outlined, color: JanColors.error),
                   const SizedBox(width: JanSpace.sm),
                   Expanded(
                     child: Text(
@@ -787,10 +787,10 @@ class _StatusUpdateSheetState extends State<_StatusUpdateSheet> {
           FilledButton(
             onPressed: _submitting ? null : _submit,
             child: _submitting
-                ? const SizedBox(
+                ? SizedBox(
                     height: 18,
                     width: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.white),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.onPrimary),
                   )
                 : const Text('Submit'),
           ),
@@ -893,10 +893,10 @@ class _ClassificationOverrideDialogState extends State<_ClassificationOverrideDi
         FilledButton(
           onPressed: _submitting ? null : _submit,
           child: _submitting
-              ? const SizedBox(
+              ? SizedBox(
                   height: 16,
                   width: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.white),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: JanColors.onPrimary),
                 )
               : const Text('Save'),
         ),
