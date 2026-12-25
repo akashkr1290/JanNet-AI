@@ -274,7 +274,10 @@ class ComplaintDetail {
 class WorkerOption {
   final String membershipId;
   final String name;
+
+  /// Codes of the categories this worker does, and their names to show.
   final List<String> trades;
+  final List<String> tradeNames;
   final int openJobs;
   final bool matchesCategory;
   final bool suggested;
@@ -283,6 +286,7 @@ class WorkerOption {
     required this.membershipId,
     required this.name,
     this.trades = const [],
+    this.tradeNames = const [],
     this.openJobs = 0,
     this.matchesCategory = false,
     this.suggested = false,
@@ -292,6 +296,7 @@ class WorkerOption {
         membershipId: json['membershipId'] as String? ?? '',
         name: json['name'] as String? ?? '',
         trades: (json['trades'] as List?)?.cast<String>() ?? const [],
+        tradeNames: (json['tradeNames'] as List?)?.cast<String>() ?? const [],
         openJobs: (json['openJobs'] as num?)?.toInt() ?? 0,
         matchesCategory: json['matchesCategory'] == true,
         suggested: json['suggested'] == true,
@@ -315,6 +320,18 @@ class HelpdeskApi {
   Future<List<HelpdeskCategory>> categories() async {
     final json = await _society.inSociety((t) => _api.get('$_base/categories', bearer: t)) as List<dynamic>;
     return json.map((e) => HelpdeskCategory.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Society Admin: adds a category, or changes the one with [code].
+  Future<void> saveCategory({String? code, required String name, required int slaHours}) async {
+    final body = {'name': name, 'slaHours': slaHours};
+    await _society.inSociety((t) => code == null
+        ? _api.post('$_base/categories', bearer: t, body: body)
+        : _api.put('$_base/categories/$code', bearer: t, body: body));
+  }
+
+  Future<void> removeCategory(String code) async {
+    await _society.inSociety((t) => _api.delete('$_base/categories/$code', bearer: t));
   }
 
   // ---- residents ----

@@ -50,7 +50,8 @@ class CategoryTile extends StatelessWidget {
         'PARKING' => (Icons.directions_car_outlined, JanColors.amberLight, JanColors.amberDark),
         'WATER' => (Icons.water_rounded, JanColors.primaryLight, JanColors.primary),
         'OTHER' => (Icons.more_horiz_rounded, JanColors.surfaceAlt, JanColors.muted),
-        _ => (Icons.help_outline_rounded, JanColors.amberLight, JanColors.amberDark),
+        null || '' => (Icons.help_outline_rounded, JanColors.amberLight, JanColors.amberDark),
+        _ => (Icons.handyman_outlined, JanColors.primaryLight, JanColors.primary), // added by the society
       };
 
   @override

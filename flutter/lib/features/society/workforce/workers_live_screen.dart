@@ -11,7 +11,6 @@ import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../../complaints/location/device_position.dart';
 import '../gate/gate_widgets.dart';
-import '../helpdesk/helpdesk_staff_sheets.dart';
 import '../helpdesk/helpdesk_widgets.dart';
 import '../society_api.dart';
 import 'workforce_api.dart';
@@ -78,7 +77,7 @@ class _WorkersLiveScreenState extends State<WorkersLiveScreen> {
     } else if (live == null) {
       body = const JanLoadingView();
     } else {
-      final trades = <String>{for (final w in live.workers) ...w.trades}.toList()..sort();
+      final trades = tradesOf(live.workers);
       final shown = live.workers.where((w) => _trade == null || w.trades.contains(_trade)).toList();
       body = RefreshIndicator(
         onRefresh: _load,
@@ -117,9 +116,9 @@ class _WorkersLiveScreenState extends State<WorkersLiveScreen> {
                 runSpacing: JanSpace.xs,
                 children: [
                   HelpdeskFilterChip(label: 'All', selected: _trade == null, onTap: () => setState(() => _trade = null)),
-                  for (final t in trades)
+                  for (final t in trades.entries)
                     HelpdeskFilterChip(
-                        label: tradeLabel(t), selected: _trade == t, onTap: () => setState(() => _trade = t)),
+                        label: t.value, selected: _trade == t.key, onTap: () => setState(() => _trade = t.key)),
                 ],
               ),
             ],
@@ -133,6 +132,13 @@ class _WorkersLiveScreenState extends State<WorkersLiveScreen> {
     return JanPage(title: 'Workers now', body: body, maxWidth: 760);
   }
 }
+
+/// Every category (code to name) at least one of these workers does.
+Map<String, String> tradesOf(List<WorkerLive> workers) => {
+      for (final w in workers)
+        for (final (i, code) in w.trades.indexed)
+          if (i < w.tradeNames.length) code: w.tradeNames[i],
+    };
 
 class _WorkerRow extends StatelessWidget {
   final WorkerLive worker;
@@ -165,7 +171,7 @@ class _WorkerRow extends StatelessWidget {
                   Text(w.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                   Text(
                     [
-                      if (w.trades.isNotEmpty) w.trades.map((t) => trs(tradeLabel(t))).join(', '),
+                      if (w.tradeNames.isNotEmpty) w.tradeNames.map(trs).join(', '),
                       trs('{0} open jobs').replaceAll('{0}', '${w.openJobs}'),
                       if (w.onDuty && seen != null) seen,
                     ].join('  |  '),

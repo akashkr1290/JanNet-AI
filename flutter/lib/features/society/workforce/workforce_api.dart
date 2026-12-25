@@ -100,10 +100,11 @@ class StaffAtGate {
   final String name;
   final String role;
   final List<String> trades;
+  final List<String> tradeNames;
   final bool onDuty;
   final DateTime? since;
 
-  const StaffAtGate({required this.membershipId, required this.name, required this.role, this.trades = const [],
+  const StaffAtGate({required this.membershipId, required this.name, required this.role, this.trades = const [], this.tradeNames = const [],
       this.onDuty = false, this.since});
 
   factory StaffAtGate.fromJson(Map<String, dynamic> json) => StaffAtGate(
@@ -111,6 +112,7 @@ class StaffAtGate {
         name: json['name'] as String? ?? 'Member',
         role: json['role'] as String? ?? 'WORKER',
         trades: _strings(json['trades']),
+        tradeNames: _strings(json['tradeNames']),
         onDuty: json['onDuty'] == true,
         since: parseApiTimestamp(json['since']),
       );
@@ -121,6 +123,7 @@ class WorkerLive {
   final String name;
   final String role;
   final List<String> trades;
+  final List<String> tradeNames;
   final int openJobs;
   final bool onDuty;
   final DateTime? dutySince;
@@ -129,7 +132,7 @@ class WorkerLive {
   final DateTime? lastSeenAt;
   final bool live;
 
-  const WorkerLive({required this.membershipId, required this.name, required this.role, this.trades = const [],
+  const WorkerLive({required this.membershipId, required this.name, required this.role, this.trades = const [], this.tradeNames = const [],
       this.openJobs = 0, this.onDuty = false, this.dutySince, this.latitude, this.longitude, this.lastSeenAt,
       this.live = false});
 
@@ -138,6 +141,7 @@ class WorkerLive {
         name: json['name'] as String? ?? 'Member',
         role: json['role'] as String? ?? 'WORKER',
         trades: _strings(json['trades']),
+        tradeNames: _strings(json['tradeNames']),
         openJobs: _int(json['openJobs']),
         onDuty: json['onDuty'] == true,
         dutySince: parseApiTimestamp(json['dutySince']),

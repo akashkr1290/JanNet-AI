@@ -6,7 +6,6 @@ import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../gate/gate_widgets.dart';
-import '../helpdesk/helpdesk_staff_sheets.dart';
 import '../helpdesk/helpdesk_widgets.dart';
 import '../society_api.dart';
 import 'workforce_api.dart';
@@ -202,7 +201,7 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
                         Text(
                           [
                             trs(SocietyRole.label(s.role)),
-                            if (s.trades.isNotEmpty) s.trades.map((t) => trs(tradeLabel(t))).join(', '),
+                            if (s.tradeNames.isNotEmpty) s.tradeNames.map(trs).join(', '),
                             if (s.onDuty) trs('In {0}').replaceAll('{0}', clockTime(s.since)),
                           ].join('  |  '),
                           style: TextStyle(fontSize: 12.5, color: JanColors.muted),

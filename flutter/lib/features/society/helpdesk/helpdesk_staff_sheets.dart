@@ -56,21 +56,22 @@ class _CategorySheetState extends State<_CategorySheet> {
               children: [
                 Text('Category', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
                 const SizedBox(height: JanSpace.sm),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 3.4,
-                  children: [
-                    for (final c in categories)
-                      _CategoryOption(
-                        category: c,
-                        selected: _picked == c.code,
-                        onTap: () => setState(() => _picked = c.code),
-                      ),
-                  ],
+                Flexible(
+                  child: GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 3.4,
+                    children: [
+                      for (final c in categories)
+                        _CategoryOption(
+                          category: c,
+                          selected: _picked == c.code,
+                          onTap: () => setState(() => _picked = c.code),
+                        ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: JanSpace.md),
                 FilledButton(
@@ -184,7 +185,7 @@ class _AssignSheetState extends State<_AssignSheet> {
                 if (all.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(JanSpace.md),
-                    child: Text('No workers yet. The Society Admin adds them from Members.',
+                    child: Text('No workers yet. The Society Admin invites them under Manage Facility Staff.',
                         style: TextStyle(color: JanColors.muted)),
                   ),
                 if (matching.isEmpty && all.isNotEmpty)
@@ -230,7 +231,7 @@ class _WorkerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final jobs = worker.openJobs == 1 ? trs('1 open job') : trs('{0} open jobs').replaceAll('{0}', '${worker.openJobs}');
-    final trades = worker.trades.isEmpty ? trs('No trade set') : worker.trades.map(tradeLabel).map(trs).join(', ');
+    final trades = worker.tradeNames.isEmpty ? trs('No trade set') : worker.tradeNames.map(trs).join(', ');
     return Padding(
       padding: const EdgeInsets.only(bottom: JanSpace.xs),
       child: Semantics(
@@ -290,16 +291,3 @@ class _WorkerRow extends StatelessWidget {
     );
   }
 }
-
-/// English name of a category code (the Text widget or trs translates it).
-String tradeLabel(String code) => switch (code) {
-      'PLUMBING' => 'Plumbing',
-      'ELECTRICAL' => 'Electrical',
-      'LIFT' => 'Lift',
-      'CLEANING' => 'Cleaning',
-      'SECURITY' => 'Security',
-      'PARKING' => 'Parking',
-      'WATER' => 'Water supply',
-      'OTHER' => 'Other',
-      _ => code,
-    };
