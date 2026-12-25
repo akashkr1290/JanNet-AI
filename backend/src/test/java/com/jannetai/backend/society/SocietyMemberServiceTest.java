@@ -5,7 +5,9 @@ import com.jannetai.backend.entity.enums.Role;
 import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.service.AuditService;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.dto.MemberResponse;
 import com.jannetai.backend.society.entity.MembershipStatus;
+import com.jannetai.backend.society.entity.ProofType;
 import com.jannetai.backend.society.entity.Society;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
@@ -21,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -43,12 +46,14 @@ class SocietyMemberServiceTest {
     @Mock private SocietyRepository societyRepository;
     @Mock private UserRepository userRepository;
     @Mock private AuditService auditService;
+    @Mock private SocietyProofService proofService;
 
     private SocietyMemberService service;
 
     @BeforeEach
     void setUp() {
-        service = new SocietyMemberService(membershipRepository, societyRepository, userRepository, auditService);
+        service = new SocietyMemberService(membershipRepository, societyRepository, userRepository, auditService,
+                proofService);
         lenient().when(userRepository.findById(ME)).thenReturn(Optional.of(user(ME)));
         lenient().when(membershipRepository.save(any(SocietyMembership.class))).thenAnswer(i -> i.getArgument(0));
     }
@@ -78,11 +83,18 @@ class SocietyMemberServiceTest {
     @Test
     void adminApprovesAPendingRequest() {
         enterAs(SocietyRole.SOCIETY_ADMIN);
-        when(membershipRepository.findByPublicIdWithSocietyAndUser("m1")).thenReturn(Optional.of(
-                request("m1", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.PENDING, 9L)));
+        SocietyMembership request = request("m1", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.PENDING, 9L);
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("m1")).thenReturn(Optional.of(request));
 
+        assertThatThrownBy(() -> service.approve("m1"))
+                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Ask for a proof first");
+        verify(proofService, never()).discard(any());
+
+        request.setProofType(ProofType.ELECTRICITY_BILL);
+        request.setProofKey("society/s/proof/m1/a.jpg");
         var result = service.approve("m1");
 
+        verify(proofService).discard(request);
         assertThat(result.status()).isEqualTo(MembershipStatus.APPROVED);
         assertThat(result.mobileLast4()).hasSize(4);
     }
@@ -193,5 +205,36 @@ class SocietyMemberServiceTest {
                         request("o2", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.PENDING, 10L)));
 
         assertThat(service.list(null)).extracting(m -> m.membershipId()).containsExactly("t1");
+    }
+
+    @Test
+    void familyMembersNeedNoProofAndRejectingNeverDoes() {
+        enterAs(SocietyRole.SOCIETY_ADMIN);
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("f1")).thenReturn(Optional.of(
+                request("f1", SOCIETY_ID, SocietyRole.FAMILY, "u1", MembershipStatus.PENDING, 9L)));
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("t1")).thenReturn(Optional.of(
+                request("t1", SOCIETY_ID, SocietyRole.TENANT, "u1", MembershipStatus.PENDING, 9L)));
+
+        assertThat(service.approve("f1").status()).isEqualTo(MembershipStatus.APPROVED);
+        assertThat(service.reject("t1").status()).isEqualTo(MembershipStatus.REJECTED);
+    }
+
+    @Test
+    void theAdminSeesTheChecksOfEachRequest() {
+        enterAs(SocietyRole.SOCIETY_ADMIN);
+        SocietyMembership tenant = request("t1", SOCIETY_ID, SocietyRole.TENANT, "u1", MembershipStatus.PENDING, 9L);
+        tenant.setProofRequestedAt(LocalDateTime.now());
+        tenant.getUser().setEmailVerifiedAt(LocalDateTime.now());
+        SocietyMembership family = request("f1", SOCIETY_ID, SocietyRole.FAMILY, "u2", MembershipStatus.PENDING, 8L);
+        when(membershipRepository.findInSociety(SOCIETY_ID, MembershipStatus.PENDING))
+                .thenReturn(List.of(tenant, family));
+        when(membershipRepository.findInSociety(SOCIETY_ID, MembershipStatus.APPROVED)).thenReturn(List.of(
+                request("o1", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.APPROVED, 3L)));
+
+        var list = service.list(null);
+
+        assertThat(list.get(0).checks())
+                .isEqualTo(new MemberResponse.Checks(true, "Person 3", true, null, false, true));
+        assertThat(list.get(1).checks()).isEqualTo(new MemberResponse.Checks(false, null, false, null, false, false));
     }
 }

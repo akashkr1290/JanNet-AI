@@ -47,6 +47,7 @@ class SocietyDirectoryServiceTest {
     @Mock private SocietyJdbc societyJdbc;
     @Mock private NamedParameterJdbcTemplate societyDb;
     @Mock private AuditService auditService;
+    @Mock private SocietyProofService proofService;
 
     private SocietyDirectoryService service;
 
@@ -56,7 +57,7 @@ class SocietyDirectoryServiceTest {
         properties.setProvisionerUsername("root");
         properties.setCredentialSecret("test-only-society-credential-secret-32-bytes-plus");
         service = new SocietyDirectoryService(societyRepository, membershipRepository, societyJdbc, properties,
-                auditService);
+                auditService, proofService);
     }
 
     private static Society society(SocietyStatus status) {
