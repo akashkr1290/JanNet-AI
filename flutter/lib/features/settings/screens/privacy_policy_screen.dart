@@ -73,6 +73,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
             body: 'To join a society you may add a photo of your rent agreement or electricity bill. Only the Society Admin of that society can see it. It is deleted when the request is decided, or after 30 days. Never add Aadhaar or another identity document.',
           ),
           _Section(
+            icon: Icons.badge_outlined,
+            title: 'Staff invitations',
+            body: 'A Society Admin can enter the mobile number of a guard, worker or maintenance person to invite them. The number is used only for that invitation and is deleted 30 days after the invitation ends.',
+          ),
+          _Section(
             icon: Icons.history_rounded,
             title: 'Data retention',
             body: 'Your complaint record, including its photos and status '
