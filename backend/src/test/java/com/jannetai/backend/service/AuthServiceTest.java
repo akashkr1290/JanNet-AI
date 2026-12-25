@@ -73,7 +73,8 @@ class AuthServiceTest {
     void setUp() {
         authService = new AuthService(
                 userRepository, wardRepository, passwordEncoder, otpService,
-                jwtService, refreshTokenService, auditService, geoRepository);
+                jwtService, refreshTokenService, auditService,
+                new com.jannetai.backend.service.geo.HomeAreaPolicy(geoRepository));
         lenient().when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 

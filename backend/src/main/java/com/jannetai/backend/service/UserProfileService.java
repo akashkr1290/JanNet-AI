@@ -1,11 +1,14 @@
 package com.jannetai.backend.service;
 
 import com.jannetai.backend.dto.auth.UserProfileResponse;
+import com.jannetai.backend.dto.geo.LocalBodyRef;
 import com.jannetai.backend.dto.user.UpdateProfileRequest;
 import com.jannetai.backend.entity.User;
 import com.jannetai.backend.entity.Ward;
+import com.jannetai.backend.entity.enums.Role;
 import com.jannetai.backend.exception.ResourceNotFoundException;
 import com.jannetai.backend.repository.UserRepository;
+import com.jannetai.backend.service.geo.HomeAreaPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +36,7 @@ public class UserProfileService {
     private final UserRepository userRepository;
     private final WardService wardService;
     private final AuditService auditService;
+    private final HomeAreaPolicy homeAreaPolicy;
 
     /**
      * GET /users/me. The principal's User is detached (loaded by the JWT
@@ -63,6 +67,12 @@ public class UserProfileService {
         } else {
             Ward ward = wardService.requireActiveWardEntity(request.wardId());
             user.setWard(ward);
+        }
+        // Staff areas (V34) are set by an Admin, never here.
+        if (request.localBodyCode() != null && user.getRole() == Role.CITIZEN) {
+            LocalBodyRef body = homeAreaPolicy.require(request.localBodyCode(), user.getWard());
+            user.setLocalBodyCode(body.code());
+            user.setDistrictCode(body.districtCode());
         }
 
         User saved = userRepository.save(user);

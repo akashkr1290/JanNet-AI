@@ -7,7 +7,10 @@ import com.jannetai.backend.entity.Ward;
 import com.jannetai.backend.entity.enums.Role;
 import com.jannetai.backend.entity.enums.UserStatus;
 import com.jannetai.backend.exception.ResourceNotFoundException;
+import com.jannetai.backend.dto.geo.LocalBodyRef;
+import com.jannetai.backend.dto.user.UpdateProfileRequest;
 import com.jannetai.backend.repository.UserRepository;
+import com.jannetai.backend.service.geo.HomeAreaPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,6 +30,7 @@ class UserProfileServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private WardService wardService;
     @Mock private AuditService auditService;
+    @Mock private HomeAreaPolicy homeAreaPolicy;
     @InjectMocks private UserProfileService service;
 
     private static User user(Department department, Ward ward) {
@@ -74,5 +78,34 @@ class UserProfileServiceTest {
         UserProfileResponse r = UserProfileResponse.from(user(pwd, null));
         assertThat(r.departmentId()).isEqualTo(3L);
         assertThat(r.departmentName()).isNull();
+    }
+
+    @Test
+    void citizenChangesTheHomeArea() {
+        User citizen = user(null, null);
+        citizen.setRole(Role.CITIZEN);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(citizen));
+        when(userRepository.save(citizen)).thenReturn(citizen);
+        when(homeAreaPolicy.require(250436, null)).thenReturn(
+                new LocalBodyRef(250436, "Ghaziabad", "URBAN", "Municipal Corporation", 141));
+
+        UserProfileResponse r = service.updateProfile(citizen, new UpdateProfileRequest("Ravi Kumar", null, 250436));
+
+        assertThat(r.localBodyCode()).isEqualTo(250436);
+        assertThat(r.districtCode()).isEqualTo(141);
+    }
+
+    @Test
+    void staffCannotChangeTheirWorkAreaAndOlderAppsKeepTheSavedOne() {
+        User head = user(null, null);
+        head.setLocalBodyCode(1);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(head));
+        when(userRepository.save(head)).thenReturn(head);
+
+        assertThat(service.updateProfile(head, new UpdateProfileRequest("Ravi Kumar", null, 250436)).localBodyCode())
+                .isEqualTo(1);
+        head.setRole(Role.CITIZEN);
+        assertThat(service.updateProfile(head, new UpdateProfileRequest("Ravi Kumar", null, null)).localBodyCode())
+                .isEqualTo(1);
     }
 }

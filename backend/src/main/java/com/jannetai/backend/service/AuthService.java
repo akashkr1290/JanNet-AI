@@ -16,7 +16,7 @@ import com.jannetai.backend.security.DeviceNames;
 import com.jannetai.backend.security.JwtService;
 import com.jannetai.backend.security.RefreshTokenService;
 import com.jannetai.backend.security.RoleConstants;
-import com.jannetai.backend.service.geo.GeoRepository;
+import com.jannetai.backend.service.geo.HomeAreaPolicy;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,7 +46,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final AuditService auditService;
-    private final GeoRepository geoRepository;
+    private final HomeAreaPolicy homeAreaPolicy;
 
     /**
      * Pilot option (OTP_MFA_EMAIL_FALLBACK, default false): Admin/Super Admin
@@ -81,12 +81,8 @@ public class AuthService {
                     .orElseThrow(() -> new ResourceNotFoundException("Ward not found: " + request.wardId()));
         }
 
-        LocalBodyRef homeBody = request.localBodyCode() == null ? null : geoRepository.localBody(request.localBodyCode())
-                .orElseThrow(() -> new ResourceNotFoundException("Local body not found: " + request.localBodyCode()));
-        if (homeBody != null && ward != null && ward.getLocalBodyCode() != null
-                && !ward.getLocalBodyCode().equals(homeBody.code())) {
-            throw new IllegalArgumentException("The ward is not part of the chosen city, town or Gram Panchayat");
-        }
+        LocalBodyRef homeBody = request.localBodyCode() == null ? null
+                : homeAreaPolicy.require(request.localBodyCode(), ward);
 
         User user = User.builder()
                 .fullName(request.fullName())

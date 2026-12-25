@@ -89,6 +89,8 @@ public class PersonalDataService {
                 user.getEmail(), user.getRole().name(), user.getStatus().name(),
                 user.getWard() != null ? user.getWard().getWardId() : null,
                 user.getWard() != null ? user.getWard().getName() : null,
+                user.getLocalBody() != null ? user.getLocalBody().getName() : null,
+                user.getDistrict() != null ? user.getDistrict().getName() : null,
                 user.getReputationScore(), user.getMobileVerifiedAt(), user.getEmailVerifiedAt(), user.getCreatedAt());
         var complaints = complaintRepository.findByCitizen_UserIdOrderByCreatedAtDesc(user.getUserId()).stream()
                 .map(PersonalDataService::complaintItem).toList();
@@ -155,6 +157,9 @@ public class PersonalDataService {
         user.setPasswordHash(passwordEncoder.encode(randomSecret()));
         user.setMobileVerifiedAt(null);
         user.setEmailVerifiedAt(null);
+        user.setWard(null); // home area
+        user.setLocalBodyCode(null);
+        user.setDistrictCode(null);
         user.setStatus(UserStatus.SUSPENDED);
         user.setErasedAt(now);
         userRepository.save(user);

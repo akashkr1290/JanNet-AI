@@ -20,6 +20,12 @@ public record UpdateProfileRequest(
         String fullName,
 
         /** Null clears the ward assignment; a non-null value must reference an active ward. */
-        Long wardId
+        Long wardId,
+
+        /**
+         * The citizen's city, town or Gram Panchayat (LGD code). Omitted by
+         * older apps: the saved one is then kept.
+         */
+        Integer localBodyCode
 ) {
 }

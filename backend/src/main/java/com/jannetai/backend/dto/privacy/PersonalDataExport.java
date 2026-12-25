@@ -19,7 +19,8 @@ public record PersonalDataExport(
         List<RatingItem> ratings
 ) {
     public record Profile(Long userId, String fullName, String mobileNumber, String email, String role,
-                          String status, Long wardId, String wardName, Integer reputationScore,
+                          String status, Long wardId, String wardName, String localBodyName, String districtName,
+                          Integer reputationScore,
                           LocalDateTime mobileVerifiedAt, LocalDateTime emailVerifiedAt, LocalDateTime createdAt) {
     }
 
