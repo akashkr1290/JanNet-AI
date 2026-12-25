@@ -103,7 +103,7 @@ class SosServiceTest {
         assertThat(saved.getValue().raisedByRole()).isEqualTo("OWNER");
         assertThat(saved.getValue().message()).isEqualTo("Smoke in the corridor");
         verify(alerts).alertRoles(eq(1L), eq(GateRules.DESK), eq(RESIDENT), eq("Demo Greens: SOS"),
-                eq("SOS from Asha Kumari at A-101: Smoke in the corridor. Open JanNet and respond now."));
+                eq("SOS from Asha Kumari at A-101: Smoke in the corridor. Open NagrikConnect and respond now."));
     }
 
     @Test

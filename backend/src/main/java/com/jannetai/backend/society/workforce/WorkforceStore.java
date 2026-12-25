@@ -113,7 +113,7 @@ public class WorkforceStore {
     /** Housekeeping: duties still open after the limit are ended (AUTO, at the limit). */
     public int endStaleDuties(NamedParameterJdbcTemplate db, LocalDateTime startedBefore, int hours) {
         return db.update("UPDATE staff_duty SET ended_at = DATE_ADD(started_at, INTERVAL " + hours + " HOUR), "
-                        + "ended_via = 'AUTO', ended_by_name = 'JanNet' WHERE ended_at IS NULL AND started_at < :before",
+                        + "ended_via = 'AUTO', ended_by_name = 'NagrikConnect' WHERE ended_at IS NULL AND started_at < :before",
                 new MapSqlParameterSource("before", startedBefore));
     }
 
@@ -305,7 +305,7 @@ public class WorkforceStore {
 
     public int closeStaleVisits(NamedParameterJdbcTemplate db, LocalDateTime inBefore, int hours) {
         return db.update("UPDATE daily_helper_visits SET out_at = DATE_ADD(in_at, INTERVAL " + hours + " HOUR), "
-                        + "out_by_name = 'JanNet' WHERE out_at IS NULL AND in_at < :before",
+                        + "out_by_name = 'NagrikConnect' WHERE out_at IS NULL AND in_at < :before",
                 new MapSqlParameterSource("before", inBefore));
     }
 

@@ -82,7 +82,7 @@ public class GateReportPdf {
                 table.addCell(none);
             }
             doc.add(table);
-            doc.add(new Paragraph("Logged by the guard on duty in JanNet Society. Visitors' mobile numbers are not printed. "
+            doc.add(new Paragraph("Logged by the guard on duty in NagrikConnect Society. Visitors' mobile numbers are not printed. "
                     + "Rows are kept for the society's retention period and then deleted.", muted));
             doc.close();
         } catch (Exception e) {

@@ -79,7 +79,7 @@ class AssistantScriptTest {
             "HI|aaj mausam kaisa hai|OPEN_QUESTION|FALLBACK|माफ़ कीजिए",
             "EN|tell me a joke|OPEN_QUESTION|FALLBACK|Sorry",
             "TA|இன்று என்ன செய்தி|OPEN_QUESTION|FALLBACK|மன்னிக்கவும்",
-            "EN|hi|GREETING|RULE|JanNet Sahayak",
+            "EN|hi|GREETING|RULE|NagrikConnect Sahayak",
             "HI|धन्यवाद|THANKS|RULE|स्वागत",
             "EN|there is fire in the building|EMERGENCY|RULE|112",
             "EN|I want to report something|REPORT_START|RULE|Start report",

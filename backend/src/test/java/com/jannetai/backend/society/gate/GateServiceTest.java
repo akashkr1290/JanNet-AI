@@ -119,7 +119,7 @@ class GateServiceTest {
         assertThat(saved.getValue().unitLabel()).isEqualTo("A-101");
         assertThat(saved.getValue().guardName()).isEqualTo("Gopal Singh");
         verify(alerts).alertUsers(eq(List.of(RESIDENT)), eq("Demo Greens: visitor at the gate"),
-                eq("Ravi (delivery, Swiggy) is at the gate for A-101. Open JanNet to let them in or not."));
+                eq("Ravi (delivery, Swiggy) is at the gate for A-101. Open NagrikConnect to let them in or not."));
         assertThat(r.number()).isEqualTo("GE-0042");
         assertThat(r.visitorPhone()).isEqualTo("9123456780"); // the guard sees the number
         assertThat(r.noResidentInApp()).isFalse();

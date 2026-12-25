@@ -67,7 +67,7 @@ public class SosService {
         store.insertSos(db, row);
         alerts.alertRoles(society.societyId(), GateRules.DESK, society.userId(), society.name() + ": SOS",
                 "SOS from " + name + (unit == null ? " (" + roleLabel(role) + ")" : " at " + unit)
-                        + (words == null ? "" : ": " + words) + ". Open JanNet and respond now.");
+                        + (words == null ? "" : ": " + words) + ". Open NagrikConnect and respond now.");
         return toResponse(society, store.findSos(db, row.publicId()).orElseThrow());
     }
 

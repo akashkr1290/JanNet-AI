@@ -54,7 +54,7 @@ class SocietyAlertsTest {
 
     @Test
     void withoutPushConfiguredOnlyTheInAppMessageIsSaved() {
-        alerts.alertUser(7L, "JanNet Society", "Visitor at the gate");
+        alerts.alertUser(7L, "NagrikConnect Society", "Visitor at the gate");
         verify(notifier).notifyUser(7L, "Visitor at the gate");
         verify(push, never()).send(anyLong(), anyString(), anyString());
     }
