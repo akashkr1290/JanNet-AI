@@ -77,7 +77,7 @@ class AssistantScreen extends StatefulWidget {
                   decoration: BoxDecoration(
                     borderRadius: const BorderRadius.all(Radius.circular(28)),
                     boxShadow: [
-                      BoxShadow(color: JanColors.navy.withValues(alpha: 0.28), blurRadius: 40, offset: const Offset(0, 18)),
+                      BoxShadow(color: JanColors.shade.withValues(alpha: 0.6), blurRadius: 40, offset: const Offset(0, 18)),
                     ],
                   ),
                   child: JanGlass(
@@ -268,12 +268,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
               surfaceTintColor: Colors.transparent,
               foregroundColor: JanColors.white,
               titleSpacing: JanSpace.md,
-              flexibleSpace: const DecoratedBox(
+              flexibleSpace: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [JanColors.navy, JanColors.primary, JanColors.teal],
+                    colors: [JanColors.contrastDeep, JanColors.contrast],
                   ),
                 ),
               ),
@@ -285,14 +285,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     shape: BoxShape.circle,
                     color: JanColors.white.withValues(alpha: 0.18),
                     border: Border.all(color: JanColors.white.withValues(alpha: 0.55)),
-                    boxShadow: [BoxShadow(color: JanColors.electricGlow.withValues(alpha: 0.6), blurRadius: 14)],
+                    boxShadow: [BoxShadow(color: JanColors.glow.withValues(alpha: 0.6), blurRadius: 14)],
                   ),
                   child: const Icon(Icons.support_agent_rounded, size: 20),
                 ),
                 const SizedBox(width: JanSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    const Text('JanNet Sahayak', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+                    const Text('NagrikConnect Sahayak', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
                     Text(widget.isStaff ? 'Ask about your work' : 'Ask about your complaints',
                         style: const TextStyle(fontSize: 12, color: Color(0xE6FFFFFF))),
                   ]),
@@ -306,7 +306,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 ),
               ],
             )
-          : AppBar(title: const Text('JanNet Sahayak')),
+          : AppBar(title: const Text('NagrikConnect Sahayak')),
       body: JanLiquidBackdrop(
         animate: AssistantScreen.liquidMotion,
         child: SafeArea(
@@ -354,17 +354,17 @@ class _AssistantScreenState extends State<AssistantScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           widget.isStaff
-              ? 'Namaste! I am JanNet Sahayak. Ask me about your work for today, what is overdue, or the history of a complaint, for example: JN-2026-000123 history.'
-              : 'Namaste! I am JanNet Sahayak. Ask me where your complaint is, how to report a problem, or anything about this app.',
-          style: const TextStyle(color: JanColors.ink),
+              ? 'Namaste! I am NagrikConnect Sahayak. Ask me about your work for today, what is overdue, or the history of a complaint, for example: JN-2026-000123 history.'
+              : 'Namaste! I am NagrikConnect Sahayak. Ask me where your complaint is, how to report a problem, or anything about this app.',
+          style: TextStyle(color: JanColors.ink),
         ),
         const SizedBox(height: JanSpace.sm),
         Wrap(spacing: JanSpace.xs, runSpacing: JanSpace.xs, children: [
           for (final q in widget.starters)
             ActionChip(
-              avatar: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: JanColors.primary),
+              avatar: Icon(Icons.chat_bubble_outline_rounded, size: 18, color: JanColors.primary),
               label: Text(q),
-              backgroundColor: JanColors.white.withValues(alpha: 0.75),
+              backgroundColor: JanColors.glass.withValues(alpha: 0.75),
               side: BorderSide(color: JanColors.primary.withValues(alpha: 0.25)),
               shape: const StadiumBorder(),
               onPressed: _busy ? null : () => _send(trs(q)),
@@ -376,7 +376,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   Widget _userBubble(String text) => _bubble(
         alignEnd: true,
-        child: m.Text(text, style: const TextStyle(color: JanColors.white, height: 1.35)),
+        child: m.Text(text, style: TextStyle(color: JanColors.onPrimary, height: 1.35)),
       );
 
   Widget _assistantBubble(AssistantReply r) {
@@ -384,10 +384,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
       alignEnd: false,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         // Written by the server in the app's language - shown exactly as received.
-        SelectableText(r.reply, style: const TextStyle(color: JanColors.ink, height: 1.35)),
+        SelectableText(r.reply, style: TextStyle(color: JanColors.ink, height: 1.35)),
         if (r.wordedByAi)
-          const Padding(
-            padding: EdgeInsets.only(top: JanSpace.xs),
+          Padding(
+            padding: const EdgeInsets.only(top: JanSpace.xs),
             child: Text('Worded by AI from the help articles below',
                 style: TextStyle(color: JanColors.muted, fontSize: 12.5)),
           ),
@@ -398,13 +398,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
             for (final a in r.actions)
               ActionChip(
                 avatar: Icon(_actionIcon(a.type), size: 18,
-                    color: a.type == AssistantAction.startReport ? JanColors.white : JanColors.primary),
+                    color: a.type == AssistantAction.startReport ? JanColors.onPrimary : JanColors.primary),
                 label: m.Text(a.label,
                     style: TextStyle(
-                        color: a.type == AssistantAction.startReport ? JanColors.white : JanColors.navy,
+                        color: a.type == AssistantAction.startReport ? JanColors.onPrimary : JanColors.navy,
                         fontWeight: FontWeight.w600)),
                 backgroundColor:
-                    a.type == AssistantAction.startReport ? JanColors.teal : JanColors.white.withValues(alpha: 0.8),
+                    a.type == AssistantAction.startReport ? JanColors.teal : JanColors.glass.withValues(alpha: 0.8),
                 side: BorderSide(color: JanColors.primary.withValues(alpha: 0.25)),
                 shape: const StadiumBorder(),
                 onPressed: _busy && a.type == AssistantAction.ask ? null : () => _onAction(a),
@@ -452,9 +452,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
         return Card(
           margin: const EdgeInsets.only(top: JanSpace.sm),
           child: ExpansionTile(
-            leading: const Icon(Icons.menu_book_outlined, color: JanColors.teal),
+            leading: Icon(Icons.menu_book_outlined, color: JanColors.teal),
             title: m.Text(c.title ?? '', style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: const Text('Help article', style: TextStyle(color: JanColors.muted, fontSize: 12.5)),
+            subtitle: Text('Help article', style: TextStyle(color: JanColors.muted, fontSize: 12.5)),
             childrenPadding: const EdgeInsets.fromLTRB(JanSpace.md, 0, JanSpace.md, JanSpace.md),
             children: [m.Text(c.body ?? '')],
           ),
@@ -472,13 +472,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 const SizedBox(width: JanSpace.xs),
                 Expanded(
                   child: m.Text('${trs('Report draft')}: ${trs(draftCategory.label)}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.ink)),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.ink)),
                 ),
               ]),
               const SizedBox(height: JanSpace.xs),
-              m.Text(c.description ?? '', style: const TextStyle(color: JanColors.ink)),
+              m.Text(c.description ?? '', style: TextStyle(color: JanColors.ink)),
               const SizedBox(height: JanSpace.xs),
-              const Text('You still take the photo, confirm the place and press Submit.',
+              Text('You still take the photo, confirm the place and press Submit.',
                   style: TextStyle(color: JanColors.muted, fontSize: 12.5)),
             ]),
           ),
@@ -509,17 +509,17 @@ class _AssistantScreenState extends State<AssistantScreen> {
           decoration: BoxDecoration(
             borderRadius: radius,
             gradient: alignEnd
-                ? const LinearGradient(
+                ? LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [JanColors.primary, JanColors.navy],
+                    colors: [JanColors.primary, JanColors.primaryDeep],
                   )
                 : LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [JanColors.white.withValues(alpha: 0.92), JanColors.white.withValues(alpha: 0.74)],
+                    colors: [JanColors.glass.withValues(alpha: 0.92), JanColors.glass.withValues(alpha: 0.74)],
                   ),
-            border: Border.all(color: alignEnd ? Colors.transparent : JanColors.white.withValues(alpha: 0.9)),
+            border: Border.all(color: alignEnd ? Colors.transparent : JanColors.glassEdge.withValues(alpha: 0.9)),
             boxShadow: [
               BoxShadow(
                 color: (alignEnd ? JanColors.primary : JanColors.navy).withValues(alpha: alignEnd ? 0.28 : 0.08),
@@ -555,7 +555,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   hintText: trs('Type your question'),
                   counterText: '',
                   filled: true,
-                  fillColor: JanColors.white.withValues(alpha: 0.9),
+                  fillColor: JanColors.glass.withValues(alpha: 0.9),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: const BorderRadius.all(Radius.circular(26)),
@@ -565,8 +565,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     borderRadius: const BorderRadius.all(Radius.circular(26)),
                     borderSide: BorderSide(color: JanColors.primary.withValues(alpha: 0.2)),
                   ),
-                  focusedBorder: const OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(26)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: const BorderRadius.all(Radius.circular(26)),
                     borderSide: BorderSide(color: JanColors.primary, width: 1.6),
                   ),
                 ),
@@ -576,17 +576,17 @@ class _AssistantScreenState extends State<AssistantScreen> {
             DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(colors: [JanColors.primary, JanColors.teal]),
+                gradient: LinearGradient(colors: [JanColors.primary, JanColors.primaryDeep]),
                 boxShadow: [BoxShadow(color: JanColors.primary.withValues(alpha: 0.4), blurRadius: 14, offset: const Offset(0, 4))],
               ),
               child: IconButton(
                 tooltip: trs('Send'),
                 onPressed: _busy ? null : () => _send(_input.text),
-                icon: const Icon(Icons.send_rounded, color: JanColors.white),
+                icon: Icon(Icons.send_rounded, color: JanColors.onPrimary),
               ),
             ),
           ]),
-          const Text('Do not type your phone number or home address here.',
+          Text('Do not type your phone number or home address here.',
               style: TextStyle(color: JanColors.muted, fontSize: 12)),
         ]),
       ),

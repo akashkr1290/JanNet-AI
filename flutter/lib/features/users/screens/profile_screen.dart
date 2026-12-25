@@ -147,10 +147,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       FilledButton.icon(
                         onPressed: _saving ? null : _save,
                         icon: _saving
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2.2, color: JanColors.white),
+                                child: CircularProgressIndicator(strokeWidth: 2.2, color: JanColors.onPrimary),
                               )
                             : const Icon(Icons.save_outlined),
                         label: Text(_saving ? 'Saving...' : 'Save Changes'),
@@ -168,11 +168,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _readOnlyRow(Icons.alternate_email_rounded, 'Email',
                           (p.email != null && p.email!.isNotEmpty) ? p.email! : 'Not set'),
                       const Divider(height: 20),
-                      const Row(
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Icon(Icons.info_outline_rounded, size: 18, color: JanColors.muted),
-                          SizedBox(width: JanSpace.xs),
+                          const SizedBox(width: JanSpace.xs),
                           Expanded(
                             child: Text(
                               'Your mobile number and email are your sign-in identifiers and cannot be changed here.',
@@ -202,7 +202,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         .join();
     final isCitizen = p.role == 'CITIZEN';
     return JanCard(
-      gradient: const LinearGradient(colors: [JanColors.navy, JanColors.navyDeep]),
+      gradient: LinearGradient(colors: [JanColors.contrast, JanColors.contrastDeep]),
       elevated: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,7 +231,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 4),
                     Text(
                       [_roleLabel(p.role), if (p.status != null) p.status!.replaceAll('_', ' ').toLowerCase()].join(' · '),
-                      style: const TextStyle(color: Color(0xFFC9D8EA), fontWeight: FontWeight.w600),
+                      style: TextStyle(color: JanColors.onContrastSoft, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -252,7 +252,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.workspace_premium_outlined, color: JanColors.amber, size: 20),
+                    Icon(Icons.workspace_premium_outlined, color: JanColors.amber, size: 20),
                     const SizedBox(width: JanSpace.xs),
                     Text(
                       'Reputation score: ${p.reputationScore}',
@@ -284,7 +284,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ];
     return Row(
       children: [
-        const Icon(Icons.location_on_outlined, color: JanColors.primary),
+        Icon(Icons.location_on_outlined, color: JanColors.primary),
         const SizedBox(width: JanSpace.sm),
         Expanded(child: Text(lines.isEmpty ? 'Not set' : lines.join(', '))),
         TextButton(
@@ -304,7 +304,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Container(
             width: 36,
             height: 36,
-            decoration: const BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
+            decoration: BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
             child: Icon(icon, size: 20, color: JanColors.primary),
           ),
           const SizedBox(width: JanSpace.sm),
@@ -312,8 +312,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: const TextStyle(fontSize: 12.5, color: JanColors.muted, fontWeight: FontWeight.w600)),
-                Text(value, style: const TextStyle(color: JanColors.ink, fontWeight: FontWeight.w600)),
+                Text(label, style: TextStyle(fontSize: 12.5, color: JanColors.muted, fontWeight: FontWeight.w600)),
+                Text(value, style: TextStyle(color: JanColors.ink, fontWeight: FontWeight.w600)),
               ],
             ),
           ),

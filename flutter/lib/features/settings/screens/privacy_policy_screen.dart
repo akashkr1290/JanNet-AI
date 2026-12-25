@@ -32,7 +32,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           _Section(
             icon: Icons.inventory_2_outlined,
             title: 'What we collect',
-            body: 'When you submit a complaint, JanNet AI collects: a photo of '
+            body: 'When you submit a complaint, NagrikConnect collects: a photo of '
                 'the issue, your device\'s GPS location (or, if you enter it '
                 'manually, your approximate location and ward), an optional '
                 'description you write, and your account details (name, mobile '
@@ -103,7 +103,7 @@ class TermsOfUseScreen extends StatelessWidget {
           _Section(
             icon: Icons.flag_outlined,
             title: 'Purpose',
-            body: 'JanNet AI is a civic complaint reporting platform. It is '
+            body: 'NagrikConnect is a civic complaint reporting platform. It is '
                 'intended for reporting genuine civic issues (such as '
                 'potholes, garbage overflow, broken street lights, water '
                 'leakage, open manholes, and illegal construction) to the '
@@ -154,7 +154,7 @@ class _Section extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: const BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
+              decoration: BoxDecoration(color: JanColors.infoLight, borderRadius: JanRadius.smAll),
               child: Icon(icon, color: JanColors.primary, size: 22),
             ),
             const SizedBox(width: JanSpace.sm),

@@ -7,6 +7,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/app_preferences.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/jan_tokens.dart';
+import '../../../core/theme/theme_store.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../../auth/auth_api.dart';
@@ -260,6 +261,22 @@ class _PersonalSettingsScreenState extends State<PersonalSettingsScreen> {
                             },
                           ),
                         ),
+                        _row(
+                          icon: Icons.dark_mode_outlined,
+                          title: 'Theme',
+                          trailing: DropdownButton<ThemeChoice>(
+                            value: ThemeStore.instance.choice.value,
+                            underline: const SizedBox.shrink(),
+                            items: [
+                              for (final c in ThemeChoice.values) DropdownMenuItem(value: c, child: Text(c.label)),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              ThemeStore.instance.choose(value);
+                              setState(() {});
+                            },
+                          ),
+                        ),
                         SwitchListTile(
                           secondary: _leadingIcon(Icons.contrast_rounded),
                           title: const Text('High contrast'),
@@ -334,13 +351,13 @@ class _PersonalSettingsScreenState extends State<PersonalSettingsScreen> {
                         ListTile(
                           leading: _leadingIcon(Icons.person_outline_rounded),
                           title: const Text('My Profile'),
-                          subtitle: const Text('Name, ward and sign-in details'),
+                          subtitle: const Text('Name, home area and sign-in details'),
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: _openProfile,
                         ),
                         ListTile(
                           leading: _leadingIcon(Icons.logout_rounded, color: JanColors.error, tint: JanColors.errorLight),
-                          title: const Text(
+                          title: Text(
                             'Log out of all devices',
                             style: TextStyle(color: JanColors.error, fontWeight: FontWeight.w700),
                           ),
@@ -358,7 +375,7 @@ class _PersonalSettingsScreenState extends State<PersonalSettingsScreen> {
                           ListTile(
                             leading: _leadingIcon(Icons.delete_forever_outlined,
                                 color: JanColors.error, tint: JanColors.errorLight),
-                            title: const Text(
+                            title: Text(
                               'Delete my account',
                               style: TextStyle(color: JanColors.error, fontWeight: FontWeight.w700),
                             ),
@@ -395,7 +412,7 @@ class _PersonalSettingsScreenState extends State<PersonalSettingsScreen> {
     return Padding(
       padding: const EdgeInsets.only(top: JanSpace.xs),
       child: JanCard(
-        gradient: const LinearGradient(colors: [JanColors.navy, JanColors.navyDeep]),
+        gradient: LinearGradient(colors: [JanColors.contrast, JanColors.contrastDeep]),
         elevated: false,
         onTap: _openProfile,
         child: Semantics(
@@ -467,12 +484,12 @@ class _PersonalSettingsScreenState extends State<PersonalSettingsScreen> {
         trailing: trailing);
   }
 
-  Widget _leadingIcon(IconData icon, {Color color = JanColors.primary, Color tint = JanColors.infoLight}) {
+  Widget _leadingIcon(IconData icon, {Color? color, Color? tint}) {
     return Container(
       width: 38,
       height: 38,
-      decoration: BoxDecoration(color: tint, borderRadius: JanRadius.smAll),
-      child: Icon(icon, color: color, size: 20),
+      decoration: BoxDecoration(color: tint ?? JanColors.infoLight, borderRadius: JanRadius.smAll),
+      child: Icon(icon, color: color ?? JanColors.primary, size: 20),
     );
   }
 }
