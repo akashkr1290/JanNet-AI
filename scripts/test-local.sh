@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs the same checks as CI on a laptop with only Docker installed.
+#   scripts/test-local.sh all       - backend, ai and flutter one after the other, with a short result
 #   scripts/test-local.sh backend   - MySQL 8 + `mvn -B clean verify` (all JUnit tests, real Flyway migrations)
 #   scripts/test-local.sh pub       - refresh flutter/pubspec.lock after a pubspec.yaml change
 #   scripts/test-local.sh flutter   - flutter analyze + flutter test
@@ -22,14 +23,34 @@ backend() {
   docker run --rm --network "$NET" -v "$ROOT":/repo -v jn-m2:/root/.m2 -w /repo/backend \
     -e DB_HOST=jn-test-mysql -e DB_PORT=3306 -e DB_NAME=jannet_ai -e DB_USERNAME=jannet_ci -e DB_PASSWORD=test-pass \
     -e JWT_SECRET=local-test-jwt-secret-0123456789abcdef0123456789 -e AI_SERVICE_ENABLED=false \
-    -e NOTIFICATION_ASYNC_ENABLED=false maven:3.9.9-eclipse-temurin-21 mvn -B clean verify 2>&1 | tail -40
+    -e NOTIFICATION_ASYNC_ENABLED=false \
+    -e SOCIETY_PROVISIONER_USERNAME=root -e SOCIETY_PROVISIONER_PASSWORD=test-root maven:3.9.9-eclipse-temurin-21 mvn -B clean verify 2>&1 | tail -40
 }
 
 flutter_sdk() {
   docker build -q -f "$ROOT/docker/Dockerfile.flutter-web" --target sdk -t jn-flutter-sdk "$ROOT" >/dev/null
 }
 
+# Runs every part, keeps the full output in ~/check-<part>.txt and decides from it whether the part passed.
+all() {
+  local ok=1 part good
+  for part in backend ai flutter; do
+    echo "===== $part (several minutes, no output until it is done)"
+    "$0" "$part" > "$HOME/check-$part.txt" 2>&1 || true
+    grep -E "Skipped: [0-9]+$|BUILD|passed|failed|analyze:|ERROR" "$HOME/check-$part.txt" | tail -8 || true
+    good=0
+    case "$part" in
+      backend) grep -q "BUILD SUCCESS" "$HOME/check-$part.txt" && good=1 ;;
+      ai) grep -qE "[0-9]+ passed" "$HOME/check-$part.txt" && ! grep -qE "[0-9]+ (failed|error)" "$HOME/check-$part.txt" && good=1 ;;
+      flutter) grep -q "analyze: 0 errors, 0 warnings" "$HOME/check-$part.txt" && grep -q "All tests passed!" "$HOME/check-$part.txt" && good=1 ;;
+    esac
+    [ "$good" = 1 ] && echo "$part: OK" || { echo "$part: FAILED, see ~/check-$part.txt"; ok=0; }
+  done
+  [ "$ok" = 1 ] && echo "ALL CHECKS PASSED" || { echo "NOT PASSED"; return 1; }
+}
+
 case "${1:-}" in
+  all) all ;;
   backend) backend ;;
   pub)
     flutter_sdk
@@ -45,5 +66,5 @@ case "${1:-}" in
     docker build -q -f "$ROOT/docker/Dockerfile.ai-service" -t jn-ai "$ROOT" >/dev/null
     docker run --rm -u 0 -e YOLO_CONFIG_DIR=/tmp -v "$ROOT/ai-service/tests":/app/tests:ro \
       -v "$ROOT/ai-service/scripts":/app/scripts:ro jn-ai sh -c 'cd /app && python -m pytest -q -p no:cacheprovider tests 2>&1 | tail -3' ;;
-  *) echo "usage: $0 backend|pub|flutter|ai"; exit 2 ;;
+  *) echo "usage: $0 all|backend|pub|flutter|ai"; exit 2 ;;
 esac
