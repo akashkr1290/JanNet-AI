@@ -15,6 +15,7 @@ import 'gate/sos_screen.dart';
 import 'helpdesk/helpdesk_queue_screen.dart';
 import 'helpdesk/helpdesk_workers_screen.dart';
 import 'helpdesk/resident_helpdesk_screen.dart';
+import 'helpdesk/staff_categories_screen.dart';
 import 'helpdesk/worker_jobs_screen.dart';
 import 'mode_picker_screen.dart';
 import 'mode_switch.dart';
@@ -92,7 +93,7 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             icon: Icons.engineering_outlined,
             selectedIcon: Icons.engineering_rounded,
             heading: 'Workers',
-            builder: (_) => const HelpdeskWorkersScreen(embedded: true),
+            builder: (_) => const HelpdeskWorkersScreen(),
           ),
         if (_session.hasRole(SocietyRole.guard))
           JanDestination(
@@ -261,7 +262,7 @@ class _SocietyOverview extends StatelessWidget {
             icon: Icons.engineering_outlined,
             title: 'Define Staff Categories',
             subtitle: 'Set the work each worker does, so the right one is suggested.',
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpdeskWorkersScreen())),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffCategoriesScreen())),
           ),
           _Step(
             icon: Icons.history_rounded,
