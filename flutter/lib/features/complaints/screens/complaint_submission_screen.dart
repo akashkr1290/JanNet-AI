@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 
 import '../complaint_prefill.dart';
 import '../../../core/api/api_exception.dart';
@@ -85,6 +86,9 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
   // V34 situation 4: photo without location - "Are you at the place now?" -> Yes.
   bool _locatingHere = false;
 
+  // An earlier report found on this device, until the citizen chooses.
+  ComplaintDraft? _unfinished;
+
   @override
   void initState() {
     super.initState();
@@ -92,7 +96,7 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
     // restored draft only fills an empty description box.
     _applyAssistantPrefill();
     ComplaintPrefill.description.addListener(_applyAssistantPrefill);
-    _restoreDraftIfAny();
+    _findUnfinishedReport();
     // Gap-backlog Patch 32/45 (Sep 2026 audit): auto-save on every edit.
     _descriptionController.addListener(_saveDraft);
   }
@@ -112,11 +116,21 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
     });
   }
 
-  Future<void> _restoreDraftIfAny() async {
+  /// A report that was started earlier is never put in the form by itself: the
+  /// citizen chooses to continue it or to start a new, empty one.
+  Future<void> _findUnfinishedReport() async {
     final draft = await ComplaintDraftService.instance.load();
     if (draft == null || draft.isEmpty || !mounted) return;
+    if (_photo != null) return; // already filling in a new one
+    setState(() => _unfinished = draft);
+  }
+
+  void _continueUnfinished() {
+    final draft = _unfinished;
+    if (draft == null) return;
     setState(() {
-      if (_photo == null && draft.photo != null && draft.photo!.validationError == null) {
+      _unfinished = null;
+      if (draft.photo != null && draft.photo!.validationError == null) {
         _photo = draft.photo;
         _location = draft.location;
         _stillThere = draft.stillThere;
@@ -125,27 +139,44 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
     });
     final confirmed = _location.confirmed;
     if (confirmed != null && _location.area == null) _lookUpArea(confirmed); // V34: area for the restored point
-    final description = draft.description;
-    if (description != null && description.isNotEmpty && _descriptionController.text.isEmpty) {
-      _descriptionController.text = description;
-    }
+    // A description the assistant has just written stays.
+    if (_descriptionController.text.isEmpty) _descriptionController.text = draft.description ?? '';
+  }
+
+  Future<void> _startNew() async {
+    await ComplaintDraftService.instance.clear();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(draft.savedForLater
-            ? 'Your saved report is ready to finish. The problem location from the photo is kept.'
-            : 'Restored your unsaved draft from earlier.'),
-      ),
-    );
+    setState(() => _unfinished = null);
+    if (_descriptionController.text.isNotEmpty) _saveDraft(); // written by the assistant
   }
 
   void _saveDraft() {
+    if (_unfinished != null) return; // not decided yet: keep the earlier report as it is
     ComplaintDraftService.instance.save(
       description: _descriptionController.text,
       location: _location,
       stillThere: _stillThere,
       savedForLater: _savedForLater,
     );
+  }
+
+  /// An empty form: no photo, description, place or message of the last report.
+  void _resetForm() {
+    _descriptionController.removeListener(_saveDraft);
+    _descriptionController.clear();
+    _descriptionController.addListener(_saveDraft);
+    _addressRequest++; // an address still loading belongs to the last report
+    setState(() {
+      _photo = null;
+      _photoError = null;
+      _location = IncidentLocation.none;
+      _locationNote = null;
+      _stillThere = false;
+      _savedForLater = false;
+      _address = null;
+      _lookingUpAddress = false;
+      _error = null;
+    });
   }
 
   @override
@@ -370,8 +401,14 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
       _error = null;
     });
     final photoKept = await _keepForLater();
+    final saved = photoKept ? await ComplaintDraftService.instance.load() : null;
     if (!mounted) return;
     setState(() => _savingForLater = false);
+    if (saved != null) {
+      // The form is empty again; the saved report waits above it.
+      _resetForm();
+      setState(() => _unfinished = saved);
+    }
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(photoKept
           ? 'Saved on this device. Open "Report an Issue" within '
@@ -430,19 +467,9 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
       // empty draft), then show the reference success dialog. "Track Status"
       // opens the detail page ON TOP of the citizen shell - the previous
       // pushReplacement replaced the whole shell, so Back left the app.
-      _descriptionController.removeListener(_saveDraft);
-      _descriptionController.clear();
-      _descriptionController.addListener(_saveDraft);
       await ComplaintDraftService.instance.clear();
       if (!mounted) return;
-      setState(() {
-        _photo = null;
-        _location = IncidentLocation.none;
-        _locationNote = null;
-        _stillThere = false;
-        _savedForLater = false;
-        _address = null;
-      });
+      _resetForm();
       await showJanSuccessDialog(
         context,
         title: 'Report Submitted',
@@ -462,10 +489,12 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
       // submission is kept and sent later, like an offline one.
       if (isMaintenanceRefusal(e)) {
         final queued = await _queueOrKeep(photo, description, locationFields);
-        if (mounted) {
-          setState(() => _error = queued
-              ? '${e.message} Your complaint is saved and will be sent automatically when maintenance ends.'
-              : '${e.message} Your report is saved on this device - press Submit again when maintenance ends.');
+        if (!mounted) return;
+        if (queued) {
+          await _tellQueued('${e.message} Your complaint is saved and will be sent automatically when maintenance ends.');
+        } else {
+          setState(() => _error =
+              '${e.message} Your report is saved on this device - press Submit again when maintenance ends.');
         }
         return;
       }
@@ -481,13 +510,33 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
       // Gap-backlog Patch 45: no server response at all (offline/timeout).
       final queued = await _queueOrKeep(photo, description, locationFields);
       if (!mounted) return;
-      setState(() => _error = queued
-          ? 'No connection right now. Your complaint is saved and will upload automatically when you are back online.'
-          : 'Could not reach the server. Your report (photo and problem location) is saved on this device - '
-              'press Submit again when you are back online.');
+      if (queued) {
+        await _tellQueued(
+            'No connection right now. Your complaint is saved and will upload automatically when you are back online.');
+      } else {
+        setState(() => _error =
+            'Could not reach the server. Your report (photo and problem location) is saved on this device - '
+            'press Submit again when you are back online.');
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  /// The report left the form (it is sent later), so the form is empty again
+  /// and the same report cannot be sent twice.
+  Future<void> _tellQueued(String message) async {
+    await ComplaintDraftService.instance.clear();
+    if (!mounted) return;
+    _resetForm();
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Saved, not sent yet'),
+        content: Text(message),
+        actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))],
+      ),
+    );
   }
 
   /// Android: queue for automatic upload (the confirmed incident location is
@@ -511,6 +560,10 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
   // Location, Submit). The page heading is rendered by the citizen shell.
   @override
   Widget build(BuildContext context) {
+    final unfinished = _unfinished;
+    if (unfinished != null) {
+      return _UnfinishedReport(draft: unfinished, onContinue: _continueUnfinished, onStartNew: _startNew);
+    }
     final busy = _submitting || _savingForLater;
     final photoStep = _PhotoStep(
       photo: _photo,
@@ -652,6 +705,59 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
         ),
       );
     });
+  }
+}
+
+/// "You have an unfinished report": continue it or start a new one.
+class _UnfinishedReport extends StatelessWidget {
+  final ComplaintDraft draft;
+  final VoidCallback onContinue;
+  final VoidCallback onStartNew;
+  const _UnfinishedReport({required this.draft, required this.onContinue, required this.onStartNew});
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = draft.photo;
+    final description = draft.description?.trim() ?? '';
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(JanSpace.md),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: JanBreakpoints.formMaxWidth),
+          child: JanCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('You have an unfinished report',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                const SizedBox(height: JanSpace.xxs),
+                Text(trs('Saved: {0}').replaceAll('{0}', DateFormat('dd MMM yyyy, hh:mm a').format(draft.savedAt)),
+                    style: const TextStyle(color: JanColors.slate)),
+                if (photo != null) ...[
+                  const SizedBox(height: JanSpace.md),
+                  ClipRRect(
+                    borderRadius: JanRadius.mdAll,
+                    child: Image.memory(photo.upload.bytes,
+                        height: 180, fit: BoxFit.cover, semanticLabel: trs('Photo of the unfinished report')),
+                  ),
+                ],
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: JanSpace.sm),
+                  Text(description, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
+                ],
+                const SizedBox(height: JanSpace.lg),
+                FilledButton(onPressed: onContinue, child: const Text('Continue this report')),
+                const SizedBox(height: JanSpace.xs),
+                OutlinedButton(onPressed: onStartNew, child: const Text('Start a new report')),
+                const SizedBox(height: JanSpace.xs),
+                const Text('Starting a new report deletes the unfinished one.',
+                    textAlign: TextAlign.center, style: TextStyle(color: JanColors.slate)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
