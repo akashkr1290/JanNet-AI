@@ -104,7 +104,7 @@ public class HelpdeskService {
                 .collect(Collectors.toMap(HelpdeskCategoryResponse::code, Function.identity()));
 
         HelpdeskCategorizer.Outcome outcome = categorizer.categorize(text, location,
-                clean.isEmpty() ? null : clean.get(0), categories.keySet());
+                clean.isEmpty() ? null : clean.get(0), List.copyOf(categories.values()));
         LocalDateTime now = LocalDateTime.now();
         HelpdeskStatus status = outcome.sure() ? HelpdeskStatus.OPEN : HelpdeskStatus.NEEDS_CATEGORY;
         LocalDateTime dueAt = outcome.sure() ? now.plusHours(categories.get(outcome.categoryCode()).slaHours()) : null;
@@ -342,11 +342,13 @@ public class HelpdeskService {
 
     private List<HelpdeskRules.WorkerCandidate> workerCandidates(CurrentSociety society, NamedParameterJdbcTemplate db) {
         Map<String, List<String>> trades = store.trades(db);
+        Map<String, List<String>> tradeNames = store.tradeNames(db);
         Map<String, Integer> jobs = store.openJobCounts(db);
         List<HelpdeskRules.WorkerCandidate> candidates = new ArrayList<>();
         for (SocietyMembership m : approvedWorkers(society)) {
             candidates.add(new HelpdeskRules.WorkerCandidate(m.getPublicId(), m.getUser().getFullName(),
-                    trades.getOrDefault(m.getPublicId(), List.of()), jobs.getOrDefault(m.getPublicId(), 0)));
+                    trades.getOrDefault(m.getPublicId(), List.of()), tradeNames.getOrDefault(m.getPublicId(), List.of()),
+                    jobs.getOrDefault(m.getPublicId(), 0)));
         }
         return candidates;
     }

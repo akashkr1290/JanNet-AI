@@ -84,8 +84,9 @@ public final class HelpdeskRules {
                 worker && HelpdeskStatus.WITH_WORKER.contains(status));
     }
 
-    /** A worker of this society with their trades and how many jobs they hold now. */
-    public record WorkerCandidate(String membershipId, String name, List<String> trades, int openJobs) {
+    /** A worker of this society with their trades (codes, and names to show) and how many jobs they hold now. */
+    public record WorkerCandidate(String membershipId, String name, List<String> trades, List<String> tradeNames,
+                                  int openJobs) {
     }
 
     /**
@@ -106,8 +107,8 @@ public final class HelpdeskRules {
             boolean match = matches(w, categoryCode);
             boolean suggested = match && !suggestedOne;
             suggestedOne |= suggested;
-            options.add(new WorkerOption(w.membershipId(), w.name(), List.copyOf(w.trades()), w.openJobs(), match,
-                    suggested));
+            options.add(new WorkerOption(w.membershipId(), w.name(), List.copyOf(w.trades()), List.copyOf(w.tradeNames()),
+                    w.openJobs(), match, suggested));
         }
         return options;
     }

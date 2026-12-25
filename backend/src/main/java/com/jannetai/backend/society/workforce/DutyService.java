@@ -155,12 +155,14 @@ public class DutyService {
         CurrentSociety society = access.requireDesk();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         Map<String, List<String>> trades = helpdeskStore.trades(db);
+        Map<String, List<String>> tradeNames = helpdeskStore.tradeNames(db);
         Map<Long, DutyRow> open = openDutiesByUser(db);
         return fieldStaff(society).stream()
                 .map(m -> {
                     DutyRow d = open.get(m.getUser().getUserId());
                     return new StaffAtGateResponse(m.getPublicId(), name(m), m.getRole().name(),
-                            trades.getOrDefault(m.getPublicId(), List.of()), d != null,
+                            trades.getOrDefault(m.getPublicId(), List.of()),
+                            tradeNames.getOrDefault(m.getPublicId(), List.of()), d != null,
                             d == null ? null : d.startedAt(), d == null ? null : d.startedVia());
                 })
                 .sorted(Comparator.comparing(StaffAtGateResponse::onDuty).reversed()
@@ -204,6 +206,7 @@ public class DutyService {
         }
         NamedParameterJdbcTemplate db = societyJdbc.current();
         Map<String, List<String>> trades = helpdeskStore.trades(db);
+        Map<String, List<String>> tradeNames = helpdeskStore.tradeNames(db);
         Map<String, Integer> jobs = helpdeskStore.openJobCounts(db);
         Map<Long, DutyRow> open = openDutiesByUser(db);
         Map<Long, LocationRow> points = store.latestOnDuty(db);
@@ -215,7 +218,8 @@ public class DutyService {
                     LocationRow p = d == null ? null : points.get(userId);
                     boolean live = p != null && p.recordedAt().isAfter(liveAfter);
                     return new WorkerLiveResponse(m.getPublicId(), name(m), m.getRole().name(),
-                            trades.getOrDefault(m.getPublicId(), List.of()), jobs.getOrDefault(m.getPublicId(), 0),
+                            trades.getOrDefault(m.getPublicId(), List.of()),
+                            tradeNames.getOrDefault(m.getPublicId(), List.of()), jobs.getOrDefault(m.getPublicId(), 0),
                             d != null, d == null ? null : d.startedAt(),
                             live ? p.latitude() : null, live ? p.longitude() : null, live ? p.accuracyM() : null,
                             p == null ? null : p.recordedAt(), live);
@@ -326,7 +330,8 @@ public class DutyService {
     private StaffAtGateResponse staffRow(NamedParameterJdbcTemplate db, SocietyMembership m) {
         Optional<DutyRow> d = store.openDuty(db, m.getUser().getUserId());
         return new StaffAtGateResponse(m.getPublicId(), name(m), m.getRole().name(),
-                helpdeskStore.trades(db).getOrDefault(m.getPublicId(), List.of()), d.isPresent(),
+                helpdeskStore.trades(db).getOrDefault(m.getPublicId(), List.of()),
+                helpdeskStore.tradeNames(db).getOrDefault(m.getPublicId(), List.of()), d.isPresent(),
                 d.map(DutyRow::startedAt).orElse(null), d.map(DutyRow::startedVia).orElse(null));
     }
 

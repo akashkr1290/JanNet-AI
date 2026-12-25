@@ -82,6 +82,7 @@ class HelpdeskMaintenanceServiceTest {
                 .status(MembershipStatus.APPROVED).user(new User()).build();
         when(membershipRepository.findInSociety(1L, MembershipStatus.APPROVED)).thenReturn(List.of(worker, guard));
         when(store.trades(db)).thenReturn(Map.of("w-1", List.of("PLUMBING")));
+        when(store.tradeNames(db)).thenReturn(Map.of("w-1", List.of("Plumbing")));
         when(store.openJobCounts(db)).thenReturn(Map.of());
     }
 

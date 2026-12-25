@@ -90,6 +90,7 @@ class DutyServiceTest {
         when(store.dutiesBetween(eq(db), anyLong(), any(), any())).thenReturn(List.of());
         when(helpdeskStore.openJobCounts(db)).thenReturn(Map.of("m-worker", 2));
         when(helpdeskStore.trades(db)).thenReturn(Map.of("m-worker", List.of("PLUMBING")));
+        when(helpdeskStore.tradeNames(db)).thenReturn(Map.of("m-worker", List.of("Plumbing")));
     }
 
     @AfterEach
@@ -199,6 +200,7 @@ class DutyServiceTest {
             assertThat(w.live()).isTrue();
             assertThat(w.latitude()).isEqualTo(LAT);
             assertThat(w.trades()).containsExactly("PLUMBING");
+            assertThat(w.tradeNames()).containsExactly("Plumbing");
             assertThat(w.openJobs()).isEqualTo(2);
         });
 

@@ -192,14 +192,24 @@ public class HelpdeskStore {
         return counts;
     }
 
-    /** Trades (category codes) per worker membership id. */
+    /** Trades (category codes) per worker membership id, in the order of the category list. */
     public Map<String, List<String>> trades(NamedParameterJdbcTemplate db) {
+        return tradesBy(db, "code");
+    }
+
+    /** Names of the trades per worker membership id, in the same order as {@link #trades}. */
+    public Map<String, List<String>> tradeNames(NamedParameterJdbcTemplate db) {
+        return tradesBy(db, "name");
+    }
+
+    private static Map<String, List<String>> tradesBy(NamedParameterJdbcTemplate db, String column) {
         Map<String, List<String>> trades = new HashMap<>();
-        db.query("SELECT membership_public_id, category_code FROM worker_trades ORDER BY category_code",
+        db.query("SELECT t.membership_public_id, c.code, c.name FROM worker_trades t "
+                        + "JOIN helpdesk_categories c ON c.code = t.category_code ORDER BY c.sort_order, c.name, c.code",
                 new MapSqlParameterSource(),
                 rs -> {
                     trades.computeIfAbsent(rs.getString("membership_public_id"), k -> new ArrayList<>())
-                            .add(rs.getString("category_code"));
+                            .add(rs.getString(column));
                 });
         return trades;
     }

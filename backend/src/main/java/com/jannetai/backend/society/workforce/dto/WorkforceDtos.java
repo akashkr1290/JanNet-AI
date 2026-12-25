@@ -32,12 +32,12 @@ public final class WorkforceDtos {
     public record LocationAck(boolean stored, boolean inside, String message) {
     }
 
-    public record StaffAtGateResponse(String membershipId, String name, String role, List<String> trades, boolean onDuty,
-                                      LocalDateTime since, String startedVia) {
+    public record StaffAtGateResponse(String membershipId, String name, String role, List<String> trades,
+                                      List<String> tradeNames, boolean onDuty, LocalDateTime since, String startedVia) {
     }
 
-    public record WorkerLiveResponse(String membershipId, String name, String role, List<String> trades, int openJobs,
-                                     boolean onDuty, LocalDateTime dutySince, Double latitude, Double longitude,
+    public record WorkerLiveResponse(String membershipId, String name, String role, List<String> trades,
+                                     List<String> tradeNames, int openJobs, boolean onDuty, LocalDateTime dutySince, Double latitude, Double longitude,
                                      Integer accuracyM, LocalDateTime lastSeenAt, boolean live) {
     }
 

@@ -82,10 +82,10 @@ class HelpdeskRulesTest {
     @Test
     void rightTradeWithFewestOpenJobsIsSuggested() {
         var options = HelpdeskRules.rankWorkers(List.of(
-                new HelpdeskRules.WorkerCandidate("w-suresh", "Suresh", List.of("PLUMBING", "WATER"), 2),
-                new HelpdeskRules.WorkerCandidate("w-anil", "Anil", List.of("ELECTRICAL"), 0),
-                new HelpdeskRules.WorkerCandidate("w-ramesh", "Ramesh", List.of("PLUMBING"), 0),
-                new HelpdeskRules.WorkerCandidate("w-imran", "Imran", List.of("PLUMBING"), 1)), "PLUMBING");
+                new HelpdeskRules.WorkerCandidate("w-suresh", "Suresh", List.of("PLUMBING", "WATER"), List.of(), 2),
+                new HelpdeskRules.WorkerCandidate("w-anil", "Anil", List.of("ELECTRICAL"), List.of(), 0),
+                new HelpdeskRules.WorkerCandidate("w-ramesh", "Ramesh", List.of("PLUMBING"), List.of(), 0),
+                new HelpdeskRules.WorkerCandidate("w-imran", "Imran", List.of("PLUMBING"), List.of(), 1)), "PLUMBING");
         assertThat(options).extracting(o -> o.name()).containsExactly("Ramesh", "Imran", "Suresh", "Anil");
         assertThat(options).filteredOn(o -> o.suggested()).singleElement()
                 .satisfies(o -> assertThat(o.membershipId()).isEqualTo("w-ramesh"));
@@ -95,7 +95,7 @@ class HelpdeskRulesTest {
     @Test
     void nobodyIsSuggestedWhenNoWorkerHasTheTrade() {
         var options = HelpdeskRules.rankWorkers(List.of(
-                new HelpdeskRules.WorkerCandidate("w-anil", "Anil", List.of("ELECTRICAL"), 0)), "LIFT");
+                new HelpdeskRules.WorkerCandidate("w-anil", "Anil", List.of("ELECTRICAL"), List.of(), 0)), "LIFT");
         assertThat(options).singleElement().satisfies(o -> assertThat(o.suggested()).isFalse());
         assertThat(HelpdeskRules.rankWorkers(List.of(), "LIFT")).isEmpty();
     }
