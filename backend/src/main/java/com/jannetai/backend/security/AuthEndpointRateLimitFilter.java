@@ -50,6 +50,8 @@ public class AuthEndpointRateLimitFilter extends OncePerRequestFilter {
     private static final String AUTH_PATH_PREFIX = "/api/v1/auth/";
     /** Registration area look-ups: open to everyone, so counted together per network. */
     private static final String AREAS_PATH_PREFIX = "/api/v1/public/areas/";
+    /** Staff invitation look-ups: counted together per network, so codes cannot be tried one after another. */
+    private static final String INVITATIONS_PATH_PREFIX = "/api/v1/public/society-invitations/";
     /** A person typing a PIN and picking a ward makes several calls, so this is higher than for sign-in. */
     private static final int AREAS_LIMIT_FACTOR = 3;
     private static final long WINDOW_SECONDS = 60;
@@ -74,7 +76,8 @@ public class AuthEndpointRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
         String uri = request.getRequestURI();
-        return !uri.startsWith(AUTH_PATH_PREFIX) && !uri.startsWith(AREAS_PATH_PREFIX);
+        return !uri.startsWith(AUTH_PATH_PREFIX) && !uri.startsWith(AREAS_PATH_PREFIX)
+                && !uri.startsWith(INVITATIONS_PATH_PREFIX);
     }
 
     @Override
@@ -85,8 +88,10 @@ public class AuthEndpointRateLimitFilter extends OncePerRequestFilter {
         if (windows.size() > MAX_TRACKED_KEYS) {
             windows.entrySet().removeIf(e -> now - e.getValue().windowStartEpochSecond() >= WINDOW_SECONDS);
         }
-        boolean areas = request.getRequestURI().startsWith(AREAS_PATH_PREFIX);
-        String key = clientIp(request) + "|" + (areas ? AREAS_PATH_PREFIX : request.getRequestURI());
+        String uri = request.getRequestURI();
+        boolean areas = uri.startsWith(AREAS_PATH_PREFIX);
+        String key = clientIp(request) + "|" + (areas ? AREAS_PATH_PREFIX
+                : uri.startsWith(INVITATIONS_PATH_PREFIX) ? INVITATIONS_PATH_PREFIX : uri);
         Window window = windows.compute(key, (k, existing) -> {
             if (existing == null || now - existing.windowStartEpochSecond() >= WINDOW_SECONDS) {
                 return new Window(now, new AtomicInteger(1));

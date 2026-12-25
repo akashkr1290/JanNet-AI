@@ -97,6 +97,10 @@ public class SecurityConfig {
                         // 15 minutes (GateReportLinks), same trust model as the image link above.
                         .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/v1/public/society-reports/*", "/api/v1/public/society-reports/*/pdf").permitAll()
+                        // JanNet Society: what a staff invitation link is for, shown before sign-in.
+                        // Accepting it is under /api/v1/societies and needs an account.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/api/v1/public/society-invitations/*").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/actuator/info").permitAll()
                         // Gap-backlog Patch 17 (Sep 2026 audit): metrics/prometheus expose
                         // operational data (call volumes, latencies) - ADMIN/SUPER_ADMIN only,
