@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Per-person limits on actions that alert or reach many people (SOS, posts,
- * comments, adding daily help). In memory, per backend instance: the pilot
+ * comments, adding daily help, inviting staff). In memory, per backend instance: the pilot
  * runs one backend, and the general 100 requests/minute filter still applies.
  * A person over the limit gets HTTP 429 with how long to wait.
  */
@@ -27,7 +27,8 @@ public class SocietyRateLimiter {
         POST(10, Duration.ofDays(1)),
         COMMENT(60, Duration.ofDays(1)),
         DAILY_HELP_ADD(20, Duration.ofDays(1)),
-        VISITOR_PASS(30, Duration.ofDays(1));
+        VISITOR_PASS(30, Duration.ofDays(1)),
+        STAFF_INVITE(50, Duration.ofDays(1));
 
         final int max;
         final Duration window;

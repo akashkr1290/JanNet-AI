@@ -237,6 +237,9 @@ app:
     pool-max-size: ${SOCIETY_DB_POOL_MAX_SIZE:3}
     pool-idle-timeout-ms: ${SOCIETY_DB_POOL_IDLE_TIMEOUT_MS:300000}
     connection-timeout-ms: ${SOCIETY_DB_CONNECTION_TIMEOUT_MS:5000}
+    # Web address in staff invitation links, e.g. https://jannet-ai.pages.dev.
+    # Empty = the first address in app.cors.allowed-origins.
+    web-base-url: ${SOCIETY_WEB_BASE_URL:}
     helpdesk:
       # Section 3: a fixed (RESOLVED) complaint the resident does not close or
       # reopen closes by itself after this many days; complaints past their
