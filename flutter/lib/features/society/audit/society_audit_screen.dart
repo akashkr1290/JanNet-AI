@@ -34,6 +34,10 @@ class AuditEntry {
 
   /// English label of an action code; the Text widget translates it.
   static String actionLabel(String action) => switch (action) {
+        'STRUCTURE_BLOCK_CHANGED' => 'Block changed',
+        'STRUCTURE_BLOCK_DELETED' => 'Block deleted',
+        'UNIT_CHANGED' => 'Unit changed',
+        'UNIT_DELETED' => 'Unit deleted',
         'BLOCK_ADDED' => 'Blocked at the gate',
         'BLOCK_LIFTED' => 'Block lifted',
         'GEOFENCE_CHANGED' => 'Society boundary changed',
@@ -109,7 +113,7 @@ class _SocietyAuditScreenState extends State<SocietyAuditScreen> {
       body = const JanEmptyState(
         icon: Icons.history_rounded,
         title: 'Nothing recorded yet',
-        message: 'Block list changes, community moderation and gate actions on staff and daily help appear here.',
+        message: 'Changes to units, the block list and the board, and gate actions on staff and daily help appear here.',
       );
     } else {
       body = ListView(

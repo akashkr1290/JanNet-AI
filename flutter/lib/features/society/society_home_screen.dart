@@ -146,7 +146,7 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             label: 'Flats',
             icon: Icons.apartment_outlined,
             selectedIcon: Icons.apartment_rounded,
-            heading: 'Blocks and flats',
+            heading: 'Manage Blocks and Units',
             builder: (_) => const SocietyUnitsScreen(embedded: true),
           ),
           JanDestination(
@@ -237,35 +237,35 @@ class _SocietyOverview extends StatelessWidget {
         ),
         const SizedBox(height: JanSpace.md),
         if (session.isAdmin) ...[
-          const JanSectionHeader(title: 'Set up your society'),
+          const JanSectionHeader(title: 'Manage Community Structure'),
           _Step(
             icon: Icons.apartment_outlined,
-            title: 'Add blocks and flats',
-            subtitle: 'Generate all flats at once or paste a list.',
+            title: 'Manage Blocks and Units',
+            subtitle: 'Add, edit or delete towers, flats, villas and shops.',
             onTap: () => onOpenTab('Flats'),
           ),
           _Step(
             icon: Icons.how_to_reg_outlined,
-            title: 'Approve residents',
+            title: 'Manage Resident Access',
             subtitle: 'Residents find the society, pick their flat and ask to join.',
             onTap: () => onOpenTab('Members'),
           ),
           _Step(
             icon: Icons.badge_outlined,
-            title: 'Add guards and workers',
+            title: 'Manage Facility Staff',
             subtitle: 'Add staff by their mobile number from Members.',
             onTap: () => onOpenTab('Members'),
           ),
           _Step(
             icon: Icons.engineering_outlined,
-            title: 'Workers and their trades',
+            title: 'Define Staff Categories',
             subtitle: 'Set the work each worker does, so the right one is suggested.',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HelpdeskWorkersScreen())),
           ),
           _Step(
             icon: Icons.history_rounded,
             title: 'Audit log',
-            subtitle: 'Who changed the block list, the boundary or the board, and who was marked in at the gate.',
+            subtitle: 'Who changed what, and when.',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocietyAuditScreen())),
           ),
         ] else if (session.isOwner)
