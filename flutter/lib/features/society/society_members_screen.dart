@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
+import '../../core/mobile_number.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/l10n/tr_text.dart';
 import '../../core/theme/jan_tokens.dart';
@@ -263,7 +263,7 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
             controller: _mobile,
             autofocus: true,
             keyboardType: TextInputType.phone,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+            inputFormatters: mobileNumberInput,
             decoration: InputDecoration(labelText: trs('Mobile number'), prefixText: '+91 '),
           ),
           const SizedBox(height: JanSpace.sm),

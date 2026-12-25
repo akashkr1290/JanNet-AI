@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../../../core/mobile_number.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_surfaces.dart';
@@ -76,6 +77,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           TextField(
             controller: _mobileController,
             keyboardType: TextInputType.phone,
+            inputFormatters: mobileNumberInput,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) {
               if (!_loading) _submit();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/mobile_number.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
@@ -179,6 +180,7 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
                 child: TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
+                  inputFormatters: mobileNumberInput,
                   decoration: InputDecoration(labelText: trs('Mobile (optional)')),
                 ),
               ),

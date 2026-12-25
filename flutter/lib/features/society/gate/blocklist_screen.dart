@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../../../core/mobile_number.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
@@ -175,6 +176,7 @@ class _AddBlockDialogState extends State<_AddBlockDialog> {
             TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
+              inputFormatters: mobileNumberInput,
               decoration: InputDecoration(labelText: trs('Mobile number')),
             ),
             const SizedBox(height: JanSpace.sm),

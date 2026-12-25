@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../../../core/mobile_number.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/validators.dart';
@@ -439,6 +440,7 @@ class _AddUserDialogState extends State<_AddUserDialog> {
                 controller: _mobileController,
                 decoration: InputDecoration(labelText: trs('Mobile number')),
                 keyboardType: TextInputType.phone,
+                inputFormatters: mobileNumberInput,
                 validator: (v) =>
                     (v == null || !RegExp(r'^[6-9]\d{9}$').hasMatch(v.trim())) ? 'Enter a valid 10-digit number' : null,
               ),
