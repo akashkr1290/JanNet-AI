@@ -176,7 +176,7 @@ class _JanShellLayout extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(JanSpace.md, JanSpace.xs, JanSpace.md, 0),
               child: DefaultTextStyle.merge(
                 style: const TextStyle(color: JanColors.navy),
-                child: IconTheme.merge(data: const IconThemeData(color: JanColors.navy), child: identity!),
+                child: IconTheme.merge(data: const IconThemeData(color: JanColors.navy), child: identity),
               ),
             ),
           ),

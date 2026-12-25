@@ -8,10 +8,12 @@ import 'package:jannet_ai/features/auth/screens/session_ended_screen.dart';
 /// One account, one device: the question at sign-in and the message on the
 /// device that was signed out.
 void main() {
-  tearDown(() => PlatformStatusService.instance.stop());
+  // The sign-in layout's status banner starts a 5-minute poll; it must stop
+  // inside the test, because a timer still running at its end fails it.
+  void stopStatusPoll() => PlatformStatusService.instance.stop();
 
   test('the question reads the device and time from the server', () {
-    final screen = DeviceConflictScreen.fromDetails(['Chrome on Windows', '2026-12-25T11:10:00Z']);
+    final screen = DeviceConflictScreen.fromDetails(const ['Chrome on Windows', '2026-12-25T11:10:00Z']);
     expect(screen.device, 'Chrome on Windows');
     expect(screen.lastUsed!.toUtc(), DateTime.utc(2026, 12, 25, 11, 10));
     expect(DeviceConflictScreen.fromDetails(const []).device, 'Another device');
@@ -41,12 +43,18 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(answers, [true, false]);
+    stopStatusPoll();
   });
 
-  testWidgets('the signed-out device is told why', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: SessionEndedScreen(reason: SessionEnd.openedElsewhere)));
-    expect(find.text('You are signed out on this device'), findsOneWidget);
-    await tester.pumpWidget(const MaterialApp(home: SessionEndedScreen(reason: SessionEnd.expired)));
-    expect(find.text('Please sign in again'), findsOneWidget);
-  });
+  for (final (reason, title) in [
+    (SessionEnd.openedElsewhere, 'You are signed out on this device'),
+    (SessionEnd.expired, 'Please sign in again'),
+  ]) {
+    testWidgets('the signed-out device is told why: $reason', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: SessionEndedScreen(reason: reason)));
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('Sign in on this device'), findsOneWidget);
+      stopStatusPoll();
+    });
+  }
 }
