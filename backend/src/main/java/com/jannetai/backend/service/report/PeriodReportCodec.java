@@ -43,7 +43,7 @@ public final class PeriodReportCodec {
     /** Sectioned CSV (RFC 4180 quoting); the first lines carry the period, scope and the insufficient-data label. */
     public static String toCsv(PeriodReport r) {
         StringBuilder out = new StringBuilder();
-        line(out, "JanNet AI period report");
+        line(out, "NagrikConnect period report");
         line(out, "Report type", r.reportType());
         line(out, "Period", r.periodStart() + " to " + r.periodEnd() + " (" + r.timeZone() + ")");
         line(out, "Scope", r.departmentName() != null ? r.departmentName() : "All departments");

@@ -53,7 +53,7 @@ public class ReportPdfService {
             Font heading = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12);
             Font body = FontFactory.getFont(FontFactory.HELVETICA, 10);
 
-            doc.add(new Paragraph("JanNet AI - Complaint Overview Report", title));
+            doc.add(new Paragraph("NagrikConnect - Complaint Overview Report", title));
             String scope = departmentId != null ? "Department #" + departmentId
                     : (requester.getDepartment() != null ? requester.getDepartment().getName() : "All departments");
             doc.add(new Paragraph("Scope: " + scope + "    Data as of: "
@@ -108,7 +108,7 @@ public class ReportPdfService {
             Font body = FontFactory.getFont(FontFactory.HELVETICA, 10);
             Font warning = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, java.awt.Color.RED);
 
-            doc.add(new Paragraph("JanNet AI - " + titleCase(r.reportType()) + " Report", title));
+            doc.add(new Paragraph("NagrikConnect - " + titleCase(r.reportType()) + " Report", title));
             doc.add(new Paragraph("Period: " + r.periodStart() + " to " + r.periodEnd() + " (" + r.timeZone() + ")"
                     + "    Scope: " + (r.departmentName() != null ? r.departmentName() : "All departments"), body));
             doc.add(new Paragraph("Generated (UTC): " + r.generatedAt()
