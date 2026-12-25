@@ -14,10 +14,12 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /** SQL for the community board (society migration V4). */
 @Component
@@ -25,7 +27,8 @@ public class CommunityStore {
 
     public record PostRow(long id, String publicId, String kind, String title, String body, long authorUserId,
                           String authorName, String authorUnitLabel, String status, String moderationReason,
-                          boolean pinned, LocalDateTime pollClosesAt, int commentCount, LocalDateTime createdAt) {
+                          boolean pinned, LocalDateTime pollClosesAt, LocalDateTime eventAt, String eventPlace,
+                          int commentCount, LocalDateTime createdAt) {
     }
 
     public record OptionRow(long id, long postId, int position, String label) {
@@ -39,9 +42,10 @@ public class CommunityStore {
             rs.getString("kind"), rs.getString("title"), rs.getString("body"), rs.getLong("author_user_id"),
             rs.getString("author_name"), rs.getString("author_unit_label"), rs.getString("status"),
             rs.getString("moderation_reason"), rs.getBoolean("pinned"), ts(rs, "poll_closes_at"),
+            ts(rs, "event_at"), rs.getString("event_place"),
             rs.getInt("comment_count"), ts(rs, "created_at"));
     private static final String POST_SELECT = "SELECT post_id, public_id, kind, title, body, author_user_id, author_name, "
-            + "author_unit_label, status, moderation_reason, pinned, poll_closes_at, comment_count, created_at "
+            + "author_unit_label, status, moderation_reason, pinned, poll_closes_at, event_at, event_place, comment_count, created_at "
             + "FROM community_posts ";
 
     private static final RowMapper<CommentRow> COMMENT = (rs, i) -> new CommentRow(rs.getLong("comment_id"),
@@ -53,13 +57,15 @@ public class CommunityStore {
     public long insertPost(NamedParameterJdbcTemplate db, PostRow p) {
         KeyHolder key = new GeneratedKeyHolder();
         db.update("INSERT INTO community_posts (public_id, kind, title, body, author_user_id, author_name, "
-                        + "author_unit_label, status, moderation_reason, pinned, poll_closes_at, created_at, updated_at) "
-                        + "VALUES (:p, :k, :t, :b, :a, :an, :au, :s, :mr, :pin, :close, :at, :at)",
+                        + "author_unit_label, status, moderation_reason, pinned, poll_closes_at, event_at, event_place, "
+                        + "created_at, updated_at) "
+                        + "VALUES (:p, :k, :t, :b, :a, :an, :au, :s, :mr, :pin, :close, :event, :place, :at, :at)",
                 new MapSqlParameterSource("p", p.publicId()).addValue("k", p.kind()).addValue("t", p.title())
                         .addValue("b", p.body()).addValue("a", p.authorUserId()).addValue("an", p.authorName())
                         .addValue("au", p.authorUnitLabel()).addValue("s", p.status())
                         .addValue("mr", p.moderationReason()).addValue("pin", p.pinned())
-                        .addValue("close", p.pollClosesAt()).addValue("at", p.createdAt()),
+                        .addValue("close", p.pollClosesAt()).addValue("event", p.eventAt())
+                        .addValue("place", p.eventPlace()).addValue("at", p.createdAt()),
                 key, new String[]{"post_id"});
         return key.getKey().longValue();
     }
@@ -154,6 +160,32 @@ public class CommunityStore {
         db.update("INSERT INTO community_votes (post_id, user_id, option_id) VALUES (:p, :u, :o) "
                         + "ON DUPLICATE KEY UPDATE option_id = VALUES(option_id)",
                 new MapSqlParameterSource("p", postId).addValue("u", userId).addValue("o", optionId));
+    }
+
+    /** How many members come, per event id. */
+    public Map<Long, Integer> guestCounts(NamedParameterJdbcTemplate db, Collection<Long> postIds) {
+        Map<Long, Integer> out = new HashMap<>();
+        if (postIds.isEmpty()) {
+            return out;
+        }
+        db.query("SELECT post_id, COUNT(*) AS n FROM community_event_guests WHERE post_id IN (:ids) GROUP BY post_id",
+                new MapSqlParameterSource("ids", postIds), rs -> {
+                    out.put(rs.getLong("post_id"), rs.getInt("n"));
+                });
+        return out;
+    }
+
+    /** The events among these that this person comes to. */
+    public Set<Long> myEvents(NamedParameterJdbcTemplate db, Collection<Long> postIds, long userId) {
+        return postIds.isEmpty() ? Set.of() : new HashSet<>(db.queryForList(
+                "SELECT post_id FROM community_event_guests WHERE post_id IN (:ids) AND user_id = :u",
+                new MapSqlParameterSource("ids", postIds).addValue("u", userId), Long.class));
+    }
+
+    public void setComing(NamedParameterJdbcTemplate db, long postId, long userId, boolean coming) {
+        db.update(coming ? "INSERT IGNORE INTO community_event_guests (post_id, user_id) VALUES (:p, :u)"
+                        : "DELETE FROM community_event_guests WHERE post_id = :p AND user_id = :u",
+                new MapSqlParameterSource("p", postId).addValue("u", userId));
     }
 
     public void insertComment(NamedParameterJdbcTemplate db, CommentRow c) {

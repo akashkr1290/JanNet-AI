@@ -11,7 +11,9 @@ import com.jannetai.backend.society.audit.SocietyRateLimiter;
 import com.jannetai.backend.society.community.CommunityStore.CommentRow;
 import com.jannetai.backend.society.community.CommunityStore.OptionRow;
 import com.jannetai.backend.society.community.CommunityStore.PostRow;
+import com.jannetai.backend.society.community.dto.CommunityDtos.BoardSettings;
 import com.jannetai.backend.society.community.dto.CommunityDtos.CommentResponse;
+import com.jannetai.backend.society.community.dto.CommunityDtos.CreatePostRequest;
 import com.jannetai.backend.society.community.dto.CommunityDtos.OptionResponse;
 import com.jannetai.backend.society.community.dto.CommunityDtos.PostDetailResponse;
 import com.jannetai.backend.society.community.dto.CommunityDtos.PostResponse;
@@ -20,6 +22,7 @@ import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.gate.GateAccess;
 import com.jannetai.backend.society.gate.GateRules;
+import com.jannetai.backend.society.workforce.WorkforceStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -45,7 +48,9 @@ import java.util.UUID;
  *   <li>NOTICE: Society Admin only, every member is alerted, can be pinned.</li>
  *   <li>POST: any approved member, with comments.</li>
  *   <li>POLL: any approved member, 2 to 6 options, one vote per member (can be changed until it closes).</li>
+ *   <li>EVENT: Society Admin only, every member is alerted and can say "I will come"; only the number is shown.</li>
  * </ul>
+ * The Society Admin can make every post and poll of members wait for approval, and can keep polls to themselves.
  * Posts and comments from members are checked by ai-service (abuse, threats, spam, ID numbers). A flagged one is
  * HELD: only its author and the Society Admin see it until the Society Admin approves or hides it. When ai-service
  * cannot be reached the post is shown (a board must keep working); the Society Admin can still hide it.
@@ -55,7 +60,12 @@ public class CommunityService {
 
     private static final Logger log = LoggerFactory.getLogger(CommunityService.class);
 
-    static final Set<String> KINDS = Set.of("POST", "POLL", "NOTICE");
+    static final Set<String> KINDS = Set.of("POST", "POLL", "NOTICE", "EVENT");
+    /** Only the Society Admin makes these; everybody is told. */
+    private static final Set<String> OFFICIAL = Set.of("NOTICE", "EVENT");
+    static final String APPROVE_EVERY_POST = "community.approve_every_post";
+    static final String RESIDENT_POLLS = "community.resident_polls";
+    static final String WAITS = "Every post needs approval";
     static final int PAGE = 30;
     static final int DEFAULT_POLL_DAYS = 3;
 
@@ -66,10 +76,11 @@ public class CommunityService {
     private final SocietyAlerts alerts;
     private final SocietyAudit audit;
     private final SocietyRateLimiter rateLimiter;
+    private final WorkforceStore settings;
 
     public CommunityService(SocietyJdbc societyJdbc, CommunityStore store, GateAccess access,
                             AiServiceClient aiServiceClient, SocietyAlerts alerts, SocietyAudit audit,
-                            SocietyRateLimiter rateLimiter) {
+                            SocietyRateLimiter rateLimiter, WorkforceStore settings) {
         this.societyJdbc = societyJdbc;
         this.store = store;
         this.access = access;
@@ -77,6 +88,7 @@ public class CommunityService {
         this.alerts = alerts;
         this.audit = audit;
         this.rateLimiter = rateLimiter;
+        this.settings = settings;
     }
 
     // ----- reading -----
@@ -102,7 +114,7 @@ public class CommunityService {
         return new PostDetailResponse(toResponses(society, db, List.of(post)).get(0), comments);
     }
 
-    /** Society Admin: what the check held back, oldest first. */
+    /** Society Admin: what waits for approval, oldest first. */
     public ReviewResponse review() {
         CurrentSociety society = access.requireAdmin();
         NamedParameterJdbcTemplate db = societyJdbc.current();
@@ -110,27 +122,60 @@ public class CommunityService {
                 store.heldComments(db, 100).stream().map(c -> toComment(society, c)).toList());
     }
 
+    public BoardSettings settings() {
+        SocietyContext.require();
+        return settings(societyJdbc.current());
+    }
+
+    public BoardSettings changeSettings(BoardSettings wanted) {
+        CurrentSociety society = access.requireAdmin();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        BoardSettings before = settings(db);
+        settings.putSetting(db, APPROVE_EVERY_POST, wanted.approveEveryPost() ? "1" : "0", society.userId());
+        settings.putSetting(db, RESIDENT_POLLS, wanted.residentPolls() ? "1" : "0", society.userId());
+        if (!before.equals(wanted)) {
+            audit.record("BOARD_SETTINGS", "SOCIETY", society.publicId(), "Approve every post: "
+                    + (wanted.approveEveryPost() ? "on" : "off") + ", polls by residents: "
+                    + (wanted.residentPolls() ? "on" : "off"));
+        }
+        return wanted;
+    }
+
+    private BoardSettings settings(NamedParameterJdbcTemplate db) {
+        return new BoardSettings(settings.setting(db, APPROVE_EVERY_POST).filter("1"::equals).isPresent(),
+                settings.setting(db, RESIDENT_POLLS).filter("0"::equals).isEmpty());
+    }
+
     // ----- writing -----
 
-    public PostResponse create(String kind, String title, String body, List<String> options, LocalDateTime closesAt) {
+    public PostResponse create(CreatePostRequest request) {
         CurrentSociety society = SocietyContext.require();
-        String cleanKind = cleanKind(kind);
+        String cleanKind = cleanKind(request.kind());
         boolean admin = isAdmin(society);
-        if ("NOTICE".equals(cleanKind) && !admin) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Society Admin can post a notice");
+        boolean official = OFFICIAL.contains(cleanKind);
+        if (official && !admin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "NOTICE".equals(cleanKind)
+                    ? "Only the Society Admin can post a notice" : "Only the Society Admin can post an event");
         }
-        String cleanTitle = GateRules.optional(title, 140, "Title");
-        String cleanBody = GateRules.optional(body, 2000, "Text");
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        BoardSettings board = settings(db);
+        if ("POLL".equals(cleanKind) && !admin && !board.residentPolls()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Society Admin can start a poll here");
+        }
+        String cleanTitle = GateRules.optional(request.title(), 140, "Title");
+        String cleanBody = GateRules.optional(request.body(), 2000, "Text");
         List<String> cleanOptions = List.of();
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime closes = null;
+        LocalDateTime eventAt = null;
+        String eventPlace = null;
         switch (cleanKind) {
             case "POLL" -> {
                 if (cleanTitle == null) {
                     throw new IllegalArgumentException("Write the poll question");
                 }
-                cleanOptions = cleanOptions(options);
-                closes = closesAt == null ? now.plusDays(DEFAULT_POLL_DAYS) : closesAt;
+                cleanOptions = cleanOptions(request.options());
+                closes = request.closesAt() == null ? now.plusDays(DEFAULT_POLL_DAYS) : request.closesAt();
                 if (closes.isBefore(now.plusMinutes(59)) || closes.isAfter(now.plusDays(30))) {
                     throw new IllegalArgumentException("A poll closes between 1 hour and 30 days from now");
                 }
@@ -140,6 +185,16 @@ public class CommunityService {
                     throw new IllegalArgumentException("A notice needs a title and text");
                 }
             }
+            case "EVENT" -> {
+                if (cleanTitle == null) {
+                    throw new IllegalArgumentException("Write the name of the event");
+                }
+                eventAt = request.eventAt();
+                eventPlace = GateRules.optional(request.eventPlace(), 120, "Place");
+                if (eventAt == null || !eventAt.isAfter(now) || eventAt.isAfter(now.plusYears(1))) {
+                    throw new IllegalArgumentException("Choose a date and time within the next year");
+                }
+            }
             default -> {
                 if (cleanBody == null) {
                     throw new IllegalArgumentException("Write something to post");
@@ -147,30 +202,32 @@ public class CommunityService {
             }
         }
         rateLimiter.check(SocietyRateLimiter.Action.POST);
-        NamedParameterJdbcTemplate db = societyJdbc.current();
 
         String status = "VISIBLE";
         String reason = null;
-        if (!"NOTICE".equals(cleanKind)) {
+        if (!official) {
             AiModerationResult check = check(join(cleanTitle, cleanBody, String.join("\n", cleanOptions)));
             if (check != null && check.hold()) {
                 status = "HELD";
                 reason = GateRules.truncate(check.note() == null ? "Held by the check" : check.note(), 200);
+            } else if (!admin && board.approveEveryPost()) {
+                status = "HELD";
+                reason = WAITS;
             }
         }
         String name = access.personName(society.userId());
         String unit = myUnitLabel(society);
         PostRow row = new PostRow(0, UUID.randomUUID().toString(), cleanKind, cleanTitle,
                 cleanBody == null ? "" : cleanBody, society.userId(), name, unit, status, reason,
-                "NOTICE".equals(cleanKind), closes, 0, now);
+                "NOTICE".equals(cleanKind), closes, eventAt, eventPlace, 0, now);
         long postId = store.insertPost(db, row);
         for (int i = 0; i < cleanOptions.size(); i++) {
             store.insertOption(db, postId, i + 1, cleanOptions.get(i));
         }
-        if ("NOTICE".equals(cleanKind)) {
+        if (official) {
             alerts.alertRoles(society.societyId(), EnumSet.allOf(SocietyRole.class), society.userId(),
-                    society.name() + ": notice", cleanTitle);
-            audit.record("NOTICE_POSTED", "POST", row.publicId(), cleanTitle);
+                    society.name() + ("NOTICE".equals(cleanKind) ? ": notice" : ": event"), cleanTitle);
+            audit.record(cleanKind + "_POSTED", "POST", row.publicId(), cleanTitle);
         } else if ("HELD".equals(status)) {
             alerts.alertRoles(society.societyId(), Set.of(SocietyRole.SOCIETY_ADMIN), society.userId(),
                     society.name() + ": post to review", name + "'s post is waiting for your review. " + reason);
@@ -193,6 +250,21 @@ public class CommunityService {
             throw new IllegalArgumentException("Choose one of the poll's options");
         }
         store.vote(db, post.id(), society.userId(), optionId);
+        return toResponses(society, db, List.of(post)).get(0);
+    }
+
+    /** "I will come" to an event, until it starts. */
+    public PostResponse coming(String postId, Boolean coming) {
+        CurrentSociety society = SocietyContext.require();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        PostRow post = visiblePost(society, db, postId);
+        if (post.eventAt() == null || !"VISIBLE".equals(post.status())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This is not an event");
+        }
+        if (!LocalDateTime.now().isBefore(post.eventAt())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This event has already started");
+        }
+        store.setComing(db, post.id(), society.userId(), coming == null || coming);
         return toResponses(society, db, List.of(post)).get(0);
     }
 
@@ -341,6 +413,9 @@ public class CommunityService {
         Map<Long, List<OptionRow>> options = store.options(db, polls);
         Map<Long, Integer> votes = store.voteCounts(db, polls);
         Map<Long, Long> mine = store.myVotes(db, polls, society.userId());
+        List<Long> events = rows.stream().filter(r -> r.eventAt() != null).map(PostRow::id).toList();
+        Map<Long, Integer> guests = store.guestCounts(db, events);
+        Set<Long> myEvents = store.myEvents(db, events, society.userId());
         boolean admin = isAdmin(society);
         LocalDateTime now = LocalDateTime.now();
         List<PostResponse> out = new ArrayList<>();
@@ -356,7 +431,9 @@ public class CommunityService {
                     r.status(), own || admin ? r.moderationReason() : null, r.pinned(), r.createdAt(), r.pollClosesAt(),
                     "POLL".equals(r.kind()) && r.pollClosesAt() != null && now.isBefore(r.pollClosesAt())
                             && "VISIBLE".equals(r.status()),
-                    optionResponses, total, mine.get(r.id()), r.commentCount(), own, own || admin,
+                    optionResponses, total, mine.get(r.id()), r.eventAt(), r.eventPlace(),
+                    guests.getOrDefault(r.id(), 0), myEvents.contains(r.id()),
+                    r.eventAt() != null && now.isBefore(r.eventAt()) && "VISIBLE".equals(r.status()), r.commentCount(), own, own || admin,
                     admin && "VISIBLE".equals(r.status()), admin));
         }
         return out;
@@ -393,7 +470,7 @@ public class CommunityService {
     static String cleanKind(String kind) {
         String k = kind == null ? "" : kind.strip().toUpperCase(Locale.ROOT);
         if (!KINDS.contains(k)) {
-            throw new IllegalArgumentException("Type must be POST, POLL or NOTICE");
+            throw new IllegalArgumentException("Type must be POST, POLL, NOTICE or EVENT");
         }
         return k;
     }
@@ -428,6 +505,7 @@ public class CommunityService {
         return switch (p.kind()) {
             case "POLL" -> "Poll";
             case "NOTICE" -> "Notice";
+            case "EVENT" -> "Event";
             default -> "Post";
         };
     }

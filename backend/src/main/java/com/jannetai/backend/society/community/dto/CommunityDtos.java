@@ -1,5 +1,7 @@
 package com.jannetai.backend.society.community.dto;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -10,13 +12,25 @@ public final class CommunityDtos {
     }
 
     /**
-     * kind: POST, POLL or NOTICE (Society Admin only). title: required for POLL (the question) and NOTICE.
+     * kind: POST, POLL, NOTICE or EVENT (the last two by the Society Admin only). title: required except for POST.
      * options: 2 to 6 for a POLL. closesAt: when a POLL stops taking votes (default 3 days, 1 hour to 30 days).
+     * eventAt: when an EVENT starts (within a year). eventPlace: optional.
      */
-    public record CreatePostRequest(String kind, String title, String body, List<String> options, LocalDateTime closesAt) {
+    public record CreatePostRequest(String kind, String title, String body, List<String> options, LocalDateTime closesAt,
+                                    LocalDateTime eventAt, String eventPlace) {
     }
 
     public record VoteRequest(Long optionId) {
+    }
+
+    public record ComingRequest(Boolean coming) {
+    }
+
+    /**
+     * approveEveryPost: posts and polls of members wait for the Society Admin. residentPolls: members may start polls
+     * (the Society Admin always can).
+     */
+    public record BoardSettings(@NotNull Boolean approveEveryPost, @NotNull Boolean residentPolls) {
     }
 
     public record CommentRequest(String body) {
@@ -35,7 +49,9 @@ public final class CommunityDtos {
     public record PostResponse(String postId, String kind, String title, String body, String authorName,
                                String authorUnitLabel, String status, String moderationNote, boolean pinned,
                                LocalDateTime createdAt, LocalDateTime pollClosesAt, boolean pollOpen,
-                               List<OptionResponse> options, int totalVotes, Long myOptionId, int commentCount,
+                               List<OptionResponse> options, int totalVotes, Long myOptionId,
+                               LocalDateTime eventAt, String eventPlace, int coming, boolean iCome, boolean eventOpen,
+                               int commentCount,
                                boolean mine, boolean canDelete, boolean canPin, boolean canModerate) {
     }
 

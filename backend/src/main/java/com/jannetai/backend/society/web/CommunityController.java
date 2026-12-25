@@ -1,6 +1,8 @@
 package com.jannetai.backend.society.web;
 
 import com.jannetai.backend.society.community.CommunityService;
+import com.jannetai.backend.society.community.dto.CommunityDtos.BoardSettings;
+import com.jannetai.backend.society.community.dto.CommunityDtos.ComingRequest;
 import com.jannetai.backend.society.community.dto.CommunityDtos.CommentRequest;
 import com.jannetai.backend.society.community.dto.CommunityDtos.CommentResponse;
 import com.jannetai.backend.society.community.dto.CommunityDtos.CreatePostRequest;
@@ -12,11 +14,13 @@ import com.jannetai.backend.society.community.dto.CommunityDtos.ReviewResponse;
 import com.jannetai.backend.society.community.dto.CommunityDtos.VoteRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -37,19 +41,18 @@ public class CommunityController {
         this.communityService = communityService;
     }
 
-    @Operation(summary = "The board: pinned first, then newest (kind=POST|POLL|NOTICE, page from 0, 30 a page)")
+    @Operation(summary = "The board: pinned first, then newest (kind=POST|POLL|NOTICE|EVENT, page from 0, 30 a page)")
     @GetMapping("/posts")
     public List<PostResponse> feed(@RequestParam(required = false) String kind,
                                    @RequestParam(required = false) Integer page) {
         return communityService.feed(kind, page);
     }
 
-    @Operation(summary = "Post a notice (Society Admin), a post or a poll")
+    @Operation(summary = "Post a notice or an event (Society Admin), a post or a poll")
     @PostMapping("/posts")
     @ResponseStatus(HttpStatus.CREATED)
     public PostResponse create(@RequestBody CreatePostRequest request) {
-        return communityService.create(request.kind(), request.title(), request.body(), request.options(),
-                request.closesAt());
+        return communityService.create(request);
     }
 
     @GetMapping("/posts/{postId}")
@@ -68,6 +71,12 @@ public class CommunityController {
     @PostMapping("/posts/{postId}/vote")
     public PostResponse vote(@PathVariable String postId, @RequestBody VoteRequest request) {
         return communityService.vote(postId, request.optionId());
+    }
+
+    @Operation(summary = "I will come to an event (coming=false takes it back)")
+    @PostMapping("/posts/{postId}/coming")
+    public PostResponse coming(@PathVariable String postId, @RequestBody(required = false) ComingRequest request) {
+        return communityService.coming(postId, request == null ? null : request.coming());
     }
 
     @PostMapping("/posts/{postId}/comments")
@@ -101,7 +110,18 @@ public class CommunityController {
         return communityService.moderateComment(commentId, request.action());
     }
 
-    @Operation(summary = "Society Admin: posts and comments held by the check")
+    @GetMapping("/settings")
+    public BoardSettings settings() {
+        return communityService.settings();
+    }
+
+    @Operation(summary = "Society Admin: approve every post first, polls by residents")
+    @PutMapping("/settings")
+    public BoardSettings changeSettings(@Valid @RequestBody BoardSettings request) {
+        return communityService.changeSettings(request);
+    }
+
+    @Operation(summary = "Society Admin: posts and comments that wait for approval")
     @GetMapping("/review")
     public ReviewResponse review() {
         return communityService.review();
