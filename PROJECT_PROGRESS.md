@@ -373,3 +373,19 @@ Patch: `akash-photo-relevance.patch` (one patch, applied by Akash). Problem: any
 - `scripts/test-local.sh all` runs the backend, AI and Flutter checks with one command, now also the
   society database tests.
 - No database change and no API change.
+
+## Round 4, batch 4: society admin side (from 25 Dec 2026)
+
+Rules confirmed by Akash: a unit is not deleted while somebody lives in it; proof is a rent agreement
+or electricity bill (no Aadhaar) and is deleted after the decision; a staff invitation works once, for
+48 hours, for one mobile number; residents' posts are shown at once unless the Society Admin turns on
+approval of every post.
+
+- [x] Part 1, Community Structure: society home regrouped under "Manage Community Structure"; units
+  table with block filter, search, residents per unit, edit and delete of units and blocks; CSV file
+  upload on the website. New: `PUT` and `DELETE` for `/society/blocks/{id}` and `/society/units/{id}`.
+  No database change.
+- [ ] Part 2, Resident Access: proof and checks before approval.
+- [ ] Part 3, Facility Staff: invitation links.
+- [ ] Part 4, Staff Categories: add and edit.
+- [ ] Part 5, Community Board: Notice, Poll and Event tabs, approval of every post.

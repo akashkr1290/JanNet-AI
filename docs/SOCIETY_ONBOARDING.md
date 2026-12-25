@@ -35,8 +35,20 @@ the flat owner) approves them. Builds on [SOCIETY_FOUNDATION.md](SOCIETY_FOUNDAT
 - At most 2000 flats per generator call and 5000 lines per CSV.
 - A label that already exists is skipped, not duplicated, so running the same
   generator twice is safe.
-- CSV errors are reported per line; the good lines are still added.
+- With any error in a CSV nothing is saved; every faulty line is listed so it can be corrected.
+- On the website the CSV can also be chosen or dropped as a file; in the Android app it is pasted.
 - Demo lists for testing: `database/society-demo/` (96 flats in two towers, 40 villas).
+
+## Changing and deleting
+
+- **Unit:** number, block, type and floor can be changed. A new number is also shown for its members,
+  vehicles, daily help, active guest codes and complaints. The gate register keeps the number it was
+  written with.
+- **Delete a unit:** refused (409) while somebody lives there or a join request is open. Its vehicle
+  list and daily help links are removed and its active guest codes stop working. Old complaints and
+  visitor records are kept.
+- **Delete a block:** refused (409) while it has units.
+- Every change and deletion is written to the society's audit log.
 
 ## Who sees which tabs (society home)
 
@@ -62,7 +74,11 @@ Calls under `/api/v1/society/**` need the **society token** from
 | `POST /api/v1/societies/memberships/{id}/cancel` | Requester | Cancel own PENDING request |
 | `GET /api/v1/society/blocks` | Any member of the society | Blocks with flat counts |
 | `POST /api/v1/society/blocks` | Society Admin | `{"name", "kind": TOWER/PHASE/LANE/OTHER}` |
-| `GET /api/v1/society/units?blockId=&q=` | Any member of the society | Units (at most 1000) |
+| `PUT /api/v1/society/blocks/{id}` | Society Admin | `{"name", "kind"}` |
+| `DELETE /api/v1/society/blocks/{id}` | Society Admin | Only an empty block |
+| `GET /api/v1/society/units?blockId=&q=` | Any member of the society | Units (at most 1000); `blockId=none` for units without a block; `residents` and `waiting` only for the Society Admin |
+| `PUT /api/v1/society/units/{id}` | Society Admin | `{"label", "blockId", "unitType", "floor"}`, all replaced |
+| `DELETE /api/v1/society/units/{id}` | Society Admin | Only a unit without residents and open requests |
 | `POST /api/v1/society/units` | Society Admin | One unit |
 | `POST /api/v1/society/units/generate` | Society Admin | FLOORS or SERIES generator |
 | `POST /api/v1/society/units/import` | Society Admin | `{"csv": "..."}` |
