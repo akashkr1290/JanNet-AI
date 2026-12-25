@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'jan_tokens.dart';
 
-/// The JanNet AI Material 3 theme. Every Material component (buttons, inputs,
+/// The NagrikConnect Material 3 theme. Every Material component (buttons, inputs,
 /// cards, navigation, dialogs, sheets, chips, snack bars, tabs, switches)
 /// takes its look from here, so screens stay consistent without per-screen
 /// styling.
@@ -13,44 +13,47 @@ import 'jan_tokens.dart';
 class JanTheme {
   JanTheme._();
 
-  static ThemeData light({bool highContrast = false}) {
-    final primary = highContrast ? const Color(0xFF064E4A) : JanColors.primary;
-    final ink = highContrast ? const Color(0xFF0B1320) : JanColors.ink;
-    final muted = highContrast ? const Color(0xFF2E3B4C) : JanColors.muted;
-    final border = highContrast ? const Color(0xFF4A5B70) : JanColors.border;
-    final focus = highContrast ? const Color(0xFF0B1320) : JanColors.primary;
+  /// The theme of the palette in use ([JanColors.palette]).
+  static ThemeData current({bool highContrast = false}) {
+    final dark = JanColors.isDark;
+    final primary = !highContrast ? JanColors.primary : (dark ? const Color(0xFF7DF0E3) : const Color(0xFF08318C));
+    final ink = !highContrast ? JanColors.ink : (dark ? JanColors.white : const Color(0xFF040C20));
+    final muted = !highContrast ? JanColors.muted : (dark ? const Color(0xFFDCEBEA) : const Color(0xFF26385F));
+    final border = !highContrast ? JanColors.border : (dark ? const Color(0xFF9DB8B7) : const Color(0xFF475A82));
+    final focus = highContrast ? ink : JanColors.primary;
+    final shade = JanColors.shade.withValues(alpha: 0.5);
 
     final scheme = ColorScheme(
-      brightness: Brightness.light,
+      brightness: JanColors.palette.brightness,
       primary: primary,
-      onPrimary: JanColors.white,
+      onPrimary: JanColors.onPrimary,
       primaryContainer: JanColors.primaryLight,
-      onPrimaryContainer: const Color(0xFF06403D),
+      onPrimaryContainer: JanColors.navy,
       secondary: JanColors.teal,
-      onSecondary: JanColors.white,
+      onSecondary: JanColors.onPrimary,
       secondaryContainer: JanColors.tealLight,
-      onSecondaryContainer: const Color(0xFF0B3B38),
+      onSecondaryContainer: JanColors.navy,
       tertiary: JanColors.amber,
-      onTertiary: JanColors.navy,
+      onTertiary: const Color(0xFF0B1B3F),
       tertiaryContainer: JanColors.amberLight,
-      onTertiaryContainer: const Color(0xFF5A3A06),
+      onTertiaryContainer: JanColors.amberDark,
       error: JanColors.error,
-      onError: JanColors.white,
+      onError: JanColors.onPrimary,
       errorContainer: JanColors.errorLight,
-      onErrorContainer: const Color(0xFF5F1410),
+      onErrorContainer: JanColors.error,
       surface: JanColors.surface,
       onSurface: ink,
       onSurfaceVariant: muted,
-      surfaceContainerLowest: JanColors.white,
+      surfaceContainerLowest: JanColors.card,
       surfaceContainerLow: JanColors.surfaceAlt,
       surfaceContainer: JanColors.background,
       surfaceContainerHigh: JanColors.inset,
       surfaceContainerHighest: JanColors.divider,
       outline: border,
       outlineVariant: JanColors.divider,
-      inverseSurface: JanColors.navy,
+      inverseSurface: JanColors.contrast,
       onInverseSurface: JanColors.white,
-      inversePrimary: JanColors.electricGlow,
+      inversePrimary: JanColors.glow,
       shadow: Colors.black,
       scrim: Colors.black,
       surfaceTint: Colors.transparent,
@@ -86,7 +89,7 @@ class JanTheme {
       visualDensity: VisualDensity.standard,
       splashFactory: InkRipple.splashFactory, // InkSparkle needs shader support not guaranteed on web
       iconTheme: IconThemeData(color: highContrast ? ink : JanColors.navy, size: 24),
-      dividerTheme: const DividerThemeData(color: JanColors.divider, thickness: 1, space: 24),
+      dividerTheme: DividerThemeData(color: JanColors.divider, thickness: 1, space: 24),
       appBarTheme: AppBarThemeData(
         backgroundColor: JanColors.background,
         foregroundColor: JanColors.navy,
@@ -97,8 +100,8 @@ class JanTheme {
         titleSpacing: 16,
         toolbarHeight: 64,
         titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: JanColors.navy, letterSpacing: -0.2),
-        iconTheme: const IconThemeData(color: JanColors.navy),
-        actionsIconTheme: const IconThemeData(color: JanColors.navy),
+        iconTheme: IconThemeData(color: JanColors.navy),
+        actionsIconTheme: IconThemeData(color: JanColors.navy),
       ),
       // Raised soft surface: a shade lighter than the page with a soft shade
       // below and a light top edge (Card cannot draw the two-sided JanCard
@@ -106,26 +109,26 @@ class JanTheme {
       cardTheme: CardThemeData(
         color: JanColors.surface,
         surfaceTintColor: Colors.transparent,
-        shadowColor: const Color(0x80A6B0C0),
+        shadowColor: shade,
         elevation: 3,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: JanRadius.lgAll,
-          side: BorderSide(color: highContrast ? border : const Color(0xB3FFFFFF)),
+          side: BorderSide(color: highContrast ? border : JanColors.rim),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: primary,
-          foregroundColor: JanColors.white,
-          disabledBackgroundColor: const Color(0xFFB7C6C4),
-          disabledForegroundColor: JanColors.white,
+          foregroundColor: JanColors.onPrimary,
+          disabledBackgroundColor: JanColors.divider,
+          disabledForegroundColor: JanColors.muted,
           minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18))),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.1),
           elevation: 4,
-          shadowColor: const Color(0x800A7570),
+          shadowColor: JanColors.primary.withValues(alpha: 0.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -134,7 +137,7 @@ class JanTheme {
           foregroundColor: primary,
           minimumSize: const Size(64, 50),
           elevation: 3,
-          shadowColor: const Color(0x80A6B0C0),
+          shadowColor: shade,
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18))),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
@@ -165,7 +168,7 @@ class JanTheme {
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
-        foregroundColor: JanColors.white,
+        foregroundColor: JanColors.onPrimary,
         elevation: 4,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
       ),
@@ -185,7 +188,7 @@ class JanTheme {
         floatingLabelStyle: TextStyle(color: primary, fontWeight: FontWeight.w600),
         hintStyle: TextStyle(color: muted.withValues(alpha: 0.85), fontSize: 15),
         helperStyle: TextStyle(color: muted, fontSize: 12.5),
-        errorStyle: const TextStyle(color: JanColors.amberDark, fontSize: 12.5, fontWeight: FontWeight.w600),
+        errorStyle: TextStyle(color: JanColors.amberDark, fontSize: 12.5, fontWeight: FontWeight.w600),
         prefixIconColor: muted,
         suffixIconColor: muted,
         counterStyle: TextStyle(color: muted, fontSize: 12),
@@ -220,7 +223,7 @@ class JanTheme {
         backgroundColor: JanColors.surface,
         selectedColor: JanColors.primaryLight,
         disabledColor: JanColors.surfaceAlt,
-        side: BorderSide(color: highContrast ? border : const Color(0xFFD9DDE3)),
+        side: BorderSide(color: highContrast ? border : JanColors.divider),
         shape: const RoundedRectangleBorder(borderRadius: JanRadius.smAll),
         labelStyle: TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w600),
         secondaryLabelStyle: TextStyle(color: primary, fontSize: 13, fontWeight: FontWeight.w700),
@@ -235,17 +238,17 @@ class JanTheme {
         titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: JanColors.navy),
         contentTextStyle: TextStyle(fontSize: 15, height: 1.45, color: ink),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: JanColors.surface,
         surfaceTintColor: Colors.transparent,
         showDragHandle: true,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(JanRadius.xl))),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(JanRadius.xl))),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: JanColors.navy,
+        backgroundColor: JanColors.contrast,
         contentTextStyle: const TextStyle(color: JanColors.white, fontSize: 14.5),
-        actionTextColor: JanColors.electricGlow,
+        actionTextColor: JanColors.glow,
         shape: const RoundedRectangleBorder(borderRadius: JanRadius.mdAll),
       ),
       listTileTheme: ListTileThemeData(
@@ -258,7 +261,7 @@ class JanTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected) ? JanColors.white : muted),
+            (states) => states.contains(WidgetState.selected) ? JanColors.onPrimary : muted),
         trackColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected) ? JanColors.teal : JanColors.divider),
         trackOutlineColor: WidgetStateProperty.resolveWith(
@@ -270,18 +273,18 @@ class JanTheme {
         side: BorderSide(color: border, width: 1.6),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(5))),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
+      progressIndicatorTheme: ProgressIndicatorThemeData(
         color: JanColors.primary,
         linearTrackColor: JanColors.divider,
         circularTrackColor: Colors.transparent,
       ),
-      tooltipTheme: const TooltipThemeData(
-        decoration: BoxDecoration(color: JanColors.navy, borderRadius: JanRadius.smAll),
-        textStyle: TextStyle(color: JanColors.white, fontSize: 12.5),
+      tooltipTheme: TooltipThemeData(
+        decoration: BoxDecoration(color: JanColors.contrast, borderRadius: JanRadius.smAll),
+        textStyle: const TextStyle(color: JanColors.white, fontSize: 12.5),
       ),
       dropdownMenuTheme: DropdownMenuThemeData(
         menuStyle: MenuStyle(
-          backgroundColor: const WidgetStatePropertyAll(JanColors.surface),
+          backgroundColor: WidgetStatePropertyAll(JanColors.surface),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: JanRadius.mdAll)),
         ),

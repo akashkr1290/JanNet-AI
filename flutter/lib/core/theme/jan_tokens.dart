@@ -1,66 +1,321 @@
 import 'package:flutter/material.dart';
 
-/// JanNet AI design tokens - the single source of truth for colour, spacing,
-/// radius, elevation and breakpoints. Palette: the approved "Teal soft liquid"
-/// Figma design (soft grey page #E8EAEE, raised surfaces, teal accent,
-/// liquid-glass bars).
+/// NagrikConnect design tokens - the single source of truth for colour,
+/// spacing, radius, elevation and breakpoints. Two palettes, approved by the
+/// team on 25 Dec 2026: light = light blue, dark = green.
 ///
-/// Accessibility: bright teal (#0EA5A0) fails WCAG AA for small text
-/// (2.5:1 on the page), so it is decoration only. Text-bearing teal uses
-/// [primary] #0A7570 - every pair noted below was measured at >= 4.5:1.
+/// Accessibility: every text colour was measured against the page and all
+/// surfaces of its own palette, on its own tint, and [JanPalette.onPrimary]
+/// on every strong colour. All pairs are at least 4.5:1 (WCAG AA).
+@immutable
+class JanPalette {
+  final Brightness brightness;
+
+  /// Buttons, links, selected state.
+  final Color primary;
+
+  /// Text and icons on [primary], [teal], [error], [amberDark] and [orangeDark].
+  final Color onPrimary;
+
+  /// Quiet tint behind primary text and icons.
+  final Color primaryLight;
+
+  /// Darker end of the primary button gradient.
+  final Color primaryDeep;
+
+  /// Decoration only, never text.
+  final Color sky;
+
+  /// Bright brand colour. Decoration only, never text.
+  final Color brand;
+
+  /// Glows and small accents on [contrast]. Never text on the page.
+  final Color glow;
+
+  /// Marigold accent (logo, landing page).
+  final Color hot;
+
+  /// Panels that stay dark in both themes; they carry [white] text.
+  final Color contrast;
+
+  /// Darker end of a [contrast] gradient.
+  final Color contrastDeep;
+
+  /// Secondary text on [contrast].
+  final Color onContrastSoft;
+
+  /// Done: resolved, approved, completed. A clear green, apart from the action colour.
+  final Color teal;
+  final Color tealLight;
+
+  /// Decoration, with dark text on it.
+  final Color amber;
+
+  /// Waiting and warnings, as text.
+  final Color amberDark;
+  final Color amberLight;
+
+  /// Field error outline.
+  final Color orange;
+
+  /// Escalated, as text.
+  final Color orangeDark;
+  final Color orangeLight;
+  final Color error;
+  final Color errorLight;
+
+  /// The page.
+  final Color background;
+
+  /// Raised surfaces: cards, dialogs, sheets.
+  final Color surface;
+
+  /// The brightest surface: photo tiles, option rows, map buttons.
+  final Color card;
+  final Color surfaceAlt;
+
+  /// Pressed-in fields.
+  final Color inset;
+
+  /// Frosted glass; always used with an alpha.
+  final Color glass;
+
+  /// Rim of glass; always used with an alpha.
+  final Color glassEdge;
+
+  /// Thin light edge of raised cards.
+  final Color rim;
+
+  /// Light from the top left on raised surfaces.
+  final Color neuLight;
+
+  /// Shade to the bottom right of raised surfaces.
+  final Color neuDark;
+
+  /// Shadow colour; always used with an alpha.
+  final Color shade;
+
+  /// Soft wash behind banners and the landing hero.
+  final Color washTop;
+  final Color washEnd;
+
+  /// Headings and strong icons.
+  final Color navy;
+
+  /// Body text.
+  final Color ink;
+  final Color slate;
+
+  /// Secondary text.
+  final Color muted;
+  final Color border;
+  final Color divider;
+  final Color skeleton;
+
+  const JanPalette({
+    required this.brightness,
+    required this.primary,
+    required this.onPrimary,
+    required this.primaryLight,
+    required this.primaryDeep,
+    required this.sky,
+    required this.brand,
+    required this.glow,
+    required this.hot,
+    required this.contrast,
+    required this.contrastDeep,
+    required this.onContrastSoft,
+    required this.teal,
+    required this.tealLight,
+    required this.amber,
+    required this.amberDark,
+    required this.amberLight,
+    required this.orange,
+    required this.orangeDark,
+    required this.orangeLight,
+    required this.error,
+    required this.errorLight,
+    required this.background,
+    required this.surface,
+    required this.card,
+    required this.surfaceAlt,
+    required this.inset,
+    required this.glass,
+    required this.glassEdge,
+    required this.rim,
+    required this.neuLight,
+    required this.neuDark,
+    required this.shade,
+    required this.washTop,
+    required this.washEnd,
+    required this.navy,
+    required this.ink,
+    required this.slate,
+    required this.muted,
+    required this.border,
+    required this.divider,
+    required this.skeleton,
+  });
+
+  bool get isDark => brightness == Brightness.dark;
+
+  static const JanPalette light = JanPalette(
+    brightness: Brightness.light,
+    primary: Color(0xFF0F4FD8),
+    onPrimary: Color(0xFFFFFFFF),
+    primaryLight: Color(0xFFD6E5FF),
+    primaryDeep: Color(0xFF0A3FAE),
+    sky: Color(0xFF5C9FFF),
+    brand: Color(0xFF2F7BFF),
+    glow: Color(0xFF9CC5FF),
+    hot: Color(0xFFFFA81F),
+    contrast: Color(0xFF0A2A7A),
+    contrastDeep: Color(0xFF071D5A),
+    onContrastSoft: Color(0xFFD6E5FF),
+    teal: Color(0xFF17693F),
+    tealLight: Color(0xFFD9F2E4),
+    amber: Color(0xFFFFA81F),
+    amberDark: Color(0xFF825207),
+    amberLight: Color(0xFFFFF0D6),
+    orange: Color(0xFFE07B24),
+    orangeDark: Color(0xFF96490A),
+    orangeLight: Color(0xFFFCE9D8),
+    error: Color(0xFFB3261E),
+    errorLight: Color(0xFFFCE8E6),
+    background: Color(0xFFEAF1FF),
+    surface: Color(0xFFF8FBFF),
+    card: Color(0xFFFFFFFF),
+    surfaceAlt: Color(0xFFF0F5FF),
+    inset: Color(0xFFDCE7FB),
+    glass: Color(0xFFFFFFFF),
+    glassEdge: Color(0xFFFFFFFF),
+    rim: Color(0x99FFFFFF),
+    neuLight: Color(0xF2FFFFFF),
+    neuDark: Color(0x8C9DB3DB),
+    shade: Color(0xFF9DB3DB),
+    washTop: Color(0xFFD6E5FF),
+    washEnd: Color(0xFFE3EDFF),
+    navy: Color(0xFF0B1B3F),
+    ink: Color(0xFF0B1B3F),
+    slate: Color(0xFF33466F),
+    muted: Color(0xFF475A82),
+    border: Color(0xFFC3D3F0),
+    divider: Color(0xFFD3DFF5),
+    skeleton: Color(0xFFD5E1F7),
+  );
+
+  static const JanPalette dark = JanPalette(
+    brightness: Brightness.dark,
+    primary: Color(0xFF2FD6C4),
+    onPrimary: Color(0xFF04211F),
+    primaryLight: Color(0xFF12403F),
+    primaryDeep: Color(0xFF1FAE9F),
+    sky: Color(0xFF2FD6C4),
+    brand: Color(0xFF2FD6C4),
+    glow: Color(0xFF7FE9DD),
+    hot: Color(0xFFFFB23E),
+    contrast: Color(0xFF0B3F3B),
+    contrastDeep: Color(0xFF082E2B),
+    onContrastSoft: Color(0xFFCDEBE7),
+    teal: Color(0xFF8FE08A),
+    tealLight: Color(0xFF1B3B26),
+    amber: Color(0xFFFFB23E),
+    amberDark: Color(0xFFFFC56B),
+    amberLight: Color(0xFF3D2E10),
+    orange: Color(0xFFFFA05A),
+    orangeDark: Color(0xFFFFB07A),
+    orangeLight: Color(0xFF44291A),
+    error: Color(0xFFFF9E96),
+    errorLight: Color(0xFF472422),
+    background: Color(0xFF0D1B20),
+    surface: Color(0xFF15282E),
+    card: Color(0xFF1A3037),
+    surfaceAlt: Color(0xFF12262B),
+    inset: Color(0xFF0A1519),
+    glass: Color(0xFF1D363D),
+    glassEdge: Color(0xFF4C6F76),
+    rim: Color(0x1FFFFFFF),
+    neuLight: Color(0x0DFFFFFF),
+    neuDark: Color(0x73000000),
+    shade: Color(0xFF000000),
+    washTop: Color(0xFF12363A),
+    washEnd: Color(0xFF102A30),
+    navy: Color(0xFFF2FBFA),
+    ink: Color(0xFFF2FBFA),
+    slate: Color(0xFFD0E2E1),
+    muted: Color(0xFFA9C2C1),
+    border: Color(0xFF35525A),
+    divider: Color(0xFF2A434A),
+    skeleton: Color(0xFF1E353B),
+  );
+}
+
+/// The colours of the palette in use. Widgets read them while building;
+/// main.dart redraws every screen when [JanColors.use] changes the palette.
 ///
-/// These are plain constants (not a ThemeExtension) so every widget renders
-/// correctly even without the JanNet theme installed - e.g. in widget tests
-/// that pump a bare MaterialApp.
+/// They are not constants, so an expression that uses them cannot be `const`.
+/// Without the app around it (widget tests) the light palette is used.
 class JanColors {
   JanColors._();
 
-  // Brand - "Teal soft liquid" (approved Figma, Dec 2026).
-  // Text-bearing teal is #0A7570: 5.54:1 with white text, 4.60:1 on the grey
-  // page and 4.95:1 on raised surfaces. The brighter teals are decoration
-  // only (glows, blobs, icon tints) and never carry text.
-  static const Color sky = Color(0xFF2CC5BE); // decorative highlight
-  static const Color primary = Color(0xFF0A7570); // buttons, links, selected state
-  static const Color primaryLight = Color(0xFFD2F1EE);
-  static const Color navy = Color(0xFF33363B); // headings and dark surfaces (12.1:1 with white)
-  static const Color navyDeep = Color(0xFF24272B);
-  static const Color electricGlow = Color(0xFF7FDCD6); // glows and highlights only, never text
-  static const Color tealBrand = Color(0xFF0EA5A0); // bright brand teal (decorative)
-  // "Done" colour. Across the app `teal` has always meant resolved /
-  // approved / completed (and `primary` meant action), so it is a clear
-  // green here to stay apart from the teal brand: 6.08:1 with white,
-  // 5.23:1 on [tealLight], 5.05:1 on the page.
-  static const Color teal = Color(0xFF1B7046);
-  static const Color tealLight = Color(0xFFDDF3E7);
-  static const Color amber = Color(0xFFF3A83F); // use dark text on it
-  static const Color amberDark = Color(0xFF8A5A0B); // amber-family text (4.91:1 on the page)
-  static const Color amberLight = Color(0xFFFDF1DF);
-  static const Color orange = Color(0xFFE07B24);
+  static JanPalette _palette = JanPalette.light;
+  static JanPalette get palette => _palette;
+  static void use(JanPalette palette) => _palette = palette;
 
-  // Neutrals - soft grey "neumorphic" page with raised and inset surfaces.
+  static bool get isDark => _palette.isDark;
+
+  /// Always white: on [contrast] panels, photos and maps.
   static const Color white = Color(0xFFFFFFFF);
-  static const Color background = Color(0xFFE8EAEE); // page
-  static const Color surface = Color(0xFFF1F2F5); // raised Material surfaces (cards, dialogs, sheets)
-  static const Color surfaceAlt = Color(0xFFEEF0F3);
-  static const Color inset = Color(0xFFE1E4E9); // pressed-in fields
-  static const Color neuLight = Color(0xF2FFFFFF); // top-left light of raised surfaces
-  static const Color neuDark = Color(0x8CA6B0C0); // bottom-right shade of raised surfaces
-  static const Color ink = Color(0xFF33363B); // body text (10.1:1 on the page)
-  static const Color slate = Color(0xFF45484D);
-  static const Color muted = Color(0xFF5F656E); // secondary text (4.88:1 on the page, 5.25:1 on surfaces)
-  static const Color border = Color(0xFFD3D7DE);
-  static const Color divider = Color(0xFFDADDE3);
-  static const Color skeleton = Color(0xFFDDE0E5);
 
-  // Semantic
-  static const Color success = teal;
-  static const Color successLight = tealLight;
-  static const Color warning = amberDark;
-  static const Color warningLight = amberLight;
-  static const Color error = Color(0xFFB3261E);
-  static const Color errorLight = Color(0xFFFBE9E7);
-  static const Color info = primary;
-  static const Color infoLight = primaryLight;
+  static Color get primary => _palette.primary;
+  static Color get onPrimary => _palette.onPrimary;
+  static Color get primaryLight => _palette.primaryLight;
+  static Color get primaryDeep => _palette.primaryDeep;
+  static Color get sky => _palette.sky;
+  static Color get brand => _palette.brand;
+  static Color get glow => _palette.glow;
+  static Color get hot => _palette.hot;
+  static Color get contrast => _palette.contrast;
+  static Color get contrastDeep => _palette.contrastDeep;
+  static Color get onContrastSoft => _palette.onContrastSoft;
+  static Color get teal => _palette.teal;
+  static Color get tealLight => _palette.tealLight;
+  static Color get amber => _palette.amber;
+  static Color get amberDark => _palette.amberDark;
+  static Color get amberLight => _palette.amberLight;
+  static Color get orange => _palette.orange;
+  static Color get orangeDark => _palette.orangeDark;
+  static Color get orangeLight => _palette.orangeLight;
+  static Color get error => _palette.error;
+  static Color get errorLight => _palette.errorLight;
+  static Color get background => _palette.background;
+  static Color get surface => _palette.surface;
+  static Color get card => _palette.card;
+  static Color get surfaceAlt => _palette.surfaceAlt;
+  static Color get inset => _palette.inset;
+  static Color get glass => _palette.glass;
+  static Color get glassEdge => _palette.glassEdge;
+  static Color get rim => _palette.rim;
+  static Color get neuLight => _palette.neuLight;
+  static Color get neuDark => _palette.neuDark;
+  static Color get shade => _palette.shade;
+  static Color get washTop => _palette.washTop;
+  static Color get washEnd => _palette.washEnd;
+  static Color get navy => _palette.navy;
+  static Color get ink => _palette.ink;
+  static Color get slate => _palette.slate;
+  static Color get muted => _palette.muted;
+  static Color get border => _palette.border;
+  static Color get divider => _palette.divider;
+  static Color get skeleton => _palette.skeleton;
+
+  // Meanings
+  static Color get success => teal;
+  static Color get successLight => tealLight;
+  static Color get warning => amberDark;
+  static Color get warningLight => amberLight;
+  static Color get info => primary;
+  static Color get infoLight => primaryLight;
 }
 
 /// 4-point spacing scale.
@@ -92,29 +347,29 @@ class JanRadius {
 class JanShadows {
   JanShadows._();
 
-  /// Soft "neumorphic" lift: light from the top left, shade to the bottom
-  /// right. Looks best on surfaces the colour of the page.
-  static const List<BoxShadow> card = [
-    BoxShadow(color: JanColors.neuLight, blurRadius: 14, offset: Offset(-6, -6)),
-    BoxShadow(color: JanColors.neuDark, blurRadius: 14, offset: Offset(6, 6)),
-  ];
+  /// Soft lift: light from the top left, shade to the bottom right. Looks best
+  /// on surfaces close to the colour of the page.
+  static List<BoxShadow> get card => [
+        BoxShadow(color: JanColors.neuLight, blurRadius: 14, offset: const Offset(-6, -6)),
+        BoxShadow(color: JanColors.neuDark, blurRadius: 14, offset: const Offset(6, 6)),
+      ];
 
-  static const List<BoxShadow> raised = [
-    BoxShadow(color: JanColors.neuLight, blurRadius: 20, offset: Offset(-8, -8)),
-    BoxShadow(color: Color(0x99A6B0C0), blurRadius: 22, offset: Offset(8, 10)),
-  ];
+  static List<BoxShadow> get raised => [
+        BoxShadow(color: JanColors.neuLight, blurRadius: 20, offset: const Offset(-8, -8)),
+        BoxShadow(color: JanColors.shade.withValues(alpha: 0.55), blurRadius: 22, offset: const Offset(8, 10)),
+      ];
 
-  /// Teal glow under primary call-to-action buttons.
-  static const List<BoxShadow> primaryGlow = [
-    BoxShadow(color: Color(0x590A7570), blurRadius: 18, offset: Offset(0, 8)),
-  ];
+  /// Glow under primary call-to-action buttons.
+  static List<BoxShadow> get primaryGlow => [
+        BoxShadow(color: JanColors.primary.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8)),
+      ];
 
   /// Lifted card on hover / selection.
-  static const List<BoxShadow> lifted = [
-    BoxShadow(color: JanColors.neuLight, blurRadius: 22, offset: Offset(-8, -8)),
-    BoxShadow(color: Color(0x80A6B0C0), blurRadius: 26, offset: Offset(10, 12)),
-    BoxShadow(color: Color(0x260EA5A0), blurRadius: 30, offset: Offset(0, 10)),
-  ];
+  static List<BoxShadow> get lifted => [
+        BoxShadow(color: JanColors.neuLight, blurRadius: 22, offset: const Offset(-8, -8)),
+        BoxShadow(color: JanColors.shade.withValues(alpha: 0.5), blurRadius: 26, offset: const Offset(10, 12)),
+        BoxShadow(color: JanColors.brand.withValues(alpha: 0.15), blurRadius: 30, offset: const Offset(0, 10)),
+      ];
 }
 
 /// Layout breakpoints (logical pixels).
@@ -137,27 +392,28 @@ class JanBreakpoints {
   static bool isAtLeastMedium(BuildContext context) => MediaQuery.sizeOf(context).width >= medium;
 }
 
-/// Gradients are used sparingly: the selected highlight, the primary hero
-/// button and a soft wash behind the landing hero. Never behind body text.
+/// Gradients are used sparingly: the primary hero button, dark panels and a
+/// soft wash behind the landing hero. Never behind body text.
 class JanGradients {
   JanGradients._();
 
-  /// Primary teal - white text stays above 4.5:1 across the whole gradient.
-  static const LinearGradient electric = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF0B827C), Color(0xFF0A6B66)],
-  );
+  /// Primary button; [JanColors.onPrimary] text stays readable across it.
+  static LinearGradient get electric => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [JanColors.primary, JanColors.primaryDeep],
+      );
 
-  static const LinearGradient navy = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [JanColors.navyDeep, JanColors.navy],
-  );
+  /// Dark panel in both themes, with white text.
+  static LinearGradient get contrast => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [JanColors.contrastDeep, JanColors.contrast],
+      );
 
-  static const LinearGradient heroWash = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0xFFD9F1EE), Color(0xFFE4ECEE), JanColors.background],
-  );
+  static LinearGradient get heroWash => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [JanColors.washTop, JanColors.washEnd, JanColors.background],
+      );
 }
