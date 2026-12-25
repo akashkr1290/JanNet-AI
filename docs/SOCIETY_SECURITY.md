@@ -33,6 +33,7 @@ isolation) and docs/ORACLE_CLOUD.md (the server).
 | Daily help removed from every flat | Name and number stay (for attendance history), the gate code is freed | |
 | Number plate photos | Never stored | |
 | Proof of the flat (join requests) | Until the request is decided, at most 30 days | `ProofSweepJob`, and at once with the decision |
+| Staff invitations (mobile number, role) | 30 days after the 48 hours end; the code only as a SHA-256 hash | `InvitationSweepJob` |
 
 Residents never see a visitor's mobile number or another flat's daily help
 flats. Workers' positions are visible only to the maintenance team and the
