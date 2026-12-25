@@ -63,7 +63,12 @@ case "${1:-}" in
       { flutter analyze --no-fatal-infos > /tmp/analyze.txt 2>&1; echo "analyze: $(grep -c " error •" /tmp/analyze.txt) errors, $(grep -c " warning •" /tmp/analyze.txt) warnings, $(grep -c " info •" /tmp/analyze.txt) infos"; grep " error •\| warning •" /tmp/analyze.txt; } ;
       flutter test --reporter expanded > /tmp/test.txt 2>&1; tail -3 /tmp/test.txt; grep -B2 -A25 "\[E\]\|Error:" /tmp/test.txt | head -60' ;;
   ai)
-    docker build -q -f "$ROOT/docker/Dockerfile.ai-service" -t jn-ai "$ROOT" >/dev/null
+    # pip downloads several hundred MB: a slow connection can break it, so try again (finished layers are kept)
+    for try in 1 2 3; do
+      docker build -q -f "$ROOT/docker/Dockerfile.ai-service" -t jn-ai "$ROOT" >/dev/null && break
+      [ "$try" = 3 ] && { echo "ai image not built, see the error above"; exit 1; }
+      echo "download broke off, trying again ($try of 2)"
+    done
     docker run --rm -u 0 -e YOLO_CONFIG_DIR=/tmp -v "$ROOT/ai-service/tests":/app/tests:ro \
       -v "$ROOT/ai-service/scripts":/app/scripts:ro jn-ai sh -c 'cd /app && python -m pytest -q -p no:cacheprovider tests 2>&1 | tail -3' ;;
   *) echo "usage: $0 all|backend|pub|flutter|ai"; exit 2 ;;
