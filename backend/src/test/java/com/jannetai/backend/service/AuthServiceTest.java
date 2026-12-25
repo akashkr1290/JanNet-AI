@@ -65,6 +65,7 @@ class AuthServiceTest {
     @Mock private JwtService jwtService;
     @Mock private RefreshTokenService refreshTokenService;
     @Mock private AuditService auditService;
+    @Mock private com.jannetai.backend.service.geo.GeoRepository geoRepository;
 
     private AuthService authService;
 
@@ -72,7 +73,7 @@ class AuthServiceTest {
     void setUp() {
         authService = new AuthService(
                 userRepository, wardRepository, passwordEncoder, otpService,
-                jwtService, refreshTokenService, auditService);
+                jwtService, refreshTokenService, auditService, geoRepository);
         lenient().when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -525,5 +526,92 @@ class AuthServiceTest {
         authService.resendOtp(new ResendOtpRequest("9876543210", OtpPurpose.PASSWORD_RESET), "127.0.0.1");
 
         verify(otpService).issueAndSendByEmail(any(User.class), eq(OtpPurpose.PASSWORD_RESET), eq("127.0.0.1"));
+    }
+
+    // ---- V41: one device at a time ----
+
+    private User signedInUser(Role role) {
+        User user = activeUser(role);
+        when(userRepository.findByMobileNumberOrEmail("+911234567890", "+911234567890")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("correct", "hashed")).thenReturn(true);
+        return user;
+    }
+
+    private com.jannetai.backend.entity.RefreshToken phoneSession(User user) {
+        return com.jannetai.backend.entity.RefreshToken.builder().user(user).familyId("phone")
+                .deviceLabel("Dart/3.5 (dart:io)").issuedAt(LocalDateTime.of(2026, 12, 25, 11, 10)).build();
+    }
+
+    @Test
+    void askingAppIsToldAboutTheOtherDeviceAndNothingIsIssued() {
+        User user = signedInUser(Role.CITIZEN);
+        when(refreshTokenService.openSession(1L)).thenReturn(Optional.of(phoneSession(user)));
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("+911234567890", "correct", false), "d", "ip"))
+                .isInstanceOfSatisfying(com.jannetai.backend.exception.SessionActiveElsewhereException.class, e -> {
+                    assertThat(e.getDeviceName()).isEqualTo("Phone app");
+                    assertThat(e.getLastUsedAt()).isEqualTo(LocalDateTime.of(2026, 12, 25, 11, 10));
+                });
+        verify(refreshTokenService, never()).issueNewFamily(any(), any(), any());
+    }
+
+    @Test
+    void administratorIsAskedBeforeAnMfaCodeIsSent() {
+        User admin = signedInUser(Role.ADMIN);
+        when(refreshTokenService.openSession(1L)).thenReturn(Optional.of(phoneSession(admin)));
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("+911234567890", "correct", false), "d", "ip"))
+                .isInstanceOf(com.jannetai.backend.exception.SessionActiveElsewhereException.class);
+        verifyNoInteractions(otpService);
+    }
+
+    @Test
+    void continuingHereOrAnOlderAppSignsInWithoutTheQuestion() {
+        User user = signedInUser(Role.CITIZEN);
+        when(refreshTokenService.issueNewFamily(eq(user), any(), any()))
+                .thenReturn(new RefreshTokenService.IssuedToken("raw-refresh-token", null));
+        when(jwtService.generateAccessToken(user)).thenReturn("access-token");
+
+        assertThat(authService.login(new LoginRequest("+911234567890", "correct", true), "d", "ip").accessToken())
+                .isEqualTo("access-token");
+        assertThat(authService.login(new LoginRequest("+911234567890", "correct"), "d", "ip").accessToken())
+                .isEqualTo("access-token");
+        verify(refreshTokenService, never()).openSession(any());
+    }
+
+    @Test
+    void wrongPasswordNeverRevealsThatTheAccountIsOpenElsewhere() {
+        User user = activeUser(Role.CITIZEN);
+        when(userRepository.findByMobileNumberOrEmail("+911234567890", "+911234567890")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "hashed")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("+911234567890", "wrong", false), "d", "ip"))
+                .isInstanceOf(BadCredentialsException.class);
+        verify(refreshTokenService, never()).openSession(any());
+    }
+
+    // ---- Home area at registration ----
+
+    @Test
+    void registrationKeepsTheCityOrGramPanchayat() {
+        when(geoRepository.localBody(250436)).thenReturn(Optional.of(new com.jannetai.backend.dto.geo.LocalBodyRef(
+                250436, "Ghaziabad", "URBAN", "Municipal Corporation", 141)));
+
+        authService.register(new RegisterRequest("Asha Citizen", "9876543210", null, "Str0ng!Pass", null, null, 250436), "ip");
+
+        org.mockito.ArgumentCaptor<User> saved = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(saved.capture());
+        assertThat(saved.getValue().getLocalBodyCode()).isEqualTo(250436);
+        assertThat(saved.getValue().getDistrictCode()).isEqualTo(141);
+    }
+
+    @Test
+    void registrationRefusesAnUnknownLocalBody() {
+        when(geoRepository.localBody(1)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.register(
+                new RegisterRequest("Asha Citizen", "9876543210", null, "Str0ng!Pass", null, null, 1), "ip"))
+                .isInstanceOf(com.jannetai.backend.exception.ResourceNotFoundException.class);
+        verify(userRepository, never()).save(any());
     }
 }

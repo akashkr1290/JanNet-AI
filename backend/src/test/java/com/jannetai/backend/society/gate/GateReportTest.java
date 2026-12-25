@@ -33,7 +33,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** The daily gate register PDF and its one-time links. */
+/** The daily gate register: page, PDF and short-lived links. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class GateReportTest {
@@ -56,7 +56,7 @@ class GateReportTest {
 
     private GateReportService service(GateReportLinks links) {
         return new GateReportService(societyJdbc, store, new GateAccess(membershipRepository, userRepository),
-                new GateReportPdf(), links);
+                new GateReportPdf(), new GateReportPage(), links);
     }
 
     @Test
@@ -73,17 +73,30 @@ class GateReportTest {
     }
 
     @Test
-    void linkWorksOnceAndOnlyForFiveMinutes() {
+    void linkWorksUntilItExpires() {
         GateReportLinks links = new GateReportLinks();
         Instant now = Instant.parse("2026-12-06T05:00:00Z");
         String token = links.issue("jn_soc_demo_greens", "Demo Greens", "demo_greens", LocalDate.of(2026, 12, 6), now);
         assertThat(token).hasSizeGreaterThan(40);
-        assertThat(links.redeem(token, now.plusSeconds(60))).isPresent();
-        assertThat(links.redeem(token, now.plusSeconds(61))).isEmpty();
+        assertThat(links.find(token, now.plusSeconds(60))).isPresent();
+        assertThat(links.find(token, now.plusSeconds(61))).isPresent(); // the page, then its PDF
+        assertThat(links.find(token, now.plus(GateReportLinks.TTL))).isEmpty();
+        assertThat(links.find("made-up", now)).isEmpty();
+        assertThat(links.find(null, now)).isEmpty();
+    }
 
-        String late = links.issue("jn_soc_demo_greens", "Demo Greens", "demo_greens", LocalDate.of(2026, 12, 6), now);
-        assertThat(links.redeem(late, now.plus(GateReportLinks.TTL))).isEmpty();
-        assertThat(links.redeem("made-up", now)).isEmpty();
+    @Test
+    void pageShowsTheRowsSafelyAndLeavesOutMobileNumbers() {
+        LocalDateTime in = LocalDateTime.of(2026, 12, 6, 4, 0);
+        EntryRow row = new EntryRow(42L, "33333333-3333-3333-3333-333333333333", "DELIVERY", "<script>x</script>",
+                "9123456780", 2, null, null, "Swiggy", "u", "A-101", GateStatus.INSIDE, "RESIDENT", null, null, 5L,
+                "Gopal", 7L, "Asha", in, null, in, null, null, in);
+        String html = new GateReportPage().build("Demo & Greens", LocalDate.of(2026, 12, 6), List.of(row), "abc/pdf");
+        assertThat(html).contains("Demo &amp; Greens", "&lt;script&gt;x&lt;/script&gt; (+1), Swiggy", "09:30 AM", "A-101",
+                "Sunday, 06 December 2026", "href=\"abc/pdf\"", "Download PDF");
+        assertThat(html).doesNotContain("<script", "9123456780");
+        assertThat(new GateReportPage().build("Demo", LocalDate.of(2026, 12, 6), List.of(), "abc/pdf"))
+                .contains("No entries on this day.");
     }
 
     @Test
@@ -99,11 +112,13 @@ class GateReportTest {
         assertThat(link.fileName()).isEqualTo("gate-register-demo-greens-2026-12-01.pdf");
 
         SocietyContext.clear(); // the link is opened without a login
-        var report = service.open(link.path().substring(GateReportService.PUBLIC_PATH.length()));
+        String token = link.path().substring(GateReportService.PUBLIC_PATH.length());
+        assertThat(service.openPage(token)).contains("Demo Greens", token + "/pdf");
+        var report = service.openPdf(token);
         assertThat(report.fileName()).isEqualTo("gate-register-demo-greens-2026-12-01.pdf");
-        verify(store).entriesBetween(db, LocalDateTime.of(2026, 11, 30, 18, 30), LocalDateTime.of(2026, 12, 1, 18, 30),
-                GateService.REGISTER_LIMIT);
-        assertThatThrownBy(() -> service.open(link.path().substring(GateReportService.PUBLIC_PATH.length())))
+        verify(store, org.mockito.Mockito.times(2)).entriesBetween(db, LocalDateTime.of(2026, 11, 30, 18, 30),
+                LocalDateTime.of(2026, 12, 1, 18, 30), GateService.REGISTER_LIMIT);
+        assertThatThrownBy(() -> service.openPage("made-up"))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(e -> ((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }

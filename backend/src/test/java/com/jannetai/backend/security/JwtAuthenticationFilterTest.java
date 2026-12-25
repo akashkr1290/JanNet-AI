@@ -177,6 +177,46 @@ class JwtAuthenticationFilterTest {
         verify(jwtService, org.mockito.Mockito.never()).parseAccessToken(any());
     }
 
+    /** V41: runs a request whose token is from {@code tokenSession} while {@code activeSession} is signed in. */
+    private MockHttpServletRequest requestWithSessions(String tokenSession, String activeSession) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer valid-token");
+        User user = activeUser();
+        user.setActiveSessionId(activeSession);
+        Claims claims = mockClaims(1L);
+        when(claims.get(eq(JwtService.CLAIM_SESSION_ID), eq(String.class))).thenReturn(tokenSession);
+        when(jwtService.parseAccessToken("valid-token")).thenReturn(claims);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        filter.doFilter(request, new MockHttpServletResponse(), filterChain);
+        return request;
+    }
+
+    @Test
+    void activeDeviceIsAuthenticated() throws Exception {
+        requestWithSessions("phone", "phone");
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
+    }
+
+    @Test
+    void replacedDeviceStopsAtOnceAndIsToldWhy() throws Exception {
+        MockHttpServletRequest request = requestWithSessions("phone", "laptop");
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(request.getAttribute(RestAuthenticationEntryPoint.SESSION_REPLACED)).isEqualTo(Boolean.TRUE);
+    }
+
+    @Test
+    void tokenFromBeforeTheUpdateStopsOnceAnotherDeviceSignsIn() throws Exception {
+        requestWithSessions(null, "laptop");
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
+    void signedOutDeviceIsNotToldThatAnotherDeviceTookOver() throws Exception {
+        MockHttpServletRequest request = requestWithSessions("phone", null);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(request.getAttribute(RestAuthenticationEntryPoint.SESSION_REPLACED)).isNull();
+    }
+
     private Claims mockClaims(Long userId) {
         Claims claims = org.mockito.Mockito.mock(Claims.class);
         when(claims.get(eq("uid"), eq(Long.class))).thenReturn(userId);

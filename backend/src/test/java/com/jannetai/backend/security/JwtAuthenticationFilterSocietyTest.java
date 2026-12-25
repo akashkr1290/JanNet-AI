@@ -66,6 +66,8 @@ class JwtAuthenticationFilterSocietyTest {
         Claims claims = mock(Claims.class);
         when(claims.get(eq("uid"), eq(Long.class))).thenReturn(7L);
         when(claims.get(eq(JwtService.CLAIM_SOCIETY_ID), eq(String.class))).thenReturn(societyId);
+        // V41: no session claim, as in tokens issued before it
+        org.mockito.Mockito.lenient().when(claims.get(eq(JwtService.CLAIM_SESSION_ID), eq(String.class))).thenReturn(null);
         return claims;
     }
 
