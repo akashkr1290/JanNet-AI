@@ -7,6 +7,7 @@ import '../../core/theme/jan_tokens.dart';
 import '../../core/widgets/error_text.dart';
 import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
+import 'proof_widgets.dart';
 import 'society_api.dart';
 
 /// JanNet Society: join requests and members.
@@ -56,6 +57,16 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
     }
   }
 
+  Future<void> _viewProof(MemberInfo m) async {
+    setState(() => _error = null);
+    try {
+      final url = await SocietyApi.instance.proofUrl(m.membershipId);
+      if (mounted) await showProof(context, url);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
   Future<void> _confirmRemove(MemberInfo m) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -85,6 +96,7 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
 
   Widget _memberCard(MemberInfo m) {
     final busy = _busy.contains(m.membershipId);
+    final checks = m.checks;
     final details = [
       trs(SocietyRole.label(m.role)),
       if (m.unitLabel != null) m.unitLabel!,
@@ -116,17 +128,32 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
               ],
             ),
             const SizedBox(height: JanSpace.xs),
+            if (checks != null) RequestCheckList(checks: checks, role: m.role),
             if (busy)
               const LinearProgressIndicator()
             else if (_showRequests)
               Wrap(
                 spacing: JanSpace.xs,
+                runSpacing: JanSpace.xs,
                 children: [
-                  FilledButton.icon(
-                    onPressed: () => _act(m, SocietyApi.instance.approve, trs('Request approved')),
-                    icon: const Icon(Icons.check_rounded),
-                    label: const Text('Approve'),
-                  ),
+                  if (checks != null && checks.proofAdded)
+                    OutlinedButton.icon(
+                      onPressed: () => _viewProof(m),
+                      icon: const Icon(Icons.description_outlined),
+                      label: const Text('View proof'),
+                    ),
+                  if (checks == null || checks.mayApprove)
+                    FilledButton.icon(
+                      onPressed: () => _act(m, SocietyApi.instance.approve, trs('Request approved')),
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('Approve'),
+                    )
+                  else
+                    FilledButton.icon(
+                      onPressed: () => _act(m, SocietyApi.instance.askForProof, trs('The resident is asked for a proof')),
+                      icon: const Icon(Icons.mail_outline_rounded),
+                      label: const Text('Ask for proof'),
+                    ),
                   OutlinedButton.icon(
                     onPressed: () => _act(m, SocietyApi.instance.reject, trs('Request rejected')),
                     icon: const Icon(Icons.close_rounded),
@@ -182,6 +209,12 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
             ),
           ),
         ],
+        if (_isAdmin && _showRequests) ...[
+          const SizedBox(height: JanSpace.sm),
+          const JanBanner(
+            message: 'Check each person before you let them into the society. Only you see the proof, and it is deleted after your decision. Do not ask for Aadhaar.',
+          ),
+        ],
         if (_error != null) ...[const SizedBox(height: JanSpace.sm), ErrorText(_error!)],
         const SizedBox(height: JanSpace.sm),
         FutureBuilder<List<MemberInfo>>(
@@ -205,7 +238,7 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
       ],
     );
     if (widget.embedded) return body;
-    return JanPage(title: 'Members', maxWidth: 820, body: body);
+    return JanPage(title: 'Manage Resident Access', maxWidth: 820, body: body);
   }
 }
 

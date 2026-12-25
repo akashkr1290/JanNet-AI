@@ -153,7 +153,7 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             label: 'Members',
             icon: Icons.groups_outlined,
             selectedIcon: Icons.groups_rounded,
-            heading: 'Members and requests',
+            heading: 'Manage Resident Access',
             builder: (_) => const SocietyMembersScreen(embedded: true),
           ),
         ] else if (_session.isOwner)
@@ -247,7 +247,7 @@ class _SocietyOverview extends StatelessWidget {
           _Step(
             icon: Icons.how_to_reg_outlined,
             title: 'Manage Resident Access',
-            subtitle: 'Residents find the society, pick their flat and ask to join.',
+            subtitle: 'Check the flat and the proof before you approve.',
             onTap: () => onOpenTab('Members'),
           ),
           _Step(
