@@ -94,9 +94,7 @@ public class SocietyAccessService {
     public List<MembershipResponse> myMemberships(User user) {
         return membershipRepository.findAllForUser(user.getUserId()).stream()
                 .filter(m -> m.getStatus() != MembershipStatus.REMOVED)
-                .map(m -> new MembershipResponse(m.getPublicId(), m.getSociety().getPublicId(),
-                        m.getSociety().getName(), m.getSociety().getStatus(), m.getRole(), m.getStatus(),
-                        m.getUnitLabel(), m.getUnitPublicId()))
+                .map(m -> MembershipResponse.of(m, m.getSociety()))
                 .toList();
     }
 }

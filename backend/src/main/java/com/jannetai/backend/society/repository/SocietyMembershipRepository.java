@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -73,4 +74,16 @@ public interface SocietyMembershipRepository extends JpaRepository<SocietyMember
             + "where m.society.societyId = :societyId and m.unitPublicId = :unitPublicId")
     int changeUnitLabel(@Param("societyId") Long societyId, @Param("unitPublicId") String unitPublicId,
                         @Param("label") String label);
+
+    /** Proof files of decided requests, and of waiting ones whose proof is older than the given time. */
+    @Query("select m from SocietyMembership m where m.proofKey is not null "
+            + "and (m.status <> :pending or m.proofAddedAt < :before)")
+    List<SocietyMembership> findProofsToDelete(@Param("pending") MembershipStatus pending,
+                                               @Param("before") LocalDateTime before);
+
+    /** The file with this key is gone; nothing happens when the person added a new one meanwhile. */
+    @Modifying
+    @Transactional
+    @Query("update SocietyMembership m set m.proofKey = null where m.membershipId = :id and m.proofKey = :key")
+    int clearProofKey(@Param("id") Long membershipId, @Param("key") String key);
 }

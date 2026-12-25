@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,6 +30,10 @@ import java.util.UUID;
  * <p>The Society Admin sees and decides every request and may remove members.
  * An approved OWNER of a flat sees and decides TENANT and FAMILY requests for
  * that flat only. Owner requests always need the Society Admin.
+ *
+ * <p>The Society Admin approves an owner or a tenant only with a proof
+ * ({@link SocietyProofService}). A flat's owner vouches for the tenant and
+ * needs none; family members need none.
  */
 @Service
 public class SocietyMemberService {
@@ -38,15 +44,18 @@ public class SocietyMemberService {
     private final SocietyRepository societyRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final SocietyProofService proofService;
 
     public SocietyMemberService(SocietyMembershipRepository membershipRepository,
                                 SocietyRepository societyRepository,
                                 UserRepository userRepository,
-                                AuditService auditService) {
+                                AuditService auditService,
+                                SocietyProofService proofService) {
         this.membershipRepository = membershipRepository;
         this.societyRepository = societyRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
+        this.proofService = proofService;
     }
 
     @Transactional(readOnly = true)
@@ -54,8 +63,12 @@ public class SocietyMemberService {
         CurrentSociety society = SocietyContext.require();
         MembershipStatus wanted = status == null ? MembershipStatus.PENDING : status;
         if (society.hasRole(SocietyRole.SOCIETY_ADMIN)) {
-            return membershipRepository.findInSociety(society.societyId(), wanted).stream()
-                    .map(MemberResponse::of).toList();
+            List<SocietyMembership> found = membershipRepository.findInSociety(society.societyId(), wanted);
+            if (wanted != MembershipStatus.PENDING || found.isEmpty()) {
+                return found.stream().map(MemberResponse::of).toList();
+            }
+            Map<String, String> owners = flatOwners(society);
+            return found.stream().map(m -> MemberResponse.of(m, checks(m, owners))).toList();
         }
         if (society.hasRole(SocietyRole.OWNER)) {
             List<String> myUnits = ownedUnits(society);
@@ -92,6 +105,7 @@ public class SocietyMemberService {
             return MemberResponse.of(membership);
         }
         membership.setStatus(MembershipStatus.REMOVED);
+        proofService.discard(membership);
         membership.setDecidedBy(actor(society));
         membership.setDecidedAt(LocalDateTime.now());
         audit(society, membership, "SOCIETY_MEMBER_REMOVED");
@@ -146,7 +160,12 @@ public class SocietyMemberService {
         if (membership.getStatus() != MembershipStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This request is already decided");
         }
+        if (decision == MembershipStatus.APPROVED && proofNeeded(membership) && membership.getProofKey() == null
+                && !decidesAsOwner(society, membership)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No proof added yet. Ask for a proof first");
+        }
         membership.setStatus(decision);
+        proofService.discard(membership);
         membership.setDecidedBy(actor(society));
         membership.setDecidedAt(LocalDateTime.now());
         audit(society, membership, auditAction);
@@ -157,6 +176,32 @@ public class SocietyMemberService {
         if (society.hasRole(SocietyRole.SOCIETY_ADMIN)) {
             return true;
         }
+        return decidesAsOwner(society, membership);
+    }
+
+    private static boolean proofNeeded(SocietyMembership membership) {
+        return membership.getRole() == SocietyRole.OWNER || membership.getRole() == SocietyRole.TENANT;
+    }
+
+    private static MemberResponse.Checks checks(SocietyMembership m, Map<String, String> owners) {
+        User person = m.getUser();
+        return new MemberResponse.Checks(person.getMobileVerifiedAt() != null || person.getEmailVerifiedAt() != null,
+                owners.get(m.getUnitPublicId()), proofNeeded(m), m.getProofType(), m.getProofKey() != null,
+                m.getProofRequestedAt() != null);
+    }
+
+    /** Flat id to the name of an approved owner. */
+    private Map<String, String> flatOwners(CurrentSociety society) {
+        Map<String, String> owners = new HashMap<>();
+        for (SocietyMembership m : membershipRepository.findInSociety(society.societyId(), MembershipStatus.APPROVED)) {
+            if (m.getRole() == SocietyRole.OWNER) {
+                owners.put(m.getUnitPublicId(), m.getUser().getFullName());
+            }
+        }
+        return owners;
+    }
+
+    private boolean decidesAsOwner(CurrentSociety society, SocietyMembership membership) {
         return society.hasRole(SocietyRole.OWNER)
                 && OWNER_MAY_DECIDE.contains(membership.getRole())
                 && membership.getUnitPublicId() != null

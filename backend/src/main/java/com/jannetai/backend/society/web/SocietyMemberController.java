@@ -1,8 +1,10 @@
 package com.jannetai.backend.society.web;
 
 import com.jannetai.backend.society.SocietyMemberService;
+import com.jannetai.backend.society.SocietyProofService;
 import com.jannetai.backend.society.dto.AddStaffRequest;
 import com.jannetai.backend.society.dto.MemberResponse;
+import com.jannetai.backend.society.dto.ProofResponse;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,14 +27,28 @@ import java.util.List;
 public class SocietyMemberController {
 
     private final SocietyMemberService memberService;
+    private final SocietyProofService proofService;
 
-    public SocietyMemberController(SocietyMemberService memberService) {
+    public SocietyMemberController(SocietyMemberService memberService, SocietyProofService proofService) {
         this.memberService = memberService;
+        this.proofService = proofService;
     }
 
     @GetMapping
     public List<MemberResponse> list(@RequestParam(value = "status", required = false) MembershipStatus status) {
         return memberService.list(status);
+    }
+
+    /** Society Admin looks at the proof of a waiting request (a link that works for 5 minutes). */
+    @GetMapping("/{membershipId}/proof")
+    public ProofResponse proof(@PathVariable String membershipId) {
+        return proofService.view(membershipId);
+    }
+
+    @PostMapping("/{membershipId}/ask-proof")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void askForProof(@PathVariable String membershipId) {
+        proofService.ask(membershipId);
     }
 
     @PostMapping("/{membershipId}/approve")

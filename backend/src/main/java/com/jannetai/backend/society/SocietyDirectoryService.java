@@ -48,17 +48,20 @@ public class SocietyDirectoryService {
     private final SocietyJdbc societyJdbc;
     private final SocietyProperties properties;
     private final AuditService auditService;
+    private final SocietyProofService proofService;
 
     public SocietyDirectoryService(SocietyRepository societyRepository,
                                    SocietyMembershipRepository membershipRepository,
                                    SocietyJdbc societyJdbc,
                                    SocietyProperties properties,
-                                   AuditService auditService) {
+                                   AuditService auditService,
+                                   SocietyProofService proofService) {
         this.societyRepository = societyRepository;
         this.membershipRepository = membershipRepository;
         this.societyJdbc = societyJdbc;
         this.properties = properties;
         this.auditService = auditService;
+        this.proofService = proofService;
     }
 
     /** ACTIVE societies matching a name, city or 6-digit PIN code (at least 2 characters). */
@@ -120,7 +123,7 @@ public class SocietyDirectoryService {
         auditService.record(user, "SOCIETY_JOIN_REQUESTED", "SOCIETY", society.getSocietyId(),
                 AuditJson.of("society_id", society.getPublicId(), "membership_id", membership.getPublicId(),
                         "role", request.role().name()));
-        return toResponse(membership, society);
+        return MembershipResponse.of(membership, society);
     }
 
     /** The person withdraws their own PENDING request. */
@@ -133,7 +136,8 @@ public class SocietyDirectoryService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only a pending request can be withdrawn");
         }
         membership.setStatus(MembershipStatus.REMOVED);
-        return toResponse(membershipRepository.save(membership), membership.getSociety());
+        proofService.discard(membership);
+        return MembershipResponse.of(membershipRepository.save(membership), membership.getSociety());
     }
 
     private Optional<String> unitLabel(Society society, String unitPublicId) {
@@ -154,10 +158,5 @@ public class SocietyDirectoryService {
         if (!properties.isConfigured()) {
             throw new SocietyNotConfiguredException();
         }
-    }
-
-    private static MembershipResponse toResponse(SocietyMembership m, Society society) {
-        return new MembershipResponse(m.getPublicId(), society.getPublicId(), society.getName(), society.getStatus(),
-                m.getRole(), m.getStatus(), m.getUnitLabel(), m.getUnitPublicId());
     }
 }

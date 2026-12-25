@@ -64,6 +64,22 @@ public class SocietyMembership {
     @Column(name = "unit_label", length = 40)
     private String unitLabel;
 
+    /** Kind of proof added to the request; stays after the file is deleted (V42). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "proof_type", length = 20)
+    private ProofType proofType;
+
+    /** Storage key of the proof photo, only while the request is PENDING. */
+    @Column(name = "proof_key")
+    private String proofKey;
+
+    @Column(name = "proof_added_at")
+    private LocalDateTime proofAddedAt;
+
+    /** When the Society Admin last asked for a proof. */
+    @Column(name = "proof_requested_at")
+    private LocalDateTime proofRequestedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "decided_by")
     private User decidedBy;

@@ -1,6 +1,7 @@
 package com.jannetai.backend.society.dto;
 
 import com.jannetai.backend.society.entity.MembershipStatus;
+import com.jannetai.backend.society.entity.ProofType;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 
@@ -8,7 +9,8 @@ import java.time.LocalDateTime;
 
 /**
  * A member or join request as the Society Admin (or a flat's owner) sees it.
- * The mobile number is masked to its last 4 digits.
+ * The mobile number is masked to its last 4 digits. checks is filled for the
+ * Society Admin only.
  */
 public record MemberResponse(
         String membershipId,
@@ -18,12 +20,28 @@ public record MemberResponse(
         SocietyRole role,
         MembershipStatus status,
         String unitLabel,
-        LocalDateTime requestedAt) {
+        LocalDateTime requestedAt,
+        Checks checks) {
+
+    /**
+     * What the Society Admin can check before approving.
+     *
+     * @param contactVerified the person confirmed a mobile number or e-mail with a code
+     * @param flatOwner       name of an approved owner of the flat, or null
+     * @param proofNeeded     the Society Admin can approve only with a proof
+     */
+    public record Checks(boolean contactVerified, String flatOwner, boolean proofNeeded, ProofType proofType,
+                         boolean proofAdded, boolean proofRequested) {
+    }
 
     public static MemberResponse of(SocietyMembership m) {
+        return of(m, null);
+    }
+
+    public static MemberResponse of(SocietyMembership m, Checks checks) {
         String mobile = m.getUser().getMobileNumber();
         String last4 = mobile == null || mobile.length() < 4 ? null : mobile.substring(mobile.length() - 4);
         return new MemberResponse(m.getPublicId(), m.getUser().getUserId(), m.getUser().getFullName(), last4,
-                m.getRole(), m.getStatus(), m.getUnitLabel(), m.getCreatedAt());
+                m.getRole(), m.getStatus(), m.getUnitLabel(), m.getCreatedAt(), checks);
     }
 }
