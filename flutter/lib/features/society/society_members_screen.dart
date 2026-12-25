@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
 
-import '../../core/mobile_number.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/l10n/tr_text.dart';
 import '../../core/theme/jan_tokens.dart';
@@ -11,8 +10,8 @@ import 'proof_widgets.dart';
 import 'society_api.dart';
 
 /// JanNet Society: join requests and members.
-/// Society Admin: sees every request and member, approves or rejects, removes
-/// members and adds staff (maintenance, worker, guard) by mobile number.
+/// Society Admin: sees every request and member, approves or rejects, and
+/// removes members. Staff are invited on SocietyStaffScreen.
 /// Owner: sees and decides the tenant and family requests for their own flat.
 class SocietyMembersScreen extends StatefulWidget {
   final bool embedded;
@@ -84,14 +83,6 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
       ),
     );
     if (ok == true) await _act(m, SocietyApi.instance.remove, trs('Member removed'));
-  }
-
-  Future<void> _addStaff() async {
-    final added = await showDialog<bool>(context: context, builder: (_) => const _AddStaffDialog());
-    if (added == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(trs('Staff added'))));
-      if (!_showRequests) _reload();
-    }
   }
 
   Widget _memberCard(MemberInfo m) {
@@ -198,17 +189,6 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
             ),
           ],
         ),
-        if (_isAdmin) ...[
-          const SizedBox(height: JanSpace.sm),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: _addStaff,
-              icon: const Icon(Icons.badge_outlined),
-              label: const Text('Add staff'),
-            ),
-          ),
-        ],
         if (_isAdmin && _showRequests) ...[
           const SizedBox(height: JanSpace.sm),
           const JanBanner(
@@ -239,83 +219,5 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
     );
     if (widget.embedded) return body;
     return JanPage(title: 'Manage Resident Access', maxWidth: 820, body: body);
-  }
-}
-
-class _AddStaffDialog extends StatefulWidget {
-  const _AddStaffDialog();
-
-  @override
-  State<_AddStaffDialog> createState() => _AddStaffDialogState();
-}
-
-class _AddStaffDialogState extends State<_AddStaffDialog> {
-  final _mobile = TextEditingController();
-  String _role = SocietyRole.guard;
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _mobile.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final mobile = _mobile.text.trim();
-    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(mobile)) {
-      setState(() => _error = trs('Enter a 10-digit mobile number'));
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await SocietyApi.instance.addStaff(mobile, _role);
-      if (mounted) Navigator.of(context).pop(true);
-    } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Add staff'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('The person must already have a NagrikConnect account with this mobile number.',
-              style: TextStyle(color: JanColors.muted)),
-          const SizedBox(height: JanSpace.sm),
-          TextField(
-            controller: _mobile,
-            autofocus: true,
-            keyboardType: TextInputType.phone,
-            inputFormatters: mobileNumberInput,
-            decoration: InputDecoration(labelText: trs('Mobile number'), prefixText: '+91 '),
-          ),
-          const SizedBox(height: JanSpace.sm),
-          DropdownButtonFormField<String>(
-            initialValue: _role,
-            decoration: InputDecoration(labelText: trs('Role')),
-            items: [
-              for (final r in const [SocietyRole.guard, SocietyRole.worker, SocietyRole.maintenance, SocietyRole.admin])
-                DropdownMenuItem(value: r, child: Text(SocietyRole.label(r))),
-            ],
-            onChanged: (v) => setState(() => _role = v ?? SocietyRole.guard),
-          ),
-          if (_error != null) ...[const SizedBox(height: JanSpace.sm), ErrorText(_error!)],
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-        FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving...' : 'Add')),
-      ],
-    );
   }
 }

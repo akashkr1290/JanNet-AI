@@ -20,6 +20,7 @@ import 'mode_picker_screen.dart';
 import 'mode_switch.dart';
 import 'society_api.dart';
 import 'society_members_screen.dart';
+import 'society_staff_screen.dart';
 import 'society_units_screen.dart';
 import 'workforce/duty_screen.dart';
 import 'workforce/my_daily_help_screen.dart';
@@ -253,8 +254,8 @@ class _SocietyOverview extends StatelessWidget {
           _Step(
             icon: Icons.badge_outlined,
             title: 'Manage Facility Staff',
-            subtitle: 'Add staff by their mobile number from Members.',
-            onTap: () => onOpenTab('Members'),
+            subtitle: 'Invite guards, workers and maintenance staff with a link.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocietyStaffScreen())),
           ),
           _Step(
             icon: Icons.engineering_outlined,
