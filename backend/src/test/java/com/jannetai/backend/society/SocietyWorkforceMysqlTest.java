@@ -154,7 +154,7 @@ class SocietyWorkforceMysqlTest {
         LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
         String pollId = UUID.randomUUID().toString();
         long poll = community.insertPost(db, new PostRow(0, pollId, "POLL", "Which day?", "", 7L, "Asha", "B-204",
-                "VISIBLE", null, false, now.plusDays(3), 0, now));
+                "VISIBLE", null, false, now.plusDays(3), null, null, 0, now));
         community.insertOption(db, poll, 1, "31 Dec");
         community.insertOption(db, poll, 2, "1 Jan");
         var options = community.options(db, List.of(poll)).get(poll);
@@ -166,9 +166,24 @@ class SocietyWorkforceMysqlTest {
 
         String heldId = UUID.randomUUID().toString();
         community.insertPost(db, new PostRow(0, heldId, "POST", null, "you idiot", 8L, "Rahul", null, "HELD",
-                "Held: abusive words", false, null, 0, now.plusSeconds(1)));
+                "Held: abusive words", false, null, null, null, 0, now.plusSeconds(1)));
         assertThat(community.feed(db, null, 7L, false, 0, 30)).extracting(PostRow::publicId).containsExactly(pollId);
         assertThat(community.feed(db, null, 8L, false, 0, 30)).hasSize(2);
+        String eventId = UUID.randomUUID().toString();
+        LocalDateTime eventAt = LocalDateTime.now().plusDays(3).truncatedTo(ChronoUnit.SECONDS);
+        long event = community.insertPost(db, new PostRow(0, eventId, "EVENT", "Lohri", "", 7L, "Asha", null,
+                "VISIBLE", null, false, null, eventAt, "Main lawn", 0, LocalDateTime.now().minusDays(1)));
+        community.setComing(db, event, 7L, true);
+        community.setComing(db, event, 7L, true);
+        community.setComing(db, event, 8L, true);
+        assertThat(community.guestCounts(db, List.of(event))).containsEntry(event, 2);
+        community.setComing(db, event, 7L, false);
+        assertThat(community.myEvents(db, List.of(event), 7L)).isEmpty();
+        assertThat(community.myEvents(db, List.of(event), 8L)).containsExactly(event);
+        assertThat(community.feed(db, "EVENT", 7L, false, 0, 30)).extracting(PostRow::eventAt).containsExactly(eventAt);
+        assertThat(community.updatePost(db, event, Set.of("VISIBLE"), "status = 'DELETED'", new MapSqlParameterSource()))
+                .isTrue();
+
         assertThat(community.held(db, 10)).hasSize(1);
         assertThat(community.updatePost(db, poll, Set.of("VISIBLE"), "pinned = :pin",
                 new MapSqlParameterSource("pin", true))).isTrue();

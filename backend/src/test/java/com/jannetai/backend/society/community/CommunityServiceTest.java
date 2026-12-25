@@ -14,11 +14,14 @@ import com.jannetai.backend.society.audit.SocietyRateLimiter;
 import com.jannetai.backend.society.community.CommunityStore.CommentRow;
 import com.jannetai.backend.society.community.CommunityStore.OptionRow;
 import com.jannetai.backend.society.community.CommunityStore.PostRow;
+import com.jannetai.backend.society.community.dto.CommunityDtos.BoardSettings;
+import com.jannetai.backend.society.community.dto.CommunityDtos.CreatePostRequest;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.gate.GateAccess;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
+import com.jannetai.backend.society.workforce.WorkforceStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,13 +70,14 @@ class CommunityServiceTest {
     @Mock SocietyAlerts alerts;
     @Mock SocietyAudit audit;
     @Mock SocietyRateLimiter rateLimiter;
+    @Mock WorkforceStore settings;
 
     CommunityService service;
 
     @BeforeEach
     void setUp() {
         service = new CommunityService(societyJdbc, store, new GateAccess(membershipRepository, userRepository),
-                aiServiceClient, alerts, audit, rateLimiter);
+                aiServiceClient, alerts, audit, rateLimiter, settings);
         when(societyJdbc.current()).thenReturn(db);
         when(userRepository.findById(ASHA)).thenReturn(Optional.of(User.builder().userId(ASHA).fullName("Asha").build()));
         when(userRepository.findById(ADMIN)).thenReturn(Optional.of(User.builder().userId(ADMIN).fullName("Admin").build()));
@@ -84,6 +88,7 @@ class CommunityServiceTest {
         when(store.post(eq(db), anyString())).thenAnswer(inv -> Optional.of(post(inv.getArgument(1), "POST", "VISIBLE", ASHA)));
         when(store.options(eq(db), anyCollection())).thenReturn(Map.of());
         when(store.voteCounts(eq(db), anyCollection())).thenReturn(Map.of());
+        when(settings.setting(eq(db), anyString())).thenReturn(Optional.empty());
         when(store.myVotes(eq(db), anyCollection(), anyLong())).thenReturn(Map.of());
         when(store.updatePost(eq(db), anyLong(), anyCollection(), anyString(), any())).thenReturn(true);
         when(store.updateComment(eq(db), anyLong(), anyCollection(), anyString())).thenReturn(true);
@@ -101,13 +106,13 @@ class CommunityServiceTest {
     static PostRow post(String id, String kind, String status, long author) {
         return new PostRow(5L, id, kind, "POLL".equals(kind) ? "Which day?" : null, "Lift in Tower B is fixed", author,
                 "Asha", "B-204", status, "HELD".equals(status) ? "Held: abusive words" : null, false,
-                "POLL".equals(kind) ? LocalDateTime.now().plusDays(1) : null, 0, LocalDateTime.now());
+                "POLL".equals(kind) ? LocalDateTime.now().plusDays(1) : null, null, null, 0, LocalDateTime.now());
     }
 
     @Test
     void aMemberCannotPostANotice() {
         enterAs(ASHA, SocietyRole.OWNER);
-        assertThatThrownBy(() -> service.create("NOTICE", "Water", "No water on Sunday", null, null))
+        assertThatThrownBy(() -> service.create(new CreatePostRequest("NOTICE", "Water", "No water on Sunday", null, null, null, null)))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
     }
@@ -115,7 +120,7 @@ class CommunityServiceTest {
     @Test
     void aNoticeAlertsEveryoneAndIsPinnedWithoutTheCheck() {
         enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
-        service.create("notice", "Water tank cleaning", "No water from 10 to 2 on Sunday", null, null);
+        service.create(new CreatePostRequest("notice", "Water tank cleaning", "No water from 10 to 2 on Sunday", null, null, null, null));
         ArgumentCaptor<PostRow> row = ArgumentCaptor.forClass(PostRow.class);
         verify(store).insertPost(eq(db), row.capture());
         assertThat(row.getValue().pinned()).isTrue();
@@ -130,7 +135,7 @@ class CommunityServiceTest {
         enterAs(ASHA, SocietyRole.OWNER);
         when(aiServiceClient.moderateText(anyString())).thenReturn(
                 new AiModerationResult("HOLD", List.of("ABUSE"), "Held: abusive words", "RULES", null));
-        service.create("POST", null, "you idiot", null, null);
+        service.create(new CreatePostRequest("POST", null, "you idiot", null, null, null, null));
         ArgumentCaptor<PostRow> row = ArgumentCaptor.forClass(PostRow.class);
         verify(store).insertPost(eq(db), row.capture());
         assertThat(row.getValue().status()).isEqualTo("HELD");
@@ -144,7 +149,7 @@ class CommunityServiceTest {
     void whenTheCheckIsDownThePostIsShown() {
         enterAs(ASHA, SocietyRole.OWNER);
         when(aiServiceClient.moderateText(anyString())).thenThrow(new AiServiceCallException("AI_SERVICE_UNREACHABLE", "down"));
-        service.create("POST", null, "Lost keys near Tower C", null, null);
+        service.create(new CreatePostRequest("POST", null, "Lost keys near Tower C", null, null, null, null));
         ArgumentCaptor<PostRow> row = ArgumentCaptor.forClass(PostRow.class);
         verify(store).insertPost(eq(db), row.capture());
         assertThat(row.getValue().status()).isEqualTo("VISIBLE");
@@ -153,14 +158,14 @@ class CommunityServiceTest {
     @Test
     void pollsNeedAQuestionTwoToSixOptionsAndASensibleCloseTime() {
         enterAs(ASHA, SocietyRole.OWNER);
-        assertThatThrownBy(() -> service.create("POLL", null, null, List.of("A", "B"), null))
+        assertThatThrownBy(() -> service.create(new CreatePostRequest("POLL", null, null, List.of("A", "B"), null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service.create("POLL", "Which day?", null, List.of("A", "a"), null))
+        assertThatThrownBy(() -> service.create(new CreatePostRequest("POLL", "Which day?", null, List.of("A", "a"), null, null, null)))
                 .hasMessageContaining("2 to 6");
-        assertThatThrownBy(() -> service.create("POLL", "Which day?", null, List.of("A", "B"), LocalDateTime.now().plusDays(40)))
+        assertThatThrownBy(() -> service.create(new CreatePostRequest("POLL", "Which day?", null, List.of("A", "B"), LocalDateTime.now().plusDays(40), null, null)))
                 .hasMessageContaining("30 days");
         when(store.insertPost(eq(db), any())).thenReturn(5L);
-        service.create("POLL", "Which day?", null, List.of("31 Dec", "1 Jan", " 31 dec "), null);
+        service.create(new CreatePostRequest("POLL", "Which day?", null, List.of("31 Dec", "1 Jan", " 31 dec "), null, null, null));
         verify(store).insertOption(db, 5L, 1, "31 Dec");
         verify(store).insertOption(db, 5L, 2, "1 Jan");
         verify(store, never()).insertOption(db, 5L, 3, "31 dec");
@@ -224,5 +229,95 @@ class CommunityServiceTest {
         verify(store).refreshCommentCount(db, 5L);
         verify(alerts).alertUser(eq(ASHA), anyString(), anyString());
         verify(rateLimiter).check(SocietyRateLimiter.Action.COMMENT);
+    }
+
+    private PostRow saved() {
+        ArgumentCaptor<PostRow> row = ArgumentCaptor.forClass(PostRow.class);
+        verify(store).insertPost(eq(db), row.capture());
+        return row.getValue();
+    }
+
+    @Test
+    void whenEveryPostNeedsApprovalMembersWaitAndTheAdminDoesNot() {
+        when(settings.setting(db, CommunityService.APPROVE_EVERY_POST)).thenReturn(Optional.of("1"));
+        enterAs(ASHA, SocietyRole.OWNER);
+        service.create(new CreatePostRequest("POST", null, "Selling a study table", null, null, null, null));
+        assertThat(saved().status()).isEqualTo("HELD");
+        assertThat(saved().moderationReason()).isEqualTo(CommunityService.WAITS);
+        verify(alerts).alertRoles(eq(1L), eq(Set.of(SocietyRole.SOCIETY_ADMIN)), eq(ASHA), anyString(), anyString());
+    }
+
+    @Test
+    void theAdminsOwnPostNeverWaits() {
+        when(settings.setting(db, CommunityService.APPROVE_EVERY_POST)).thenReturn(Optional.of("1"));
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        service.create(new CreatePostRequest("POST", null, "Welcome", null, null, null, null));
+        assertThat(saved().status()).isEqualTo("VISIBLE");
+    }
+
+    @Test
+    void theAdminCanKeepPollsToThemselves() {
+        when(settings.setting(db, CommunityService.RESIDENT_POLLS)).thenReturn(Optional.of("0"));
+        CreatePostRequest poll = new CreatePostRequest("POLL", "Which day?", null, List.of("A", "B"), null, null, null);
+        enterAs(ASHA, SocietyRole.OWNER);
+        assertThatThrownBy(() -> service.create(poll)).hasMessageContaining("Only the Society Admin can start a poll");
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        service.create(poll);
+        assertThat(saved().kind()).isEqualTo("POLL");
+    }
+
+    @Test
+    void onlyTheAdminMakesAnEventInTheNextYearAndEverybodyIsTold() {
+        LocalDateTime soon = LocalDateTime.now().plusDays(18);
+        CreatePostRequest event = new CreatePostRequest("EVENT", "Lohri evening", null, null, null, soon, " Main lawn ");
+        enterAs(ASHA, SocietyRole.OWNER);
+        assertThatThrownBy(() -> service.create(event)).hasMessageContaining("Only the Society Admin");
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        for (LocalDateTime wrong : new LocalDateTime[]{null, LocalDateTime.now().minusHours(1), LocalDateTime.now().plusDays(400)}) {
+            assertThatThrownBy(() -> service.create(
+                    new CreatePostRequest("EVENT", "Lohri", null, null, null, wrong, null)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        service.create(event);
+        assertThat(saved().eventAt()).isEqualTo(soon);
+        assertThat(saved().eventPlace()).isEqualTo("Main lawn");
+        assertThat(saved().pinned()).isFalse();
+        verify(alerts).alertRoles(eq(1L), anyCollection(), eq(ADMIN), anyString(), eq("Lohri evening"));
+        verify(audit).record(eq("EVENT_POSTED"), eq("POST"), anyString(), eq("Lohri evening"));
+    }
+
+    @Test
+    void peopleComeToAnEventUntilItStarts() {
+        enterAs(ASHA, SocietyRole.OWNER);
+        when(store.post(db, "p-e")).thenReturn(Optional.of(event(LocalDateTime.now().plusHours(2))));
+        when(store.guestCounts(eq(db), anyCollection())).thenReturn(Map.of(5L, 18));
+        when(store.myEvents(eq(db), anyCollection(), eq(ASHA))).thenReturn(Set.of(5L));
+        var shown = service.coming("p-e", null);
+        verify(store).setComing(db, 5L, ASHA, true);
+        assertThat(shown.coming()).isEqualTo(18);
+        assertThat(shown.iCome()).isTrue();
+        assertThat(shown.eventOpen()).isTrue();
+
+        when(store.post(db, "p-e")).thenReturn(Optional.of(event(LocalDateTime.now().minusMinutes(1))));
+        assertThatThrownBy(() -> service.coming("p-e", true)).hasMessageContaining("already started");
+        assertThatThrownBy(() -> service.coming("p-post", true)).hasMessageContaining("not an event");
+    }
+
+    private static PostRow event(LocalDateTime at) {
+        return new PostRow(5L, "p-e", "EVENT", "Lohri evening", "", ADMIN, "Admin", null, "VISIBLE", null, false, null,
+                at, "Main lawn", 0, LocalDateTime.now());
+    }
+
+    @Test
+    void onlyTheAdminChangesTheBoardSettings() {
+        BoardSettings wanted = new BoardSettings(true, false);
+        enterAs(ASHA, SocietyRole.OWNER);
+        assertThat(service.settings()).isEqualTo(new BoardSettings(false, true));
+        assertThatThrownBy(() -> service.changeSettings(wanted)).isInstanceOf(ResponseStatusException.class);
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        service.changeSettings(wanted);
+        verify(settings).putSetting(db, CommunityService.APPROVE_EVERY_POST, "1", ADMIN);
+        verify(settings).putSetting(db, CommunityService.RESIDENT_POLLS, "0", ADMIN);
+        verify(audit).record(eq("BOARD_SETTINGS"), eq("SOCIETY"), anyString(), anyString());
     }
 }
