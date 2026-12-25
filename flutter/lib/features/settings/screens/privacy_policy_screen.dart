@@ -68,6 +68,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 'details, or which specific complaint is yours.',
           ),
           _Section(
+            icon: Icons.apartment_outlined,
+            title: 'Joining a housing society',
+            body: 'To join a society you may add a photo of your rent agreement or electricity bill. Only the Society Admin of that society can see it. It is deleted when the request is decided, or after 30 days. Never add Aadhaar or another identity document.',
+          ),
+          _Section(
             icon: Icons.history_rounded,
             title: 'Data retention',
             body: 'Your complaint record, including its photos and status '
