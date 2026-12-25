@@ -4,13 +4,12 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/widgets/jan_liquid.dart';
 import '../../../core/widgets/jan_shell.dart';
 import '../../assistant/assistant_screen.dart';
-import '../../auth/auth_api.dart';
-import '../../auth/screens/login_screen.dart';
+import '../../auth/auth_navigation.dart';
 import '../../dashboard/screens/citizen_dashboard_screen.dart';
 import '../../dashboard/screens/community_heatmap_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
 import '../../settings/screens/personal_settings_screen.dart';
-import '../../society/mode_picker_screen.dart';
+import '../../society/mode_switch.dart';
 import '../pending_submission_sync.dart';
 import 'complaint_list_screen.dart';
 import 'complaint_submission_screen.dart';
@@ -29,6 +28,7 @@ class ComplaintHomeScreen extends StatefulWidget {
 }
 
 class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
+  static const _reportTab = 1;
   int _tab = 0;
 
   // Gap-backlog Patch 45: automatic upload of complaints queued while offline.
@@ -52,16 +52,7 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
     PendingSubmissionSync.instance.messages.value = null;
   }
 
-  Future<void> _logout() async {
-    await AuthApi.instance.logout();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
-  }
-
-  void _openSocietyPicker() => Navigator.of(context)
-      .pushReplacement(MaterialPageRoute(builder: (_) => const ModePickerScreen()));
+  Future<void> _logout() => confirmSignOut(context);
 
   void _openNotifications() =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
@@ -75,7 +66,7 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
   Future<void> _openAssistant() async {
     final exit = await AssistantScreen.open(context);
     if (!mounted || exit == null) return;
-    setState(() => _tab = exit == AssistantExit.report ? 1 : 2);
+    setState(() => _tab = exit == AssistantExit.report ? _reportTab : 2);
   }
 
   // UI redesign: the shared adaptive JanShell (bottom navigation on phones,
@@ -91,15 +82,17 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
           currentIndex: _tab,
           onDestinationSelected: (i) => setState(() => _tab = i),
           onLogout: _logout,
-          floatingActionButton: JanLiquidButton(
-            icon: Icons.support_agent_rounded,
-            label: 'Ask Sahayak',
-            tooltip: 'Ask JanNet Sahayak',
-            onPressed: _openAssistant,
-          ),
+          modeSwitch: const HomeModeSwitch(current: HomeMode.civic),
+          // Not over the report form, where it covered the description box.
+          floatingActionButton: _tab == _reportTab
+              ? null
+              : JanLiquidButton(
+                  icon: Icons.support_agent_rounded,
+                  label: 'Ask Sahayak',
+                  tooltip: 'Ask JanNet Sahayak',
+                  onPressed: _openAssistant,
+                ),
           actions: [
-            // JanNet Society: switch to a society (or join one).
-            JanShellAction(icon: Icons.apartment_outlined, tooltip: trs('My society'), onPressed: _openSocietyPicker),
             JanShellAction(icon: Icons.notifications_outlined, tooltip: trs('Notifications'), onPressed: _openNotifications),
             JanShellAction(icon: Icons.settings_outlined, tooltip: trs(AppStrings.of('nav_settings')), onPressed: _openSettings),
           ],
@@ -108,7 +101,7 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
               label: AppStrings.of('nav_dashboard'),
               icon: Icons.space_dashboard_outlined,
               selectedIcon: Icons.space_dashboard_rounded,
-              builder: (_) => CitizenDashboardScreen(onReportIssue: () => setState(() => _tab = 1)),
+              builder: (_) => CitizenDashboardScreen(onReportIssue: () => setState(() => _tab = _reportTab)),
             ),
             JanDestination(
               label: AppStrings.of('nav_submit'),
@@ -123,7 +116,7 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
               icon: Icons.list_alt_outlined,
               selectedIcon: Icons.list_alt_rounded,
               heading: AppStrings.of('nav_my_complaints'),
-              builder: (_) => ComplaintListScreen(onSubmitComplaint: () => setState(() => _tab = 1)),
+              builder: (_) => ComplaintListScreen(onSubmitComplaint: () => setState(() => _tab = _reportTab)),
             ),
             JanDestination(
               label: AppStrings.of('nav_community'),
@@ -131,7 +124,7 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
               selectedIcon: Icons.people_rounded,
               heading: AppStrings.of('nav_community'),
               subheading: AppStrings.of('subtitle_community'),
-              builder: (_) => CommunityHeatmapScreen(embedded: true, onSubmitComplaint: () => setState(() => _tab = 1)),
+              builder: (_) => CommunityHeatmapScreen(embedded: true, onSubmitComplaint: () => setState(() => _tab = _reportTab)),
             ),
           ],
         );

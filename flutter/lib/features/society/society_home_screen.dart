@@ -5,8 +5,7 @@ import '../../core/theme/jan_tokens.dart';
 import '../../core/widgets/jan_shell.dart';
 import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
-import '../auth/auth_api.dart';
-import '../auth/screens/login_screen.dart';
+import '../auth/auth_navigation.dart';
 import 'audit/society_audit_screen.dart';
 import 'community/community_board_screen.dart';
 import 'gate/guard_desk_screen.dart';
@@ -17,6 +16,7 @@ import 'helpdesk/helpdesk_workers_screen.dart';
 import 'helpdesk/resident_helpdesk_screen.dart';
 import 'helpdesk/worker_jobs_screen.dart';
 import 'mode_picker_screen.dart';
+import 'mode_switch.dart';
 import 'society_api.dart';
 import 'society_members_screen.dart';
 import 'society_units_screen.dart';
@@ -63,16 +63,10 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
     return 'Society';
   }
 
-  Future<void> _logout() async {
-    await AuthApi.instance.logout();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
-  }
+  Future<void> _logout() => confirmSignOut(context);
 
-  void _switchMode() {
-    _session.clear();
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ModePickerScreen()));
-  }
+  void _changeSociety() =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ModePickerScreen()));
 
   List<JanDestination> get _destinations => [
         JanDestination(
@@ -184,6 +178,7 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
     final destinations = _destinations;
     return JanShell(
       roleLabel: _roleLabel,
+      modeSwitch: const HomeModeSwitch(current: HomeMode.society),
       identity: Text(_session.societyName ?? 'My society',
           style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
       currentIndex: _tab.clamp(0, destinations.length - 1),
@@ -195,7 +190,7 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
           tooltip: trs('SOS'),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SosScreen())),
         ),
-        JanShellAction(icon: Icons.swap_horiz_rounded, tooltip: trs('Switch to Public or another society'), onPressed: _switchMode),
+        JanShellAction(icon: Icons.swap_horiz_rounded, tooltip: trs('Change society'), onPressed: _changeSociety),
       ],
       destinations: destinations,
     );

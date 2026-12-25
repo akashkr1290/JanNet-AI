@@ -9,6 +9,7 @@ import 'complaints/screens/officer_home_screen.dart';
 import 'complaints/screens/verification_home_screen.dart';
 import 'settings/settings_api.dart';
 import 'society/mode_picker_screen.dart';
+import 'society/mode_switch.dart';
 import 'society/society_api.dart';
 import 'society/society_home_screen.dart';
 
@@ -62,15 +63,13 @@ Future<Widget> _citizenHome() async {
   try {
     final mode = await session.lastMode;
     if (mode == SocietySession.modePublic) return const ComplaintHomeScreen();
-    final lastSociety = await session.lastSocietyId;
-    if (mode == SocietySession.modeSociety && lastSociety != null) {
+    if (mode == SocietySession.modeSociety) {
       try {
-        await SocietyApi.instance.enter(lastSociety);
-        return const SocietyHomeScreen();
+        if (await enterMySociety()) return const SocietyHomeScreen();
       } catch (_) {
-        // Membership removed or society suspended: let the person choose.
-        return const ModePickerScreen();
+        // Offline or society features off: let the person choose.
       }
+      return const ModePickerScreen();
     }
     final mine = await SocietyApi.instance.mine();
     if (mine.isNotEmpty) return const ModePickerScreen();

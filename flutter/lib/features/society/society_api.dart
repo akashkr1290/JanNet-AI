@@ -257,6 +257,9 @@ class SocietySession {
     await _storage.write(key: _modeKey, value: modePublic);
   }
 
+  /// Society chosen before signing in: open my society after sign-in.
+  Future<void> rememberSociety() => _storage.write(key: _modeKey, value: modeSociety);
+
   Future<void> _remember(String id) async {
     await _storage.write(key: _modeKey, value: modeSociety);
     await _storage.write(key: _societyKey, value: id);

@@ -6,14 +6,15 @@ import '../../core/theme/jan_tokens.dart';
 import '../../core/widgets/error_text.dart';
 import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
+import '../auth/auth_navigation.dart';
 import '../complaints/screens/complaint_home_screen.dart';
 import 'join_society_screen.dart';
 import 'society_api.dart';
 import 'society_home_screen.dart';
 
-/// After login: Public (report civic issues to the government) or one of my
-/// societies. The choice is remembered on this device; the Public and Society
-/// homes both have a button to come back here.
+/// After login: Civic (report civic issues to the government) or one of my
+/// societies. The choice is remembered on this device; both homes have the
+/// Civic / Society switch (mode_switch.dart).
 class ModePickerScreen extends StatefulWidget {
   const ModePickerScreen({super.key});
 
@@ -37,7 +38,7 @@ class _ModePickerScreenState extends State<ModePickerScreen> {
   Future<void> _public() async {
     await SocietySession.instance.rememberPublic();
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ComplaintHomeScreen()));
+    openAsOnlyPage(Navigator.of(context), const ComplaintHomeScreen());
   }
 
   Future<void> _society(EnterableSociety society) async {
@@ -48,7 +49,7 @@ class _ModePickerScreenState extends State<ModePickerScreen> {
     try {
       await SocietyApi.instance.enter(society.societyId);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SocietyHomeScreen()));
+      openAsOnlyPage(Navigator.of(context), const SocietyHomeScreen());
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -121,13 +122,13 @@ class _ModePickerScreenState extends State<ModePickerScreen> {
               _choice(
                 icon: Icons.account_balance_rounded,
                 color: JanColors.primary,
-                title: 'Public',
+                title: 'Civic',
                 subtitle: 'Report road, water, garbage and other civic issues to the government.',
                 onTap: _entering == null ? _public : null,
               ),
               const JanSectionHeader(title: 'My society'),
               if (snapshot.hasError)
-                ErrorText(trs('Could not load your societies. You can still use Public.')),
+                ErrorText(trs('Could not load your societies. You can still use Civic.')),
               for (final s in societies)
                 _choice(
                   icon: Icons.apartment_rounded,

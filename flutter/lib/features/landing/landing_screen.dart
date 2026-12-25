@@ -4,9 +4,10 @@ import '../../core/theme/jan_tokens.dart';
 import '../../core/widgets/jan_language_menu.dart';
 import '../../core/widgets/jan_logo.dart';
 import '../../core/widgets/jan_motion.dart';
+import '../../core/widgets/jan_surfaces.dart';
 import '../auth/screens/login_screen.dart';
-import '../auth/screens/register_screen.dart';
 import '../complaints/widgets/category_visuals.dart';
+import '../society/society_api.dart';
 import '../../core/l10n/tr_text.dart';
 
 /// UI phase 1: public landing page shown to signed-out visitors.
@@ -17,11 +18,22 @@ import '../../core/l10n/tr_text.dart';
 class LandingScreen extends StatelessWidget {
   const LandingScreen({super.key});
 
-  void _report(BuildContext context) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen()));
-
-  void _track(BuildContext context) =>
+  /// Sign-in first: most people who report already have an account, and the
+  /// sign-in form has the Register link for the others.
+  void _signIn(BuildContext context) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+
+  Future<void> _civic(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    await SocietySession.instance.rememberPublic();
+    if (navigator.mounted) navigator.push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+  }
+
+  Future<void> _society(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    await SocietySession.instance.rememberSociety();
+    if (navigator.mounted) navigator.push(MaterialPageRoute(builder: (_) => const LoginScreen()));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,8 +42,14 @@ class LandingScreen extends StatelessWidget {
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(child: _Header(onSignIn: () => _track(context))),
-            SliverToBoxAdapter(child: _Hero(onReport: () => _report(context), onTrack: () => _track(context))),
+            SliverToBoxAdapter(child: _Header(onSignIn: () => _signIn(context))),
+            SliverToBoxAdapter(
+              child: _Hero(
+                onReport: () => _civic(context),
+                onTrack: () => _civic(context),
+                onSociety: () => _society(context),
+              ),
+            ),
             const SliverToBoxAdapter(child: _Categories()),
             const SliverToBoxAdapter(child: _Steps()),
             const SliverToBoxAdapter(child: _LocationSection()),
@@ -92,7 +110,8 @@ class _Header extends StatelessWidget {
 class _Hero extends StatelessWidget {
   final VoidCallback onReport;
   final VoidCallback onTrack;
-  const _Hero({required this.onReport, required this.onTrack});
+  final VoidCallback onSociety;
+  const _Hero({required this.onReport, required this.onTrack, required this.onSociety});
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +137,8 @@ class _Hero extends StatelessWidget {
             style: TextStyle(color: JanColors.slate, fontSize: 17, height: 1.5),
           ),
           const SizedBox(height: JanSpace.xl),
+          _ModeChoice(onCivic: onReport, onSociety: onSociety),
+          const SizedBox(height: JanSpace.lg),
           Wrap(
             spacing: JanSpace.sm,
             runSpacing: JanSpace.sm,
@@ -154,6 +175,47 @@ class _Hero extends StatelessWidget {
                   )
                 : Column(children: [text, const SizedBox(height: JanSpace.xxl), visual]),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The two sides of the app, before signing in: public problems or my housing society.
+class _ModeChoice extends StatelessWidget {
+  final VoidCallback onCivic;
+  final VoidCallback onSociety;
+  const _ModeChoice({required this.onCivic, required this.onSociety});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _card(Icons.account_balance_outlined, 'Civic', 'Roads, water, garbage, street lights and other public problems.',
+            onCivic),
+        const SizedBox(height: JanSpace.sm),
+        _card(Icons.apartment_outlined, 'Society', 'Visitors, helpdesk and notices of your housing society.', onSociety),
+      ],
+    );
+  }
+
+  Widget _card(IconData icon, String title, String subtitle, VoidCallback onTap) {
+    return JanCard(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(icon, color: JanColors.primary, size: 30),
+          const SizedBox(width: JanSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                Text(subtitle, style: const TextStyle(color: JanColors.slate, fontSize: 15, height: 1.35)),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: JanColors.slate),
         ],
       ),
     );
