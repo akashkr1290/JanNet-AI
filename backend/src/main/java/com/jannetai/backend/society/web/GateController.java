@@ -119,7 +119,7 @@ public class GateController {
         return pdf(reportService.download(date));
     }
 
-    @Operation(summary = "A one-time link (5 minutes) to the register PDF, for the app to open in a browser")
+    @Operation(summary = "A link (15 minutes) to the register page with its PDF download, for the app to open in a browser")
     @PostMapping("/register/pdf-link")
     public ReportLinkResponse registerPdfLink(
             @RequestParam(value = "date", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {

@@ -10,11 +10,12 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
- * The daily gate register PDF for guards and the Society Admin: a direct
- * download with the society token, or a one-time link the app opens outside
- * itself.
+ * The daily gate register for guards and the Society Admin: a direct PDF
+ * download with the society token, or a short-lived link the app opens in the
+ * browser (a page, with the PDF behind its Download button).
  */
 @Service
 public class GateReportService {
@@ -25,14 +26,16 @@ public class GateReportService {
     private final GateStore store;
     private final GateAccess access;
     private final GateReportPdf pdf;
+    private final GateReportPage page;
     private final GateReportLinks links;
 
     public GateReportService(SocietyJdbc societyJdbc, GateStore store, GateAccess access, GateReportPdf pdf,
-                             GateReportLinks links) {
+                             GateReportPage page, GateReportLinks links) {
         this.societyJdbc = societyJdbc;
         this.store = store;
         this.access = access;
         this.pdf = pdf;
+        this.page = page;
         this.links = links;
     }
 
@@ -47,7 +50,7 @@ public class GateReportService {
         return render(society.dbName(), society.name(), slug(society.dbName()), wanted);
     }
 
-    /** A one-time link to the PDF of one day (default today), for the guard desk. */
+    /** A short-lived link to the register of one day (default today), for the guard desk. */
     public ReportLinkResponse link(LocalDate day) {
         CurrentSociety society = access.requireDesk();
         LocalDate wanted = dayOrToday(day);
@@ -57,18 +60,32 @@ public class GateReportService {
                 now.plus(GateReportLinks.TTL));
     }
 
-    /** Opens a one-time link (no login: holding the link is the permission). */
-    public Report open(String token) {
-        GateReportLinks.Ticket ticket = links.redeem(token, Instant.now())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "This download link has expired or was already used. Ask for a new one in the app."));
+    /** The register page of a link (no login: holding the link is the permission). */
+    public String openPage(String token) {
+        GateReportLinks.Ticket ticket = ticket(token);
+        return page.build(ticket.societyName(), ticket.day(), entries(ticket.dbName(), ticket.day()), token + "/pdf");
+    }
+
+    /** The PDF of a link, from the page's Download button. */
+    public Report openPdf(String token) {
+        GateReportLinks.Ticket ticket = ticket(token);
         return render(ticket.dbName(), ticket.societyName(), ticket.societySlug(), ticket.day());
     }
 
+    private GateReportLinks.Ticket ticket(String token) {
+        return links.find(token, Instant.now())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "This link has expired. Open the register again from the app."));
+    }
+
     Report render(String dbName, String societyName, String slug, LocalDate day) {
+        return new Report(fileName(slug, day),
+                pdf.build(societyName, day, entries(dbName, day), LocalDateTime.now()));
+    }
+
+    private List<GateStore.EntryRow> entries(String dbName, LocalDate day) {
         LocalDateTime[] range = GateRules.dayInUtc(day);
-        var entries = store.entriesBetween(societyJdbc.forDatabase(dbName), range[0], range[1], GateService.REGISTER_LIMIT);
-        return new Report(fileName(slug, day), pdf.build(societyName, day, entries, LocalDateTime.now()));
+        return store.entriesBetween(societyJdbc.forDatabase(dbName), range[0], range[1], GateService.REGISTER_LIMIT);
     }
 
     static LocalDate dayOrToday(LocalDate day) {

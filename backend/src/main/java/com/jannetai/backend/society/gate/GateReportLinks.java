@@ -12,16 +12,17 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * One-time download links for the gate register PDF, so the app can open the
- * PDF in the phone's browser or viewer without sending the login token. A
- * link names one society database and one day, works once and for 5 minutes,
+ * Short-lived links to the gate register, so the app can open it in the
+ * phone's browser without sending the login token. A link names one society
+ * database and one day, works for 15 minutes (the page, its PDF and a reload),
  * and lives only in this server's memory (lost on restart, which only means
  * asking for a new link).
  */
 @Component
 public class GateReportLinks {
 
-    static final Duration TTL = Duration.ofMinutes(5);
+    /** Long enough to read the page and then press Download. */
+    static final Duration TTL = Duration.ofMinutes(15);
     static final int MAX_OPEN_LINKS = 500;
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -43,13 +44,17 @@ public class GateReportLinks {
         return token;
     }
 
-    /** The ticket for a token, once; empty when unknown, used or expired. */
-    public Optional<Ticket> redeem(String token, Instant now) {
+    /** The ticket for a token until it expires (the page and its PDF use the same link); empty when unknown or expired. */
+    public Optional<Ticket> find(String token, Instant now) {
         if (token == null) {
             return Optional.empty();
         }
-        Ticket ticket = tickets.remove(token);
-        if (ticket == null || !ticket.expiresAt().isAfter(now)) {
+        Ticket ticket = tickets.get(token);
+        if (ticket == null) {
+            return Optional.empty();
+        }
+        if (!ticket.expiresAt().isAfter(now)) {
+            tickets.remove(token);
             return Optional.empty();
         }
         return Optional.of(ticket);
