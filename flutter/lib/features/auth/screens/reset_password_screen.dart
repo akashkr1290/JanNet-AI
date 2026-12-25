@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../../../core/mobile_number.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/theme/jan_tokens.dart';
+import '../../../core/validators.dart';
 import '../../../core/widgets/jan_form_widgets.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../widgets/auth_layout.dart';
@@ -32,9 +33,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _loading = false;
   String? _error;
-
-  static final _passwordPattern =
-      RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$');
 
   @override
   void initState() {
@@ -122,9 +120,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               obscureText: true,
               autofillHints: const [AutofillHints.newPassword],
               decoration: const InputDecoration(prefixIcon: Icon(Icons.lock_outline_rounded)),
-              validator: (v) => (v == null || !_passwordPattern.hasMatch(v))
-                  ? 'At least 8 characters, with upper, lower, a digit, and a special character'
-                  : null,
+              validator: validateNewPassword,
             ),
             JanPasswordStrength(controller: _newPasswordController),
             const SizedBox(height: JanSpace.md),

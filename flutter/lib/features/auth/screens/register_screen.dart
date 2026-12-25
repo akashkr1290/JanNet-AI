@@ -49,8 +49,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _areaError;
 
   static final _mobilePattern = RegExp(r'^[6-9]\d{9}$');
-  static final _passwordPattern =
-      RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$');
 
   Future<void> _submit() async {
     final fieldsValid = _formKey.currentState!.validate();
@@ -212,9 +210,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                   ),
                 ),
-                validator: (v) => (v == null || !_passwordPattern.hasMatch(v))
-                    ? 'At least 8 characters, with upper, lower, a digit, and a special character'
-                    : null,
+                validator: validateNewPassword,
               ),
               JanPasswordStrength(controller: _passwordController),
               const SizedBox(height: JanSpace.md),

@@ -16,6 +16,13 @@ bool isValidPersonName(String name) {
   return length >= 2 && length <= 100 && _personNamePattern.hasMatch(name);
 }
 
+final RegExp _passwordPattern = RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$');
+
+/// Form-field validator of a new password (backend RegisterRequest rule).
+String? validateNewPassword(String? value) => _passwordPattern.hasMatch(value ?? '')
+    ? null
+    : 'At least 8 characters, with upper, lower, a digit, and a special character';
+
 /// Form-field validator: null when valid, otherwise the message to show.
 String? validatePersonName(String? value) {
   final v = value?.trim() ?? '';
