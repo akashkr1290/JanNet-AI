@@ -32,6 +32,7 @@ isolation) and docs/ORACLE_CLOUD.md (the server).
 | Deleted or hidden community posts | 30 days, then removed with comments and votes | Housekeeping |
 | Daily help removed from every flat | Name and number stay (for attendance history), the gate code is freed | |
 | Number plate photos | Never stored | |
+| Proof of the flat (join requests) | Until the request is decided, at most 30 days | `ProofSweepJob`, and at once with the decision |
 
 Residents never see a visitor's mobile number or another flat's daily help
 flats. Workers' positions are visible only to the maintenance team and the

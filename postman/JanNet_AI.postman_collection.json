@@ -9684,6 +9684,54 @@
           "response": []
         },
         {
+          "name": "Add a proof to my request",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/societies/memberships/{{membershipId}}/proof",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "societies",
+                "memberships",
+                "{{membershipId}}",
+                "proof"
+              ]
+            },
+            "description": "Login token of the requester. PENDING requests only. Replaces an earlier proof.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "proofType",
+                  "value": "RENT_AGREEMENT",
+                  "type": "text"
+                },
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Cancel my join request",
           "request": {
             "method": "POST",
@@ -10224,6 +10272,72 @@
               ]
             },
             "description": "Society token. Society Admin sees all; an owner sees TENANT/FAMILY requests for their own flats. status defaults to PENDING.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ask for a proof",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/members/{{membershipId}}/ask-proof",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "members",
+                "{{membershipId}}",
+                "ask-proof"
+              ]
+            },
+            "description": "Society token, Society Admin. 204; at most one notification an hour.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "See the proof",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/members/{{membershipId}}/proof",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "members",
+                "{{membershipId}}",
+                "proof"
+              ]
+            },
+            "description": "Society token, Society Admin. The link works for 5 minutes.",
             "auth": {
               "type": "bearer",
               "bearer": [

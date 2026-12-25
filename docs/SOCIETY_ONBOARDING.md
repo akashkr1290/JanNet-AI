@@ -21,6 +21,8 @@ the flat owner) approves them. Builds on [SOCIETY_FOUNDATION.md](SOCIETY_FOUNDAT
    - **Owner** requests: the Society Admin.
    - **Tenant / family** requests: the Society Admin or an approved owner of
      that same flat.
+   The Society Admin approves an **owner** or **tenant** only with a proof (see below). The flat's
+   owner vouches for a tenant and needs none; family members need none.
 7. Once approved, the resident enters the society. From then on the app opens
    the mode chosen last time (Public or that society) on this device.
 
@@ -92,13 +94,34 @@ Postman: folder **21. JanNet Society (Sections 1-2)** in
 `postman/JanNet_AI.postman_collection.json` (variables `societyId`,
 `societyToken`, `unitId`, `blockId`, `membershipId`).
 
+## Proof of the flat
+
+- The person adds a photo of the **rent agreement** or **electricity bill**, with the request or later.
+  Aadhaar and other identity documents are never asked for.
+- Only the Society Admin of that society can open it, through a link that works for 5 minutes. Every
+  look is written to the platform audit log (`SOCIETY_PROOF_VIEWED`).
+- The file is deleted when the request is approved, rejected, cancelled or removed. `ProofSweepJob`
+  runs every hour: it retries files storage refused to delete, and deletes proofs of requests nobody
+  decided for 30 days.
+- Before approving, the admin sees: mobile or e-mail verified, whether the flat already has an owner,
+  and the proof. "Ask for proof" sends the person a notification (at most one an hour).
+
+| Method and path | Who | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/societies/memberships/{id}/proof` | Requester | Multipart `proofType` (RENT_AGREEMENT, ELECTRICITY_BILL) and `photo` (JPEG, PNG or WebP, 5 MB) |
+| `GET /api/v1/society/members/{id}/proof` | Society Admin | `{"proofType", "url", "addedAt"}` |
+| `POST /api/v1/society/members/{id}/ask-proof` | Society Admin | Ask the person for a proof |
+
 ## Database changes
+
+- Platform database: `V42__resident_proof.sql` adds `proof_type`, `proof_key`, `proof_added_at` and
+  `proof_requested_at` to `society_memberships`.
 
 - Platform database: `V40__society_search_index.sql` (indexes for search by
   name and PIN code). No new tables.
 - Society databases: none. Blocks and units already exist from
   `database/society-migrations/V1__society_core.sql`.
-- The pending Sahayak insights patch must now use **V41** (V39 and V40 are taken).
+- The pending Sahayak insights patch must now use **V43** or later (V42 is taken).
 
 ## Privacy
 

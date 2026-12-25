@@ -385,7 +385,9 @@ approval of every post.
   table with block filter, search, residents per unit, edit and delete of units and blocks; CSV file
   upload on the website. New: `PUT` and `DELETE` for `/society/blocks/{id}` and `/society/units/{id}`.
   No database change.
-- [ ] Part 2, Resident Access: proof and checks before approval.
+- [x] Part 2, Resident Access: owners and tenants add a photo of the rent agreement or electricity
+  bill; the Society Admin sees checks per request, opens the proof, asks for a missing one, and can
+  approve an owner or tenant only with a proof. The file is deleted with the decision. Migration V42.
 - [ ] Part 3, Facility Staff: invitation links.
 - [ ] Part 4, Staff Categories: add and edit.
 - [ ] Part 5, Community Board: Notice, Poll and Event tabs, approval of every post.
