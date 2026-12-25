@@ -9,15 +9,25 @@ import '../../core/widgets/jan_theme_button.dart';
 import '../auth/screens/login_screen.dart';
 import '../complaints/widgets/category_visuals.dart';
 import '../society/society_api.dart';
+import 'first_page.dart';
 import '../../core/l10n/tr_text.dart';
 
-/// UI phase 1: public landing page shown to signed-out visitors.
+/// Public first page for signed-out visitors.
 /// Honest by design: no statistics, testimonials or partner claims, and no
-/// stock photography - the visuals are drawn with the app's own design
-/// system. Reporting needs an account, so both calls to action lead to the
-/// existing sign-in / registration screens.
-class LandingScreen extends StatelessWidget {
+/// stock photography. Reporting needs an account, so every call to action
+/// leads to sign-in, which has the Register link.
+///
+/// The website shows the 3D page (web/first_page/). The Android app, and
+/// browsers without WebGL, show the page drawn below.
+class LandingScreen extends StatefulWidget {
   const LandingScreen({super.key});
+
+  @override
+  State<LandingScreen> createState() => _LandingScreenState();
+}
+
+class _LandingScreenState extends State<LandingScreen> {
+  bool _use3d = firstPageAvailable;
 
   /// Sign-in first: most people who report already have an account, and the
   /// sign-in form has the Register link for the others.
@@ -38,6 +48,21 @@ class LandingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_use3d) {
+      return Scaffold(
+        backgroundColor: JanColors.background,
+        body: SizedBox.expand(
+          child: firstPage(FirstPageActions(
+            onCivic: () => _civic(context),
+            onSociety: () => _society(context),
+            onSignIn: () => _signIn(context),
+            onPrivacy: () => Navigator.of(context).pushNamed('/privacy'),
+            onTerms: () => Navigator.of(context).pushNamed('/terms'),
+            onUnavailable: () => setState(() => _use3d = false),
+          )),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: JanColors.background,
       body: SafeArea(
