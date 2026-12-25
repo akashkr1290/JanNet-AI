@@ -1,0 +1,12 @@
+{
+  "name": "first-page-3d",
+  "private": true,
+  "description": "Builds web/first_page/scene3d.js",
+  "scripts": {
+    "build": "esbuild scene3d.src.js --bundle --minify --format=iife --global-name=CityGlass --legal-comments=inline --banner:js='/* Built from tool/first_page_3d. Contains three.js 0.170 (MIT), https://threejs.org/license */' --outfile=../../web/first_page/scene3d.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.170.0"
+  }
+}
