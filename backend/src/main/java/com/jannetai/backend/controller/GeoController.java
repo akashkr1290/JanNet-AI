@@ -186,7 +186,7 @@ public class GeoController {
         return areas.village(code);
     }
 
-    private static void requireIndia(double lat, double lng) {
+    static void requireIndia(double lat, double lng) {
         if (lat < 6 || lat > 38 || lng < 68 || lng > 98) {
             throw new IllegalArgumentException("The point is outside India");
         }

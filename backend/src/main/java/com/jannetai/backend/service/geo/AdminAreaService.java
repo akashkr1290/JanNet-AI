@@ -104,11 +104,24 @@ public class AdminAreaService {
      * villages whose names match the PIN's post offices.
      */
     public PincodeAreaResponse pincode(String pincode) {
+        requirePincode(pincode);
+        return pincode(pincode, google.geocodePincode(pincode));
+    }
+
+    /** The same from our own data only - for people without an account, who must not be able to spend map quota. */
+    public PincodeAreaResponse pincodeFromOwnData(String pincode) {
+        requirePincode(pincode);
+        return pincode(pincode, Optional.empty());
+    }
+
+    private static void requirePincode(String pincode) {
         if (pincode == null || !pincode.matches("[1-9][0-9]{5}")) {
             throw new IllegalArgumentException("PIN code must be 6 digits");
         }
+    }
+
+    private PincodeAreaResponse pincode(String pincode, Optional<GoogleAddress> g) {
         List<GeoRepository.PostOffice> offices = geo.postOffices(pincode);
-        Optional<GoogleAddress> g = google.geocodePincode(pincode);
 
         Integer districtCode = offices.stream().map(GeoRepository.PostOffice::districtCode).filter(Objects::nonNull)
                 .findFirst().orElse(null);

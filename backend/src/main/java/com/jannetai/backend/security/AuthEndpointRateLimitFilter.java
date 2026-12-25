@@ -48,6 +48,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class AuthEndpointRateLimitFilter extends OncePerRequestFilter {
 
     private static final String AUTH_PATH_PREFIX = "/api/v1/auth/";
+    /** Registration area look-ups: open to everyone, so counted together per network. */
+    private static final String AREAS_PATH_PREFIX = "/api/v1/public/areas/";
+    /** A person typing a PIN and picking a ward makes several calls, so this is higher than for sign-in. */
+    private static final int AREAS_LIMIT_FACTOR = 3;
     private static final long WINDOW_SECONDS = 60;
     private static final int MAX_TRACKED_KEYS = 50_000;
 
@@ -69,7 +73,8 @@ public class AuthEndpointRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
-        return !request.getRequestURI().startsWith(AUTH_PATH_PREFIX);
+        String uri = request.getRequestURI();
+        return !uri.startsWith(AUTH_PATH_PREFIX) && !uri.startsWith(AREAS_PATH_PREFIX);
     }
 
     @Override
@@ -80,7 +85,8 @@ public class AuthEndpointRateLimitFilter extends OncePerRequestFilter {
         if (windows.size() > MAX_TRACKED_KEYS) {
             windows.entrySet().removeIf(e -> now - e.getValue().windowStartEpochSecond() >= WINDOW_SECONDS);
         }
-        String key = clientIp(request) + "|" + request.getRequestURI();
+        boolean areas = request.getRequestURI().startsWith(AREAS_PATH_PREFIX);
+        String key = clientIp(request) + "|" + (areas ? AREAS_PATH_PREFIX : request.getRequestURI());
         Window window = windows.compute(key, (k, existing) -> {
             if (existing == null || now - existing.windowStartEpochSecond() >= WINDOW_SECONDS) {
                 return new Window(now, new AtomicInteger(1));
@@ -88,7 +94,7 @@ public class AuthEndpointRateLimitFilter extends OncePerRequestFilter {
             existing.count().incrementAndGet();
             return existing;
         });
-        if (window.count().get() > limitPerWindow) {
+        if (window.count().get() > (areas ? limitPerWindow * AREAS_LIMIT_FACTOR : limitPerWindow)) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setHeader("Retry-After", String.valueOf(WINDOW_SECONDS));

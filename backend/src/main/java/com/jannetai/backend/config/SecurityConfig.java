@@ -82,6 +82,9 @@ public class SecurityConfig {
                         // auth-gated. WardResponse is already documented public-safe
                         // (id/name/code only) so this adds no new data exposure.
                         .requestMatchers("/api/v1/public/wards/**").permitAll()
+                        // Registration "Where do you live?": area of a point or PIN from our own
+                        // lists only (PublicAreaController) - no map provider quota is spent.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/public/areas/**").permitAll()
                         // Audit GAP-037: maintenance/announcement banner, shown before login too.
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/public/platform-status").permitAll()
                         // Gap-backlog Patch 6 (Sep 2026 audit): image bytes behind a
@@ -90,9 +93,10 @@ public class SecurityConfig {
                         // mean "unauthorized": possessing the signed link IS the
                         // authorization, the same trust model a real S3 presigned URL uses.
                         .requestMatchers("/api/v1/images/content").permitAll()
-                        // JanNet Society gate register PDF: a random one-time link valid for
-                        // 5 minutes (GateReportLinks), same trust model as the image link above.
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/public/society-reports/*").permitAll()
+                        // JanNet Society gate register (page and PDF): a random link valid for
+                        // 15 minutes (GateReportLinks), same trust model as the image link above.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/api/v1/public/society-reports/*", "/api/v1/public/society-reports/*/pdf").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/actuator/info").permitAll()
                         // Gap-backlog Patch 17 (Sep 2026 audit): metrics/prometheus expose
                         // operational data (call volumes, latencies) - ADMIN/SUPER_ADMIN only,
