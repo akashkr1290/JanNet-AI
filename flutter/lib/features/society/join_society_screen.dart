@@ -8,6 +8,7 @@ import '../../core/theme/jan_tokens.dart';
 import '../../core/widgets/error_text.dart';
 import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
+import 'proof_widgets.dart';
 import 'society_api.dart';
 
 /// JanNet Society: find my society, pick my flat or villa, and ask to join
@@ -30,6 +31,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
   List<UnitOption> _units = const [];
   UnitOption? _unit;
   String _role = SocietyRole.owner;
+  ProofDraft _proof = const ProofDraft();
 
   bool _searching = false;
   bool _sending = false;
@@ -124,13 +126,24 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
       _error = null;
     });
     try {
-      await SocietyApi.instance.join(society.societyId, unit.unitId, _role);
+      final request = await SocietyApi.instance.join(society.societyId, unit.unitId, _role);
+      var proofSent = true;
+      final photo = ProofType.neededFor(_role) ? _proof.photo : null;
+      if (photo != null) {
+        try {
+          await SocietyApi.instance.addProof(request.membershipId, _proof.type, photo.upload);
+        } on ApiException {
+          proofSent = false; // the request itself is saved; the proof can be added from the list
+        }
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Request sent. You can enter {0} once it is approved.'
-            .replaceAll('{0}', society.name))),
+        SnackBar(content: Text(proofSent
+            ? 'Request sent. You can enter {0} once it is approved.'.replaceAll('{0}', society.name)
+            : 'Request sent, but the proof was not. Add it again under Waiting for approval.')),
       );
       setState(() {
+        _proof = const ProofDraft();
         _society = null;
         _unit = null;
         _units = const [];
@@ -141,6 +154,18 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Future<void> _addProof(SocietyMembership request) async {
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => AddProofSheet(request: request),
+    );
+    if (sent != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Proof sent to the Society Admin.')));
+    await _loadPending();
   }
 
   Future<void> _cancel(SocietyMembership request) async {
@@ -177,10 +202,31 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
                             Text(p.societyName, style: const TextStyle(fontWeight: FontWeight.w700)),
                             Text('${trs(SocietyRole.label(p.role))}, ${p.unitLabel ?? '-'}',
                                 style: TextStyle(color: JanColors.muted)),
+                            if (ProofType.neededFor(p.role))
+                              Text(
+                                p.proofAdded
+                                    ? 'Proof added'
+                                    : p.proofRequested
+                                        ? 'The Society Admin asks for a proof'
+                                        : 'No proof added yet',
+                                style: TextStyle(
+                                    color: p.proofAdded ? JanColors.teal : JanColors.amberDark,
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            Wrap(
+                              spacing: JanSpace.xs,
+                              children: [
+                                if (ProofType.neededFor(p.role))
+                                  TextButton(
+                                    onPressed: () => _addProof(p),
+                                    child: Text(p.proofAdded ? 'Change proof' : 'Add proof'),
+                                  ),
+                                TextButton(onPressed: () => _cancel(p), child: const Text('Cancel request')),
+                              ],
+                            ),
                           ],
                         ),
                       ),
-                      TextButton(onPressed: () => _cancel(p), child: const Text('Cancel request')),
                     ],
                   ),
                 ),
@@ -272,6 +318,13 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
                   : 'The flat owner or the Society Admin checks this request.',
               style: TextStyle(color: JanColors.muted),
             ),
+            if (ProofType.neededFor(_role)) ...[
+              const JanSectionHeader(title: '4. Add a proof'),
+              Text('The Society Admin needs it to approve you. You can also add it after sending the request.',
+                  style: TextStyle(color: JanColors.muted)),
+              const SizedBox(height: JanSpace.xs),
+              ProofField(value: _proof, onChanged: (d) => setState(() => _proof = d)),
+            ],
           ],
           if (_error != null) ...[
             const SizedBox(height: JanSpace.md),
