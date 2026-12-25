@@ -315,6 +315,7 @@ class SocietySession {
 
   static const _modeKey = 'jannet_mode';
   static const _societyKey = 'jannet_society_id';
+  static const _invitationKey = 'jannet_society_invitation';
   static const modePublic = 'PUBLIC';
   static const modeSociety = 'SOCIETY';
 
@@ -345,12 +346,18 @@ class SocietySession {
     await _storage.write(key: _societyKey, value: id);
   }
 
+  /// Code of the staff invitation the person is signing in or registering for.
+  Future<String?> get pendingInvitation => _storage.read(key: _invitationKey);
+  Future<void> rememberInvitation(String code) => _storage.write(key: _invitationKey, value: code);
+  Future<void> forgetInvitation() => _storage.delete(key: _invitationKey);
+
   /// On logout: forget the society and the last mode, so the next person
   /// to sign in on this device starts from the picker.
   Future<void> forget() async {
     clear();
     await _storage.delete(key: _modeKey);
     await _storage.delete(key: _societyKey);
+    await forgetInvitation();
   }
 
   void clear() {
