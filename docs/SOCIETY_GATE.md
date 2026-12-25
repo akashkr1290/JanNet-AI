@@ -89,11 +89,13 @@ the register of one Indian calendar day: in and out times in Indian time,
 visitor, type, flat, vehicle, who let them in and the status, with totals.
 Visitors' mobile numbers are not printed.
 
-The app asks `POST /api/v1/society/gate/register/pdf-link?date=` for a
-one-time link (`/api/v1/public/society-reports/<token>`) and opens it in the
-phone's browser. The link is random, works once, for 5 minutes, and is kept
-in server memory only (a restart just means asking again). SecurityConfig
-allows that one path without login.
+The app asks `POST /api/v1/society/gate/register/pdf-link?date=` for a link
+(`/api/v1/public/society-reports/<token>`) and opens it in the phone's
+browser. It shows the register as a web page with a **Download PDF** button
+(`.../<token>/pdf`), because phone browsers save a PDF at once instead of
+showing it. The link is random, works for 15 minutes, and is kept in server
+memory only (a restart just means asking again). SecurityConfig allows those
+two paths without login.
 
 ## Notifications
 
@@ -131,7 +133,8 @@ few seconds while it is open, and the guard phones the flat after 2 minutes.
 | GET | /api/v1/society/gate/register?date= | Guard desk |
 | GET | /api/v1/society/gate/register.pdf?date= | Guard desk |
 | POST | /api/v1/society/gate/register/pdf-link?date= | Guard desk |
-| GET | /api/v1/public/society-reports/{token} | Anyone with the link (once, 5 minutes) |
+| GET | /api/v1/public/society-reports/{token} | Anyone with the link, 15 minutes (web page) |
+| GET | /api/v1/public/society-reports/{token}/pdf | Anyone with the link, 15 minutes (PDF) |
 | GET | /api/v1/society/gate/waiting | Resident |
 | GET | /api/v1/society/gate/my-visitors?days= | Resident |
 | POST, GET | /api/v1/society/gate/passes | Resident |
@@ -194,4 +197,4 @@ shown as GE-0042), `gate_blocklist`, `sos_alerts`. No platform migration.
    number (or photograph a plate): "Resident vehicle, A-101"; **Let in**.
 7. Society Admin: block 9123456780; the guard cannot log that number.
 8. Owner: **SOS**. Guard: the SOS banner; **On my way**, then **Resolve**.
-9. Guard: **Today's PDF** opens the register in the browser.
+9. Guard: **View today's register** opens it in the browser; **Download PDF** there saves the file.

@@ -388,7 +388,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/auth/login",
-            "description": "Citizen login. Credentials come from citizenIdentifier/citizenPassword (local environment file; CI secrets). Captures accessToken/refreshToken for the requests that follow.",
+            "description": "Citizen login. Credentials come from citizenIdentifier/citizenPassword (local environment file; CI secrets). Captures accessToken/refreshToken for the requests that follow. Optional takeOver: false answers 409 SESSION_ACTIVE_ELSEWHERE (details: device, last use) when the account is open on another device; true or omitted signs in here and signs the other device out (V41).",
             "auth": {
               "type": "noauth"
             },
@@ -7104,6 +7104,89 @@
           "response": []
         },
         {
+          "name": "Public area by PIN (registration)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/areas/pincodes/201001",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "areas",
+                "pincodes",
+                "201001"
+              ]
+            },
+            "description": "No token. District, towns and Gram Panchayats of a PIN code, from our own lists.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Public area by location (registration)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.expect(pm.response.code).to.be.oneOf([200]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/areas/locate?lat=28.6692&lng=77.4538",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "areas",
+                "locate"
+              ],
+              "query": [
+                {
+                  "key": "lat",
+                  "value": "28.6692"
+                },
+                {
+                  "key": "lng",
+                  "value": "77.4538"
+                }
+              ]
+            },
+            "description": "No token. Area and ward of a point in India, from our own maps.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Image Content (signed link)",
           "event": [
             {
@@ -11331,7 +11414,7 @@
                 }
               ]
             },
-            "description": "Guard or Society Admin. A one-time link (5 minutes). Copy the token at the end of path into {{gateReportToken}}.",
+            "description": "Guard or Society Admin. A link that works for 15 minutes. Copy the token at the end of path into {{gateReportToken}}.",
             "auth": {
               "type": "bearer",
               "bearer": [
@@ -11346,7 +11429,7 @@
           "response": []
         },
         {
-          "name": "Open PDF link (no login)",
+          "name": "Open register page (no login)",
           "request": {
             "method": "GET",
             "header": [],
@@ -11363,7 +11446,33 @@
                 "{{gateReportToken}}"
               ]
             },
-            "description": "No login. Works once, within 5 minutes.",
+            "description": "No login. The register as a web page with a Download button, for 15 minutes.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Download register PDF (no login)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/society-reports/{{gateReportToken}}/pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "society-reports",
+                "{{gateReportToken}}",
+                "pdf"
+              ]
+            },
+            "description": "No login. The PDF behind the button on the register page.",
             "auth": {
               "type": "noauth"
             }
