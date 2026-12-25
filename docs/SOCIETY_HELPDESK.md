@@ -39,7 +39,7 @@ get 403; anyone else (and other residents) get 404, as if it did not exist.
 | --- | --- | --- | --- |
 | Owner, tenant, family | Helpdesk | Own complaints only | File, cancel, close, rate, reopen |
 | Maintenance team | Queue, Workers | Every complaint, filer's name, AI summary | Pick category, assign or reassign |
-| Society Admin | Queue (+ Workers from Home) | Same as maintenance | Same, plus set worker trades |
+| Society Admin | Queue (+ Workers from Home) | Same as maintenance | Same, plus set worker trades and categories |
 | Worker | My jobs | Only jobs given to them (flat and description, never phone numbers) | Start, mark fixed |
 
 ## Categories and time limits (society database, editable per society)
@@ -57,12 +57,22 @@ get 403; anyone else (and other residents) get 404, as if it did not exist.
 
 The time limit counts from filing. Reopening starts a new one.
 
+The Society Admin adds, changes and removes categories under "Define Staff Categories":
+
+- At most 20 in use, each name once. A changed time limit counts for complaints filed or reopened after it.
+- A category with open complaints cannot be removed. A removed one is only switched off (`is_active`) and
+  taken from every worker, so old complaints keep its name; adding the same name switches it on again.
+- `OTHER` stays and keeps its name: it takes everything that fits nowhere else.
+- New categories get a code like `C_4F2A90B1C7DE`. Every change is in the society's audit log.
+
 ## AI category (ai-service)
 
 - `POST /api/v1/ai/society/categorize` with the internal key; Gemini reads the
   text in any language. Photos from inside homes go to Gemini only with
   `SOCIETY_SEND_PHOTOS_TO_GEMINI=true` (default off: open team decision on
   the free tier).
+- The backend sends the society's own list (`categories`: code and name) with every complaint, so the AI
+  also uses added and renamed categories. Without Gemini an added category is found by the words of its name.
 - Below `SOCIETY_CATEGORY_MIN_CONFIDENCE` (0.6) the complaint waits as
   NEEDS_CATEGORY. Without Gemini (no key, timeout, quota) a keyword list in
   English, Hindi and Hinglish answers, and weak matches also wait.
@@ -74,6 +84,9 @@ The time limit counts from filing. Reopening starts a new one.
 | Method and path | Who | Purpose |
 | --- | --- | --- |
 | `GET /api/v1/society/helpdesk/categories` | Any member | Categories and time limits |
+| `POST /api/v1/society/helpdesk/categories` `{"name","slaHours"}` | Society Admin | Add a category (time limit 1 to 720 hours) |
+| `PUT /api/v1/society/helpdesk/categories/{code}` `{"name","slaHours"}` | Society Admin | Change it |
+| `DELETE /api/v1/society/helpdesk/categories/{code}` | Society Admin | Remove it |
 | `POST /api/v1/society/helpdesk/complaints` (multipart: unitId, locationType, description, photos 0-3) | Resident of that flat | File |
 | `GET /api/v1/society/helpdesk/complaints/mine?group=ACTIVE\|RESOLVED\|CLOSED` | Anyone | My complaints |
 | `GET /api/v1/society/helpdesk/complaints/{id}` | Filer, staff, its worker | Detail with photos (15-minute links), history, allowed actions |
@@ -123,7 +136,7 @@ Postman: folder **22. JanNet Society helpdesk (Section 3)** in
   `HelpdeskSweepTest`, `SocietyNotifierTest`,
   `AiServiceClientSocietyCategorizeTest`, and `SocietyHelpdeskMysqlTest`
   (real MySQL; skipped without `SOCIETY_PROVISIONER_USERNAME`).
-- ai-service: `tests/test_society_category.py` (33 tests).
+- ai-service: `tests/test_society_category.py` (38 tests).
 - Flutter: `test/features/society/helpdesk/*`.
 
 ## Manual check on a laptop

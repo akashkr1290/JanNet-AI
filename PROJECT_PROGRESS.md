@@ -391,5 +391,7 @@ approval of every post.
 - [x] Part 3, Facility Staff: the Society Admin makes a one-time link for a guard, worker or
   maintenance person and sends it on WhatsApp; the person registers or signs in and joins. New screen
   "Manage Facility Staff" with joined and invited staff. Setting `SOCIETY_WEB_BASE_URL`. Migration V43.
-- [ ] Part 4, Staff Categories: add and edit.
+- [x] Part 4, Staff Categories: the Society Admin ticks in a table which work each worker does, and
+  adds, changes and removes categories with their time limits. The AI gets each society's own list, so
+  complaints also go to added categories. No migration.
 - [ ] Part 5, Community Board: Notice, Poll and Event tabs, approval of every post.
