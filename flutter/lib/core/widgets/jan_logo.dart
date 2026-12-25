@@ -1,15 +1,15 @@
-import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/material.dart';
 
 import '../theme/jan_tokens.dart';
-import '../l10n/tr_text.dart';
 
-/// JanNet AI brand mark: a navy "J" whose stem connects into a small network
-/// of civic nodes (the reference logo's motif), drawn as vectors so it is
-/// crisp at every size on Android and Web and needs no image asset.
+/// NagrikConnect brand mark: an "N" whose top corners connect through a small
+/// network of nodes, drawn as vectors so it is crisp at every size on Android
+/// and Web. Same geometry as web/icons/nagrikconnect-logo.svg and the Android
+/// launcher icon.
 class JanLogoMark extends StatelessWidget {
   final double size;
 
-  /// White-on-navy variant for dark surfaces (e.g. the web side rail).
+  /// White variant for panels that are dark in both themes.
   final bool onDark;
 
   const JanLogoMark({super.key, this.size = 36, this.onDark = false});
@@ -18,63 +18,58 @@ class JanLogoMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: _LogoMarkPainter(onDark: onDark)),
+      child: CustomPaint(
+        painter: _LogoMarkPainter(
+          stem: onDark ? JanColors.white : JanColors.primary,
+          node: onDark ? JanColors.glow : JanColors.hot,
+        ),
+      ),
     );
   }
 }
 
 class _LogoMarkPainter extends CustomPainter {
-  final bool onDark;
-  _LogoMarkPainter({required this.onDark});
+  final Color stem;
+  final Color node;
+  const _LogoMarkPainter({required this.stem, required this.node});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = size.shortestSide;
-    final stemColor = onDark ? JanColors.white : JanColors.navy;
-    final lineColor = (onDark ? const Color(0xFF7FDCD6) : JanColors.sky).withValues(alpha: 0.85);
-
-    final hub = Offset(0.64 * s, 0.16 * s);
-    final nodes = <Offset, double>{
-      Offset(0.34 * s, 0.30 * s): 0.065 * s,
-      Offset(0.14 * s, 0.17 * s): 0.055 * s,
-      Offset(0.20 * s, 0.47 * s): 0.050 * s,
-    };
+    final s = size.shortestSide / 100;
+    Offset at(double x, double y) => Offset(x * s, y * s);
 
     final link = Paint()
-      ..color = lineColor
-      ..strokeWidth = 0.035 * s
+      ..color = node
+      ..strokeWidth = 3.5 * s
       ..strokeCap = StrokeCap.round;
-    final nodeList = nodes.keys.toList();
-    canvas.drawLine(hub, nodeList[0], link);
-    canvas.drawLine(nodeList[0], nodeList[1], link);
-    canvas.drawLine(nodeList[0], nodeList[2], link);
+    canvas.drawLine(at(74, 20), at(48, 26), link);
+    canvas.drawLine(at(48, 26), at(26, 20), link);
 
-    // The "J": stem + hooked base.
-    final stem = Paint()
-      ..color = stemColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.17 * s
-      ..strokeCap = StrokeCap.round;
-    final path = Path()
-      ..moveTo(0.64 * s, 0.32 * s)
-      ..lineTo(0.64 * s, 0.66 * s)
-      ..arcToPoint(Offset(0.30 * s, 0.66 * s), radius: Radius.circular(0.17 * s), clockwise: true);
-    canvas.drawPath(path, stem);
+    final letter = Path()
+      ..moveTo(26 * s, 84 * s)
+      ..lineTo(26 * s, 42 * s)
+      ..lineTo(74 * s, 84 * s)
+      ..lineTo(74 * s, 38 * s);
+    canvas.drawPath(
+      letter,
+      Paint()
+        ..color = stem
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 14 * s
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
 
-    canvas.drawCircle(hub, 0.085 * s, Paint()..color = JanColors.sky);
-    var i = 0;
-    for (final entry in nodes.entries) {
-      final color = i == 2 ? JanColors.tealBrand : JanColors.sky;
-      canvas.drawCircle(entry.key, entry.value, Paint()..color = color);
-      i++;
+    for (final (x, y, r) in const [(74.0, 20.0, 8.0), (48.0, 26.0, 6.0), (26.0, 20.0, 5.0)]) {
+      canvas.drawCircle(at(x, y), r * s, Paint()..color = node);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _LogoMarkPainter oldDelegate) => oldDelegate.onDark != onDark;
+  bool shouldRepaint(covariant _LogoMarkPainter oldDelegate) => oldDelegate.stem != stem || oldDelegate.node != node;
 }
 
-/// Mark + "JanNet AI" wordmark. Announced once to screen readers as "JanNet AI".
+/// Mark + "NagrikConnect" wordmark. Announced once to screen readers.
 class JanLogo extends StatelessWidget {
   final double markSize;
   final double fontSize;
@@ -85,9 +80,8 @@ class JanLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nameColor = onDark ? JanColors.white : JanColors.navy;
     return Semantics(
-      label: trs('JanNet AI'),
+      label: 'NagrikConnect',
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -96,17 +90,15 @@ class JanLogo extends StatelessWidget {
             JanLogoMark(size: markSize, onDark: onDark),
             const SizedBox(width: 8),
           ],
-          TextRich(
+          // A name: the same in every language.
+          Text.rich(
             TextSpan(
+              style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800, letterSpacing: -0.3, height: 1.1),
               children: [
-                TextSpan(text: 'JanNet ', style: TextStyle(color: nameColor)),
-                TextSpan(
-                  text: 'AI',
-                  style: TextStyle(color: onDark ? const Color(0xFF7FDCD6) : JanColors.primary),
-                ),
+                TextSpan(text: 'Nagrik', style: TextStyle(color: onDark ? JanColors.white : JanColors.navy)),
+                TextSpan(text: 'Connect', style: TextStyle(color: onDark ? JanColors.glow : JanColors.primary)),
               ],
             ),
-            style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w800, letterSpacing: -0.3, height: 1.1),
           ),
         ],
       ),

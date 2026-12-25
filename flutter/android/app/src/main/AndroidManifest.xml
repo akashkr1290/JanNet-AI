@@ -10,7 +10,7 @@
          Requested by MainActivity.startPick just before the gallery opens. -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
     <application
-        android:label="JANNet AI"
+        android:label="NagrikConnect"
         android:name="${applicationName}"
         android:icon="@drawable/ic_launcher"
         android:usesCleartextTraffic="${usesCleartextTraffic}">

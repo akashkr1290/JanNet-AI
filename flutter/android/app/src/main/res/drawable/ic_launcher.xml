@@ -1,20 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- JanNet launcher icon as a text-only vector drawable (supported natively on
-     minSdk 24+). Used instead of the template's mipmap PNGs so the repository and
-     patch contain no binary image files. Replace with a proper icon set before a
-     store release. -->
+<!-- NagrikConnect launcher icon as a text-only vector drawable (supported natively
+     on minSdk 24+). Same mark as lib/core/widgets/jan_logo.dart. Replace with a
+     full icon set (adaptive layers) before a store release. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"
-    android:viewportWidth="48"
-    android:viewportHeight="48">
+    android:viewportWidth="100"
+    android:viewportHeight="100">
     <path
-        android:fillColor="#3F51B5"
-        android:pathData="M24,2A22,22 0,1 1,23.99 2Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M24,12C17.4,12 12,17.4 12,24C12,30.6 17.4,36 24,36C30.6,36 36,30.6 36,24C36,17.4 30.6,12 24,12ZM24,31C20.1,31 17,27.9 17,24C17,20.1 20.1,17 24,17C27.9,17 31,20.1 31,24C31,27.9 27.9,31 24,31Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M24,20.5A3.5,3.5 0,1 1,23.99 20.5Z" />
+        android:fillColor="#0F4FD8"
+        android:pathData="M24,0H76A24,24 0,0 1,100 24V76A24,24 0,0 1,76 100H24A24,24 0,0 1,0 76V24A24,24 0,0 1,24 0Z" />
+    <group
+        android:translateX="14"
+        android:translateY="14"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
+        <path
+            android:strokeColor="#FFA81F"
+            android:strokeWidth="3.5"
+            android:strokeLineCap="round"
+            android:pathData="M74,20L48,26L26,20" />
+        <path
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="14"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M26,84V42L74,84V38" />
+        <path
+            android:fillColor="#FFA81F"
+            android:pathData="M66,20A8,8 0,1 1,82 20A8,8 0,1 1,66 20Z" />
+        <path
+            android:fillColor="#FFA81F"
+            android:pathData="M42,26A6,6 0,1 1,54 26A6,6 0,1 1,42 26Z" />
+        <path
+            android:fillColor="#FFA81F"
+            android:pathData="M21,20A5,5 0,1 1,31 20A5,5 0,1 1,21 20Z" />
+    </group>
 </vector>
