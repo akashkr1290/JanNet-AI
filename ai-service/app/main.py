@@ -35,7 +35,7 @@ from app.core.logging_config import (
 configure_logging()
 
 app = FastAPI(
-    title="JanNet AI - AI Service",
+    title="NagrikConnect - AI Service",
     description=(
         "AI Analysis Module (SRS 15.4) - internal microservice consumed only "
         "by the Spring Boot backend (Phase 8 wires the actual call). "

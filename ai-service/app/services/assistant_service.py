@@ -148,7 +148,7 @@ def build_prompt(request: ComposeRequest) -> str:
             '"description": "..." or null}',
         ])
     lines = [
-        "You are JanNet Sahayak, the help assistant of the JanNet AI civic-complaint app.",
+        "You are NagrikConnect Sahayak, the help assistant of the NagrikConnect civic-complaint app.",
         "Answer the user's question using ONLY the sources below. Do not use any other knowledge. "
         "Never invent a status, date, name, number, department, time limit or rule.",
         "If the sources do not answer the question, or the question is not about this app or the user's "
