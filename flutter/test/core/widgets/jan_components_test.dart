@@ -138,4 +138,46 @@ void main() {
     expect(find.text('Sign out'), findsOneWidget);
     PlatformStatusService.instance.stop();
   });
+
+  testWidgets('Back in JanShell goes to the tab before, then asks before closing the app', (tester) async {
+    var index = 0;
+    late StateSetter setTab;
+    await tester.pumpWidget(MaterialApp(
+      home: StatefulBuilder(
+        builder: (context, setState) {
+          setTab = setState;
+          return JanShell(
+            roleLabel: 'Citizen',
+            currentIndex: index,
+            onDestinationSelected: (i) => setState(() => index = i),
+            onLogout: () => fail('Back must never sign out'),
+            actions: const [],
+            destinations: [
+              for (final name in ['A', 'B', 'C'])
+                JanDestination(label: name, icon: Icons.circle_outlined, builder: (_) => Text('Page $name')),
+            ],
+          );
+        },
+      ),
+    ));
+    for (final tab in [2, 1]) {
+      setTab(() => index = tab);
+      await tester.pump();
+    }
+    expect(find.text('Page B'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Page C'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Page A'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Page A'), findsOneWidget);
+    expect(find.text('Press Back again to close the app.'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+    PlatformStatusService.instance.stop();
+  });
 }

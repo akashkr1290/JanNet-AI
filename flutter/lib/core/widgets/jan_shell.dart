@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart' show SystemNavigator;
 
 import '../platform_status.dart';
 import '../theme/jan_tokens.dart';
@@ -45,7 +46,10 @@ class JanShellAction {
 ///  * web/desktop (>= [JanBreakpoints.expanded]): a raised soft side panel
 ///    with the logo and role, a glass top bar, and width-capped content.
 /// Only the selected page is built (same behaviour as the previous shells).
-class JanShell extends StatelessWidget {
+///
+/// Back goes to the tab opened before this one, then to the first tab; there a
+/// second Back within two seconds closes the app. It never signs out.
+class JanShell extends StatefulWidget {
   final String roleLabel;
   final List<JanDestination> destinations;
   final int currentIndex;
@@ -60,11 +64,16 @@ class JanShell extends StatelessWidget {
   /// Optional floating button (the citizen's JanNet Sahayak button).
   final Widget? floatingActionButton;
 
+  /// Optional Civic / Society switch, above the page (in the side panel on
+  /// wide screens).
+  final Widget? modeSwitch;
+
   const JanShell({
     super.key,
     required this.roleLabel,
     this.identity,
     this.floatingActionButton,
+    this.modeSwitch,
     required this.destinations,
     required this.currentIndex,
     required this.onDestinationSelected,
@@ -73,7 +82,78 @@ class JanShell extends StatelessWidget {
   });
 
   @override
+  State<JanShell> createState() => _JanShellState();
+}
+
+class _JanShellState extends State<JanShell> {
+  static const _closeWindow = Duration(seconds: 2);
+
+  /// Tabs to go back to, oldest first.
+  final List<int> _visited = [];
+  bool _goingBack = false;
+  DateTime? _lastBackOnFirstTab;
+
+  @override
+  void didUpdateWidget(JanShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex == widget.currentIndex) return;
+    if (!_goingBack) {
+      _visited.remove(oldWidget.currentIndex); // each tab at most once, so Back never loops
+      _visited.add(oldWidget.currentIndex);
+    }
+    _visited.remove(widget.currentIndex);
+    _goingBack = false;
+  }
+
+  void _back() {
+    _visited.removeWhere((i) => i >= widget.destinations.length);
+    if (_visited.isNotEmpty || widget.currentIndex != 0) {
+      final target = _visited.isEmpty ? 0 : _visited.removeLast();
+      _goingBack = true;
+      widget.onDestinationSelected(target);
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastBackOnFirstTab;
+    if (last != null && now.difference(last) < _closeWindow) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackOnFirstTab = now;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(duration: _closeWindow, content: Text('Press Back again to close the app.')));
+  }
+
+  @override
   Widget build(BuildContext context) {
+    return PopScope<Object?>(
+      canPop: Navigator.of(context).canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: _JanShellLayout(widget),
+    );
+  }
+}
+
+class _JanShellLayout extends StatelessWidget {
+  final JanShell shell;
+  const _JanShellLayout(this.shell);
+
+  @override
+  Widget build(BuildContext context) {
+    final JanShell(
+      :roleLabel,
+      :identity,
+      :floatingActionButton,
+      :modeSwitch,
+      :destinations,
+      :currentIndex,
+      :onDestinationSelected,
+      :actions,
+      :onLogout,
+    ) = shell;
     final destination = destinations[currentIndex];
     final page = KeyedSubtree(key: ValueKey<int>(currentIndex), child: destination.builder(context));
     final wide = JanBreakpoints.isExpanded(context);
@@ -82,6 +162,13 @@ class JanShell extends StatelessWidget {
       children: [
         // Audit GAP-037: maintenance / announcement banner for every role.
         const ResponsiveCenter(child: PlatformStatusBanner()),
+        if (!wide && modeSwitch != null)
+          ResponsiveCenter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(JanSpace.md, JanSpace.xs, JanSpace.md, JanSpace.xxs),
+              child: modeSwitch,
+            ),
+          ),
         // Phones have no side rail: show who is signed in above the page.
         if (!wide && identity != null)
           ResponsiveCenter(
@@ -115,6 +202,7 @@ class JanShell extends StatelessWidget {
                 child: _SideRail(
                   roleLabel: roleLabel,
                   identity: identity,
+                  modeSwitch: modeSwitch,
                   destinations: destinations,
                   currentIndex: currentIndex,
                   onSelect: onDestinationSelected,
@@ -208,6 +296,7 @@ class _WideTopBar extends StatelessWidget {
 class _SideRail extends StatelessWidget {
   final String roleLabel;
   final Widget? identity;
+  final Widget? modeSwitch;
   final List<JanDestination> destinations;
   final int currentIndex;
   final ValueChanged<int> onSelect;
@@ -216,6 +305,7 @@ class _SideRail extends StatelessWidget {
   const _SideRail({
     required this.roleLabel,
     this.identity,
+    this.modeSwitch,
     required this.destinations,
     required this.currentIndex,
     required this.onSelect,
@@ -261,6 +351,8 @@ class _SideRail extends StatelessWidget {
                       style: const TextStyle(color: JanColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.1),
                     ),
             ),
+            if (modeSwitch != null)
+              Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 14), child: modeSwitch),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
