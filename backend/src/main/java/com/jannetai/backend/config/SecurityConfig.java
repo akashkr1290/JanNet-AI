@@ -101,6 +101,9 @@ public class SecurityConfig {
                         // Accepting it is under /api/v1/societies and needs an account.
                         .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/v1/public/society-invitations/*").permitAll()
+                        // Receipts and ledgers behind a random link that works for ten minutes (BillingFiles).
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/api/v1/public/society-files/*").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/actuator/info").permitAll()
                         // Gap-backlog Patch 17 (Sep 2026 audit): metrics/prometheus expose
                         // operational data (call volumes, latencies) - ADMIN/SUPER_ADMIN only,
