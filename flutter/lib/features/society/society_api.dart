@@ -1,7 +1,9 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/api/api_config.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/api/upload_file.dart';
 
 /// JanNet Society: roles a person can hold inside a society (backend SocietyRole).
 class SocietyRole {
@@ -40,6 +42,10 @@ class SocietyMembership {
   final String? unitLabel;
   final String? unitId;
 
+  /// While the request waits: is a proof added, and did the Society Admin ask for one?
+  final bool proofAdded;
+  final bool proofRequested;
+
   const SocietyMembership({
     required this.membershipId,
     required this.societyId,
@@ -49,6 +55,8 @@ class SocietyMembership {
     required this.status,
     this.unitLabel,
     this.unitId,
+    this.proofAdded = false,
+    this.proofRequested = false,
   });
 
   bool get isApproved => status == 'APPROVED';
@@ -64,6 +72,8 @@ class SocietyMembership {
         status: json['status'] as String? ?? '',
         unitLabel: json['unitLabel'] as String?,
         unitId: json['unitId'] as String?,
+        proofAdded: json['proofAdded'] as bool? ?? false,
+        proofRequested: json['proofRequested'] as bool? ?? false,
       );
 }
 
@@ -178,6 +188,54 @@ class BulkUnitsResult {
       );
 }
 
+/// What a resident may add as proof of the flat (backend ProofType).
+class ProofType {
+  static const rentAgreement = 'RENT_AGREEMENT';
+  static const electricityBill = 'ELECTRICITY_BILL';
+  static const all = [rentAgreement, electricityBill];
+
+  /// English label; the Text widget translates it.
+  static String label(String? type) => switch (type) {
+        rentAgreement => 'Rent agreement',
+        electricityBill => 'Electricity bill',
+        _ => 'Proof',
+      };
+
+  /// Owners and tenants add a proof; a family member lives with one of them.
+  static bool neededFor(String role) => role == SocietyRole.owner || role == SocietyRole.tenant;
+}
+
+/// What the Society Admin can check before approving a request.
+class RequestChecks {
+  final bool contactVerified;
+  final String? flatOwner;
+  final bool proofNeeded;
+  final String? proofType;
+  final bool proofAdded;
+  final bool proofRequested;
+
+  const RequestChecks({
+    this.contactVerified = false,
+    this.flatOwner,
+    this.proofNeeded = false,
+    this.proofType,
+    this.proofAdded = false,
+    this.proofRequested = false,
+  });
+
+  /// The server refuses an approval by the Society Admin without the proof.
+  bool get mayApprove => proofAdded || !proofNeeded;
+
+  factory RequestChecks.fromJson(Map<String, dynamic> json) => RequestChecks(
+        contactVerified: json['contactVerified'] as bool? ?? false,
+        flatOwner: json['flatOwner'] as String?,
+        proofNeeded: json['proofNeeded'] as bool? ?? false,
+        proofType: json['proofType'] as String?,
+        proofAdded: json['proofAdded'] as bool? ?? false,
+        proofRequested: json['proofRequested'] as bool? ?? false,
+      );
+}
+
 class MemberInfo {
   final String membershipId;
   final int? userId;
@@ -187,6 +245,9 @@ class MemberInfo {
   final String status;
   final String? unitLabel;
 
+  /// Only for waiting requests, and only the Society Admin gets them.
+  final RequestChecks? checks;
+
   const MemberInfo({
     required this.membershipId,
     this.userId,
@@ -195,6 +256,7 @@ class MemberInfo {
     required this.role,
     required this.status,
     this.unitLabel,
+    this.checks,
   });
 
   factory MemberInfo.fromJson(Map<String, dynamic> json) => MemberInfo(
@@ -205,6 +267,7 @@ class MemberInfo {
         role: json['role'] as String? ?? '',
         status: json['status'] as String? ?? '',
         unitLabel: json['unitLabel'] as String?,
+        checks: json['checks'] == null ? null : RequestChecks.fromJson(json['checks'] as Map<String, dynamic>),
       );
 }
 
@@ -329,6 +392,12 @@ class SocietyApi {
     return SocietyMembership.fromJson(json as Map<String, dynamic>);
   }
 
+  /// Adds a photo of the proof to my waiting request, or replaces it.
+  Future<void> addProof(String membershipId, String proofType, UploadFile photo) async {
+    await _api.postMultipart('/societies/memberships/$membershipId/proof',
+        fields: {'proofType': proofType}, photo: photo);
+  }
+
   Future<void> cancelRequest(String membershipId) async {
     await _api.post('/societies/memberships/$membershipId/cancel');
   }
@@ -442,6 +511,15 @@ class SocietyApi {
         as List<dynamic>;
     return json.map((e) => MemberInfo.fromJson(e as Map<String, dynamic>)).toList();
   }
+
+  /// Link to the proof of a waiting request; it works for a few minutes.
+  Future<String> proofUrl(String membershipId) async {
+    final json = await _inside((t) => _api.get('/society/members/$membershipId/proof', bearer: t));
+    return ApiConfig.resolve((json as Map<String, dynamic>)['url'] as String);
+  }
+
+  Future<void> askForProof(String membershipId) =>
+      _inside((t) => _api.post('/society/members/$membershipId/ask-proof', bearer: t));
 
   Future<void> approve(String membershipId) =>
       _inside((t) => _api.post('/society/members/$membershipId/approve', bearer: t));
