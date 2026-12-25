@@ -45,7 +45,7 @@ class PostCard extends StatelessWidget {
             Row(
               children: [
                 if (p.pinned) ...[
-                  const Icon(Icons.push_pin_rounded, size: 18, color: JanColors.primary),
+                  Icon(Icons.push_pin_rounded, size: 18, color: JanColors.primary),
                   const SizedBox(width: 6),
                 ],
                 Expanded(
@@ -56,7 +56,7 @@ class PostCard extends StatelessWidget {
                       if (p.kind == PostKind.poll && p.pollClosesAt != null)
                         p.pollOpen ? trs('Closes {0}').replaceAll('{0}', _when(p.pollClosesAt!)) : trs('Closed'),
                     ].where((s) => s.isNotEmpty).join('  |  '),
-                    style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                    style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                   ),
                 ),
                 Container(
@@ -75,33 +75,33 @@ class PostCard extends StatelessWidget {
                   p.mine
                       ? trs('Waiting for the Society Admin. Only you can see it now.')
                       : (p.moderationNote ?? trs('Waiting for review')),
-                  style: const TextStyle(fontSize: 12.5, color: JanColors.amberDark),
+                  style: TextStyle(fontSize: 12.5, color: JanColors.amberDark),
                 ),
               ),
             ],
             if (p.title != null) ...[
               const SizedBox(height: 6),
-              Text(p.title!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
+              Text(p.title!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
             ],
             if (p.body.isNotEmpty) ...[
               const SizedBox(height: 4),
-              Text(p.body, style: const TextStyle(fontSize: 14, color: JanColors.ink)),
+              Text(p.body, style: TextStyle(fontSize: 14, color: JanColors.ink)),
             ],
             if (p.kind == PostKind.poll) ...[
               const SizedBox(height: JanSpace.xs),
               for (final o in p.options) PollBar(option: o, mine: p.myOptionId == o.optionId,
                   onTap: p.pollOpen && onVote != null ? () => onVote!(o.optionId) : null),
               Text(trs('{0} votes').replaceAll('{0}', '${p.totalVotes}'),
-                  style: const TextStyle(fontSize: 12, color: JanColors.muted)),
+                  style: TextStyle(fontSize: 12, color: JanColors.muted)),
             ],
             if (p.kind != PostKind.poll || p.commentCount > 0) ...[
               const SizedBox(height: 6),
               Row(
                 children: [
-                  const Icon(Icons.chat_bubble_outline_rounded, size: 16, color: JanColors.muted),
+                  Icon(Icons.chat_bubble_outline_rounded, size: 16, color: JanColors.muted),
                   const SizedBox(width: 6),
                   Text(trs('{0} comments').replaceAll('{0}', '${p.commentCount}'),
-                      style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                      style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                 ],
               ),
             ],
@@ -139,7 +139,7 @@ class PollBar extends StatelessWidget {
                 Row(
                   children: [
                     if (mine) ...[
-                      const Icon(Icons.check_circle_rounded, size: 16, color: JanColors.primary),
+                      Icon(Icons.check_circle_rounded, size: 16, color: JanColors.primary),
                       const SizedBox(width: 4),
                     ],
                     Expanded(
@@ -147,7 +147,7 @@ class PollBar extends StatelessWidget {
                           style: TextStyle(fontWeight: mine ? FontWeight.w800 : FontWeight.w500, color: JanColors.ink)),
                     ),
                     Text('${option.percent}%  |  ${option.votes}',
-                        style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                        style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                   ],
                 ),
                 const SizedBox(height: 4),

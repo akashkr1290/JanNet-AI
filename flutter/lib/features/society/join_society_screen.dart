@@ -168,7 +168,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
                 child: JanCard(
                   child: Row(
                     children: [
-                      const Icon(Icons.hourglass_top_rounded, color: JanColors.warning),
+                      Icon(Icons.hourglass_top_rounded, color: JanColors.warning),
                       const SizedBox(width: JanSpace.sm),
                       Expanded(
                         child: Column(
@@ -176,7 +176,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
                           children: [
                             Text(p.societyName, style: const TextStyle(fontWeight: FontWeight.w700)),
                             Text('${trs(SocietyRole.label(p.role))}, ${p.unitLabel ?? '-'}',
-                                style: const TextStyle(color: JanColors.muted)),
+                                style: TextStyle(color: JanColors.muted)),
                           ],
                         ),
                       ),
@@ -200,7 +200,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
           if (_society == null)
             for (final s in _societies)
               ListTile(
-                leading: const Icon(Icons.apartment_rounded, color: JanColors.teal),
+                leading: Icon(Icons.apartment_rounded, color: JanColors.teal),
                 title: Text(s.name),
                 subtitle: s.place.isEmpty ? null : Text(s.place),
                 onTap: () => _pickSociety(s),
@@ -208,7 +208,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
           if (_society == null && _societies.isEmpty && _societyQuery.text.trim().length >= 2 && !_searching)
             const Padding(
               padding: EdgeInsets.only(top: JanSpace.sm),
-              child: JanBanner(message: 'No society found. Ask your Society Admin to get it added to JanNet.'),
+              child: JanBanner(message: 'No society found. Ask your Society Admin to get it added to NagrikConnect.'),
             ),
           if (_society != null) ...[
             Padding(
@@ -216,7 +216,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
               child: JanCard(
                 child: Row(
                   children: [
-                    const Icon(Icons.apartment_rounded, color: JanColors.teal),
+                    Icon(Icons.apartment_rounded, color: JanColors.teal),
                     const SizedBox(width: JanSpace.sm),
                     Expanded(child: Text(_society!.name, style: const TextStyle(fontWeight: FontWeight.w700))),
                     TextButton(
@@ -242,7 +242,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
             ),
             const SizedBox(height: JanSpace.xs),
             if (_units.isEmpty && !_searching)
-              const Text('No flat matches. Check the number with your Society Admin.',
+              Text('No flat matches. Check the number with your Society Admin.',
                   style: TextStyle(color: JanColors.muted)),
             Wrap(
               spacing: JanSpace.xs,
@@ -270,7 +270,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
               _role == SocietyRole.owner
                   ? 'The Society Admin checks owner requests.'
                   : 'The flat owner or the Society Admin checks this request.',
-              style: const TextStyle(color: JanColors.muted),
+              style: TextStyle(color: JanColors.muted),
             ),
           ],
           if (_error != null) ...[

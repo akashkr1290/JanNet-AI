@@ -132,17 +132,17 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('${h.name}  |  ${trs(HelperKind.label(h.kind))}',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                       Text(
                         [
                           if (h.flats.isNotEmpty) trs('Works in {0}').replaceAll('{0}', h.flats.join(', ')),
                           if (h.inside) trs('In {0}').replaceAll('{0}', clockTime(h.insideSince)),
                         ].join('  |  '),
-                        style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                        style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                       ),
                       if (blocked)
                         Text(trs('Blocked by the Society Admin: {0}').replaceAll('{0}', h.blockedReason!),
-                            style: const TextStyle(fontSize: 12.5, color: JanColors.error, fontWeight: FontWeight.w600)),
+                            style: TextStyle(fontSize: 12.5, color: JanColors.error, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -173,12 +173,12 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
         const SizedBox(height: JanSpace.sm),
         for (final h in _found) _helperCard(h),
         GateLabel('${trs('DAILY HELP INSIDE')} (${_inside.length})'),
-        if (_inside.isEmpty) const Text('Nobody is inside.', style: TextStyle(color: JanColors.muted)),
+        if (_inside.isEmpty) Text('Nobody is inside.', style: TextStyle(color: JanColors.muted)),
         for (final h in _inside) _helperCard(h),
       ];
 
   List<Widget> _staffList() => [
-        if (_staff.isEmpty) const Text('No workers or maintenance team yet.', style: TextStyle(color: JanColors.muted)),
+        if (_staff.isEmpty) Text('No workers or maintenance team yet.', style: TextStyle(color: JanColors.muted)),
         for (final s in _staff)
           Padding(
             padding: const EdgeInsets.only(bottom: JanSpace.xs),
@@ -198,14 +198,14 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                        Text(s.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                         Text(
                           [
                             trs(SocietyRole.label(s.role)),
                             if (s.trades.isNotEmpty) s.trades.map((t) => trs(tradeLabel(t))).join(', '),
                             if (s.onDuty) trs('In {0}').replaceAll('{0}', clockTime(s.since)),
                           ].join('  |  '),
-                          style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                          style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                         ),
                       ],
                     ),

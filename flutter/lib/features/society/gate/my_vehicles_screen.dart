@@ -116,8 +116,8 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
               if (snapshot.hasError) return ErrorText(snapshot.error.toString());
               final vehicles = snapshot.data!;
               if (vehicles.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.only(bottom: JanSpace.sm),
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: JanSpace.sm),
                   child: Text('No vehicles yet. Add yours so the guard lets them in without calling you.',
                       style: TextStyle(color: JanColors.muted)),
                 );
@@ -144,21 +144,21 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(v.display,
-                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
                                   Text(
                                       [
                                         if (v.unitLabel != null) v.unitLabel!,
                                         trs(ResidentVehicle.typeLabel(v.vehicleType)),
                                         if (v.note != null) v.note!,
                                       ].join('  |  '),
-                                      style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                                      style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                                 ],
                               ),
                             ),
                             IconButton(
                               tooltip: trs('Remove {0}').replaceAll('{0}', v.display),
                               onPressed: () => _remove(v),
-                              icon: const Icon(Icons.close_rounded, color: JanColors.muted),
+                              icon: Icon(Icons.close_rounded, color: JanColors.muted),
                             ),
                           ],
                         ),

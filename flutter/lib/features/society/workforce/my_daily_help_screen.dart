@@ -58,8 +58,8 @@ class _MyDailyHelpScreenState extends State<MyDailyHelpScreen> {
               padding: const EdgeInsets.fromLTRB(JanSpace.md, JanSpace.md, JanSpace.md, 96),
               children: [
                 if (helpers.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: JanSpace.sm),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: JanSpace.sm),
                     child: Text('No daily help yet. Add your maid, cook or driver so the guard knows them.',
                         style: TextStyle(color: JanColors.muted)),
                   ),
@@ -84,26 +84,26 @@ class _MyDailyHelpScreenState extends State<MyDailyHelpScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('${h.name}  |  ${trs(HelperKind.label(h.kind))}',
-                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                                 Text(
                                   [
                                     if (h.inside) trs('In since {0}').replaceAll('{0}', clockTime(h.insideSince)),
                                     trs('{0} days this month').replaceAll('{0}', '${h.daysThisMonth}'),
                                   ].join('  |  '),
-                                  style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                                  style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                                 ),
                               ],
                             ),
                           ),
                           if (h.inside)
-                            const Text('Inside', style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.teal)),
+                            Text('Inside', style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.teal)),
                         ],
                       ),
                     ),
                   ),
                 if (helpers.isNotEmpty) ...[
                   const SizedBox(height: JanSpace.xs),
-                  const AiNote(
+                  AiNote(
                     icon: Icons.notifications_none_rounded,
                     background: JanColors.primaryLight,
                     foreground: JanColors.primary,
@@ -193,16 +193,16 @@ class _AddHelperSheetState extends State<_AddHelperSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Add daily help', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
+            Text('Add daily help', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
             const SizedBox(height: JanSpace.sm),
             if (added != null) ...[
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-                decoration: BoxDecoration(color: JanColors.navy, borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: JanColors.contrast, borderRadius: BorderRadius.circular(14)),
                 child: Column(
                   children: [
-                    const Text('GATE CODE',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: JanColors.primaryLight)),
+                    Text('GATE CODE',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: JanColors.onContrastSoft)),
                     const SizedBox(height: 4),
                     Semantics(
                       label: trs('Gate code {0}').replaceAll('{0}', added.spacedCode),
@@ -212,8 +212,8 @@ class _AddHelperSheetState extends State<_AddHelperSheet> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text('Same code every day. Show it to the guard.',
-                        style: TextStyle(fontSize: 12.5, color: JanColors.primaryLight)),
+                    Text('Same code every day. Show it to the guard.',
+                        style: TextStyle(fontSize: 12.5, color: JanColors.onContrastSoft)),
                   ],
                 ),
               ),

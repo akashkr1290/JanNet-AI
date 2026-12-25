@@ -77,7 +77,7 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
                     borderRadius: JanRadius.mdAll,
                     child: Row(
                       children: [
-                        const GateTile(icon: Icons.block_rounded, background: JanColors.errorLight, foreground: JanColors.error),
+                        GateTile(icon: Icons.block_rounded, background: JanColors.errorLight, foreground: JanColors.error),
                         const SizedBox(width: JanSpace.sm),
                         Expanded(
                           child: Column(
@@ -89,8 +89,8 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
                                     if (b.phone != null) b.phone!,
                                     if (b.vehicleDisplay != null) b.vehicleDisplay!,
                                   ].join('  |  '),
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
-                              Text(b.reason, style: const TextStyle(fontSize: 12.5, color: JanColors.error)),
+                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                              Text(b.reason, style: TextStyle(fontSize: 12.5, color: JanColors.error)),
                             ],
                           ),
                         ),
@@ -98,7 +98,7 @@ class _BlocklistScreenState extends State<BlocklistScreen> {
                           IconButton(
                             tooltip: trs('Lift this block'),
                             onPressed: () => _remove(b),
-                            icon: const Icon(Icons.close_rounded, color: JanColors.muted),
+                            icon: Icon(Icons.close_rounded, color: JanColors.muted),
                           ),
                       ],
                     ),

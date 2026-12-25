@@ -124,13 +124,13 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
             const SizedBox(height: JanSpace.sm),
             if (posts.isEmpty)
               Text(_filter == _review ? 'Nothing is waiting for review.' : 'Nothing here yet. Start with a post or a poll.',
-                  style: const TextStyle(color: JanColors.muted)),
+                  style: TextStyle(color: JanColors.muted)),
             for (final p in posts) PostCard(post: p, onTap: () => _open(p), onVote: (o) => _vote(p, o)),
             if (_filter == _review && (_reviewList?.comments.isNotEmpty ?? false)) ...[
               const SizedBox(height: JanSpace.sm),
               Text(trs('{0} comments wait for review. Open the post to see them.')
                   .replaceAll('{0}', '${_reviewList!.comments.length}'),
-                  style: const TextStyle(color: JanColors.muted)),
+                  style: TextStyle(color: JanColors.muted)),
             ],
           ],
         ),

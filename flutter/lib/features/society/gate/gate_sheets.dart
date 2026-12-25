@@ -72,10 +72,10 @@ class _CallFlatSheetState extends State<_CallFlatSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Call {0}'.replaceAll('{0}', e.unitLabel ?? ''),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
               const SizedBox(height: JanSpace.xxs),
               Text('{0} is waiting. Nobody answered in the app.'.replaceAll('{0}', e.displayName),
-                  style: const TextStyle(color: JanColors.muted)),
+                  style: TextStyle(color: JanColors.muted)),
               const SizedBox(height: JanSpace.sm),
               FutureBuilder<List<FlatContact>>(
                 future: _future,
@@ -86,9 +86,9 @@ class _CallFlatSheetState extends State<_CallFlatSheet> {
                   if (snapshot.hasError) return ErrorText(snapshot.error.toString());
                   final contacts = snapshot.data!;
                   if (contacts.isEmpty) {
-                    return const Padding(
-                      padding: EdgeInsets.only(bottom: JanSpace.sm),
-                      child: Text('Nobody from this flat uses JanNet yet. Use the intercom or the society register.',
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: JanSpace.sm),
+                      child: Text('Nobody from this flat uses NagrikConnect yet. Use the intercom or the society register.',
                           style: TextStyle(color: JanColors.amberDark)),
                     );
                   }
@@ -154,15 +154,15 @@ class _ContactRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const GateTile(icon: Icons.person_rounded, background: JanColors.tealLight, foreground: JanColors.teal, size: 40),
+          GateTile(icon: Icons.person_rounded, background: JanColors.tealLight, foreground: JanColors.teal, size: 40),
           const SizedBox(width: JanSpace.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(contact.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                Text(contact.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                 Text([trs(SocietyRole.label(contact.role)), if (number != null) number].join('  |  '),
-                    style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                    style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
               ],
             ),
           ),
@@ -255,7 +255,7 @@ class _CodeSheetState extends State<_CodeSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Enter code', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
+            Text('Enter code', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
             const SizedBox(height: JanSpace.sm),
             TextField(
               controller: _code,
@@ -277,19 +277,19 @@ class _CodeSheetState extends State<_CodeSheet> {
                 decoration: BoxDecoration(color: JanColors.tealLight, borderRadius: BorderRadius.circular(12)),
                 child: Row(
                   children: [
-                    const Icon(Icons.verified_rounded, color: JanColors.teal),
+                    Icon(Icons.verified_rounded, color: JanColors.teal),
                     const SizedBox(width: JanSpace.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(pass.guestCount > 1 ? '${pass.guestName} + ${pass.guestCount - 1}' : pass.guestName,
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
                           Text([
                             trs(GateKind.label(pass.kind)),
                             if (pass.unitLabel != null) pass.unitLabel!,
                             if (pass.createdByName != null) trs('Code from {0}').replaceAll('{0}', pass.createdByName!),
-                          ].join('  |  '), style: const TextStyle(fontSize: 12.5, color: JanColors.teal)),
+                          ].join('  |  '), style: TextStyle(fontSize: 12.5, color: JanColors.teal)),
                         ],
                       ),
                     ),
@@ -371,14 +371,14 @@ class _FlatPickerState extends State<_FlatPicker> {
                   if (snapshot.hasError) return Center(child: ErrorText(snapshot.error.toString()));
                   final units = snapshot.data!;
                   if (units.isEmpty) {
-                    return const Center(child: Text('No flat found', style: TextStyle(color: JanColors.muted)));
+                    return Center(child: Text('No flat found', style: TextStyle(color: JanColors.muted)));
                   }
                   return ListView.builder(
                     itemCount: units.length,
                     itemBuilder: (context, i) {
                       final u = units[i];
                       return ListTile(
-                        leading: const Icon(Icons.apartment_rounded, color: JanColors.teal),
+                        leading: Icon(Icons.apartment_rounded, color: JanColors.teal),
                         title: Text(u.label),
                         subtitle: u.blockName == null ? null : Text(u.blockName!),
                         onTap: () => Navigator.of(context).pop(u),

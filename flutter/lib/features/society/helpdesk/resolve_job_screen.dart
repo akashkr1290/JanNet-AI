@@ -110,7 +110,7 @@ class _ResolveJobScreenState extends State<ResolveJobScreen> {
                       child: IconButton(
                         tooltip: trs('Remove photo'),
                         visualDensity: VisualDensity.compact,
-                        style: IconButton.styleFrom(backgroundColor: JanColors.white),
+                        style: IconButton.styleFrom(backgroundColor: JanColors.card),
                         icon: const Icon(Icons.close_rounded, size: 18),
                         onPressed: () => setState(() => _photos.removeAt(i)),
                       ),
@@ -128,15 +128,15 @@ class _ResolveJobScreenState extends State<ResolveJobScreen> {
                       width: 96,
                       height: 96,
                       decoration: BoxDecoration(
-                        color: JanColors.white,
+                        color: JanColors.card,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: JanColors.border, width: 1.2),
                       ),
-                      child: const Column(
+                      child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.photo_camera_outlined, color: JanColors.primary),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Text('Add photo', style: TextStyle(fontSize: 11.5, color: JanColors.primary, fontWeight: FontWeight.w600)),
                         ],
                       ),
@@ -154,7 +154,7 @@ class _ResolveJobScreenState extends State<ResolveJobScreen> {
             decoration: InputDecoration(hintText: trs('For example: washer changed, no leak now'), border: const OutlineInputBorder()),
           ),
           const SizedBox(height: JanSpace.sm),
-          const AiNote(
+          AiNote(
             text: 'The resident gets a notification and checks the work.',
             icon: Icons.check_circle_outline,
             background: JanColors.primaryLight,

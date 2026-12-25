@@ -132,11 +132,11 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
         children: [
           Container(
             padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-            decoration: BoxDecoration(color: JanColors.navy, borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: JanColors.contrast, borderRadius: BorderRadius.circular(14)),
             child: Column(
               children: [
-                const Text('ENTRY CODE',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: JanColors.primaryLight)),
+                Text('ENTRY CODE',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: JanColors.onContrastSoft)),
                 const SizedBox(height: 6),
                 Semantics(
                   label: trs('Entry code {0}').replaceAll('{0}', pass.code.split('').join(' ')),
@@ -153,7 +153,7 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
                       trs('one entry'),
                     ].join('  |  '),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 12.5, color: JanColors.primaryLight)),
+                    style: TextStyle(fontSize: 12.5, color: JanColors.primaryLight)),
               ],
             ),
           ),
@@ -229,7 +229,7 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
             const SizedBox(height: JanSpace.sm),
             Row(
               children: [
-                const Text('People', style: TextStyle(fontWeight: FontWeight.w600, color: JanColors.ink)),
+                Text('People', style: TextStyle(fontWeight: FontWeight.w600, color: JanColors.ink)),
                 const Spacer(),
                 IconButton(
                   tooltip: trs('Fewer people'),
@@ -251,16 +251,16 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
               borderRadius: JanRadius.mdAll,
               child: Row(
                 children: [
-                  const Icon(Icons.schedule_rounded, color: JanColors.primary),
+                  Icon(Icons.schedule_rounded, color: JanColors.primary),
                   const SizedBox(width: JanSpace.sm),
-                  const Text('When', style: TextStyle(color: JanColors.muted)),
+                  Text('When', style: TextStyle(color: JanColors.muted)),
                   const Spacer(),
-                  Text(_whenLabel(), style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
+                  Text(_whenLabel(), style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
                 ],
               ),
             ),
             const SizedBox(height: JanSpace.sm),
-            const Text('For how long', style: TextStyle(color: JanColors.muted)),
+            Text('For how long', style: TextStyle(color: JanColors.muted)),
             const SizedBox(height: JanSpace.xs),
             Wrap(
               spacing: JanSpace.xs,

@@ -100,20 +100,20 @@ class _SosScreenState extends State<SosScreen> {
                   width: 220,
                   height: 220,
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(color: JanColors.errorLight, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: JanColors.errorLight, shape: BoxShape.circle),
                   child: Container(
                     width: 170,
                     height: 170,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: JanColors.error, shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: JanColors.error, shape: BoxShape.circle),
                     child: _sending
-                        ? const CircularProgressIndicator(color: JanColors.white)
-                        : const ExcludeSemantics(
+                        ? CircularProgressIndicator(color: JanColors.onPrimary)
+                        : ExcludeSemantics(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text('SOS', style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: JanColors.white)),
-                                Text('Hold to send', style: TextStyle(fontSize: 13, color: JanColors.white)),
+                                Text('SOS', style: TextStyle(fontSize: 40, fontWeight: FontWeight.w900, color: JanColors.onPrimary)),
+                                Text('Hold to send', style: TextStyle(fontSize: 13, color: JanColors.onPrimary)),
                               ],
                             ),
                           ),
@@ -133,7 +133,7 @@ class _SosScreenState extends State<SosScreen> {
           ),
           if (_error != null) ErrorText(_error!),
           if (open.isEmpty)
-            const Text('Guards and the Society Admin get your name and flat at once.',
+            Text('Guards and the Society Admin get your name and flat at once.',
                 style: TextStyle(color: JanColors.muted)),
           for (final a in _mine)
             Padding(
@@ -154,13 +154,13 @@ class _SosScreenState extends State<SosScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(_statusLine(a), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                          Text(_statusLine(a), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                           Text(
                               [
                                 trs('Sent {0}').replaceAll('{0}', clockTime(a.createdAt)),
                                 if (a.message != null) a.message!,
                               ].join('  |  '),
-                              style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                              style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                         ],
                       ),
                     ),

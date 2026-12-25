@@ -86,7 +86,7 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
     final entry = await Navigator.of(context).push<GateEntry>(MaterialPageRoute(builder: (_) => const LogVisitorScreen()));
     if (entry == null) return;
     _toast(entry.noResidentInApp
-        ? trs('Nobody from {0} uses JanNet yet. Call the flat.').replaceAll('{0}', entry.unitLabel ?? '')
+        ? trs('Nobody from {0} uses NagrikConnect yet. Call the flat.').replaceAll('{0}', entry.unitLabel ?? '')
         : trs('{0} asked. Waiting for their answer.').replaceAll('{0}', entry.unitLabel ?? ''));
     _load(quiet: true);
   }
@@ -146,7 +146,7 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
             decoration: BoxDecoration(color: JanColors.error, borderRadius: BorderRadius.circular(12)),
             child: Row(
               children: [
-                const Icon(Icons.warning_rounded, color: JanColors.white),
+                Icon(Icons.warning_rounded, color: JanColors.onPrimary),
                 const SizedBox(width: JanSpace.xs),
                 Expanded(
                   child: Column(
@@ -157,24 +157,24 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
                           trs('SOS from {0}').replaceAll('{0}', a.raisedByName),
                           if (a.unitLabel != null) a.unitLabel!,
                         ].join(', ') + (a.message == null ? '' : ': ${a.message}'),
-                        style: const TextStyle(color: JanColors.white, fontWeight: FontWeight.w700),
+                        style: TextStyle(color: JanColors.onPrimary, fontWeight: FontWeight.w700),
                       ),
                       if (a.acknowledgedByName != null)
                         Text('{0} is on the way'.replaceAll('{0}', a.acknowledgedByName!),
-                            style: const TextStyle(color: JanColors.white, fontSize: 12.5)),
+                            style: TextStyle(color: JanColors.onPrimary, fontSize: 12.5)),
                     ],
                   ),
                 ),
                 const SizedBox(width: JanSpace.xs),
                 if (a.canAcknowledge)
                   FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: JanColors.white, foregroundColor: JanColors.error),
+                    style: FilledButton.styleFrom(backgroundColor: JanColors.card, foregroundColor: JanColors.error),
                     onPressed: _busy ? null : () => _act(() => GateApi.instance.acknowledgeSos(a.alertId)),
                     child: const Text('On my way'),
                   )
                 else if (a.canResolve)
                   FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: JanColors.white, foregroundColor: JanColors.error),
+                    style: FilledButton.styleFrom(backgroundColor: JanColors.card, foregroundColor: JanColors.error),
                     onPressed: _busy ? null : () => _resolveSos(a),
                     child: const Text('Resolve'),
                   ),
@@ -249,7 +249,7 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
             if (_busy) const LinearProgressIndicator(),
             GateLabel('${trs('WAITING FOR THE FLAT')} (${desk.waiting.length})'),
             if (desk.waiting.isEmpty)
-              const Text('Nobody is waiting.', style: TextStyle(color: JanColors.muted)),
+              Text('Nobody is waiting.', style: TextStyle(color: JanColors.muted)),
             for (final e in desk.waiting)
               GateEntryCard(
                 entry: e,
@@ -280,7 +280,7 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
                 ),
             ],
             GateLabel('${trs('INSIDE NOW')} (${desk.inside.length})'),
-            if (desk.inside.isEmpty) const Text('Nobody is inside.', style: TextStyle(color: JanColors.muted)),
+            if (desk.inside.isEmpty) Text('Nobody is inside.', style: TextStyle(color: JanColors.muted)),
             for (final e in desk.inside)
               GateEntryCard(
                 entry: e,
@@ -292,7 +292,7 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
                 ],
               ),
             const GateLabel('TODAY'),
-            if (desk.today.isEmpty) const Text('No entries yet today.', style: TextStyle(color: JanColors.muted)),
+            if (desk.today.isEmpty) Text('No entries yet today.', style: TextStyle(color: JanColors.muted)),
             for (final e in desk.today) GateEntryCard(entry: e),
           ],
         ),

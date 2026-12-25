@@ -125,14 +125,14 @@ class _SocietyAuditScreenState extends State<SocietyAuditScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(AuditEntry.actionLabel(r.action),
-                        style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
+                        style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
                     if (r.detail != null) Text(r.detail!),
                     Text(
                       [
                         '${r.actorName} (${trs(SocietyRole.label(r.actorRole))})',
                         if (r.createdAt != null) '${r.createdAt!.day}/${r.createdAt!.month}, ${clockTime(r.createdAt)}',
                       ].join('  |  '),
-                      style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                      style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                     ),
                   ],
                 ),

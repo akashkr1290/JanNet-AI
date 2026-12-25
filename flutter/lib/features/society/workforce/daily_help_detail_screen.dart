@@ -81,7 +81,7 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
             [trs(HelperKind.label(h.kind)), if (h.phone != null) h.phone!, h.flats.map((f) => f.unitLabel).join(', ')]
                 .where((p) => p.isNotEmpty)
                 .join('  |  '),
-            style: const TextStyle(color: JanColors.muted),
+            style: TextStyle(color: JanColors.muted),
           ),
           if (h.gateCode != null) ...[
             const SizedBox(height: JanSpace.xs),
@@ -89,7 +89,7 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
               label: trs('Gate code {0}').replaceAll('{0}', h.spacedCode),
               child: ExcludeSemantics(
                 child: Text('${trs('Gate code')}: ${h.spacedCode}',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
               ),
             ),
           ],
@@ -121,7 +121,7 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
                             Expanded(
                               child: Text(a.month,
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
                             ),
                             IconButton(
                                 tooltip: trs('Next month'),
@@ -132,7 +132,7 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
                         Text(
                           trs('{0} of {1} days').replaceAll('{0}', '${a.daysPresent}').replaceAll('{1}', '$lastDay'),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.teal),
+                          style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.teal),
                         ),
                         const SizedBox(height: JanSpace.sm),
                         Wrap(
@@ -146,7 +146,7 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   color: d > lastDay
-                                      ? JanColors.white
+                                      ? JanColors.card
                                       : a.presentOn(d)
                                           ? JanColors.tealLight
                                           : JanColors.errorLight,
@@ -167,7 +167,7 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
                     ),
                   ),
                   const GateLabel('LAST ENTRIES'),
-                  if (a.visits.isEmpty) const Text('No entries this month.', style: TextStyle(color: JanColors.muted)),
+                  if (a.visits.isEmpty) Text('No entries this month.', style: TextStyle(color: JanColors.muted)),
                   for (final v in a.visits.take(20))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),

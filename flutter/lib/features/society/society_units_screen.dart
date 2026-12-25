@@ -111,7 +111,7 @@ class _SocietyUnitsScreenState extends State<SocietyUnitsScreen> {
                   child: Column(
                     children: [
                       ListTile(
-                        leading: const Icon(Icons.apartment_rounded, color: JanColors.teal),
+                        leading: Icon(Icons.apartment_rounded, color: JanColors.teal),
                         title: Text(b.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text('{0} flats'.replaceAll('{0}', '${b.unitCount}')),
                         trailing: Icon(_openBlockId == b.blockId
@@ -150,8 +150,8 @@ class _UnitList extends StatelessWidget {
         }
         final list = snapshot.data!;
         if (list.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(JanSpace.md),
+          return Padding(
+            padding: const EdgeInsets.all(JanSpace.md),
             child: Text('No flats in this block yet.', style: TextStyle(color: JanColors.muted)),
           );
         }
@@ -434,7 +434,7 @@ class _AddUnitsSheetState extends State<_AddUnitsSheet> {
             if (_mode != _AddMode.csv) ...[
               const SizedBox(height: JanSpace.md),
               if (preview == null)
-                const Text('Check the numbers to see a preview.', style: TextStyle(color: JanColors.muted))
+                Text('Check the numbers to see a preview.', style: TextStyle(color: JanColors.muted))
               else
                 JanCard(
                   color: JanColors.surfaceAlt,
@@ -449,7 +449,7 @@ class _AddUnitsSheetState extends State<_AddUnitsSheet> {
                         preview.length <= 6
                             ? preview.join(', ')
                             : '${preview.take(4).join(', ')} ... ${preview.last}',
-                        style: const TextStyle(color: JanColors.muted),
+                        style: TextStyle(color: JanColors.muted),
                       ),
                     ],
                   ),
@@ -487,7 +487,7 @@ class _BulkResultDialog extends StatelessWidget {
             if (result.errors.isNotEmpty) ...[
               const SizedBox(height: JanSpace.sm),
               const Text('Lines not added:', style: TextStyle(fontWeight: FontWeight.w700)),
-              for (final e in result.errors.take(20)) Text(e, style: const TextStyle(color: JanColors.error)),
+              for (final e in result.errors.take(20)) Text(e, style: TextStyle(color: JanColors.error)),
               if (result.errors.length > 20)
                 Text('and {0} more'.replaceAll('{0}', '${result.errors.length - 20}')),
             ],

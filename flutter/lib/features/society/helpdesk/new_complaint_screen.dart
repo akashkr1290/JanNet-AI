@@ -145,9 +145,9 @@ class _NewComplaintScreenState extends State<NewComplaintScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: on ? JanColors.navy : null, borderRadius: BorderRadius.circular(9)),
+            decoration: BoxDecoration(color: on ? JanColors.primary : null, borderRadius: BorderRadius.circular(9)),
             child: Text(label,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? JanColors.white : JanColors.ink)),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? JanColors.onPrimary : JanColors.ink)),
           ),
         ),
       ),
@@ -205,7 +205,7 @@ class _NewComplaintScreenState extends State<NewComplaintScreen> {
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: JanColors.white,
+                  color: JanColors.card,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: JanColors.border),
                 ),
@@ -243,7 +243,7 @@ class _NewComplaintScreenState extends State<NewComplaintScreen> {
                           child: IconButton(
                             tooltip: trs('Remove photo'),
                             visualDensity: VisualDensity.compact,
-                            style: IconButton.styleFrom(backgroundColor: JanColors.white),
+                            style: IconButton.styleFrom(backgroundColor: JanColors.card),
                             icon: const Icon(Icons.close_rounded, size: 18),
                             onPressed: () => setState(() => _photos.removeAt(i)),
                           ),
@@ -261,15 +261,15 @@ class _NewComplaintScreenState extends State<NewComplaintScreen> {
                           width: 96,
                           height: 96,
                           decoration: BoxDecoration(
-                            color: JanColors.white,
+                            color: JanColors.card,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: JanColors.border, width: 1.2),
                           ),
-                          child: const Column(
+                          child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(Icons.photo_camera_outlined, color: JanColors.primary),
-                              SizedBox(height: 4),
+                              const SizedBox(height: 4),
                               Text('Add photo', style: TextStyle(fontSize: 11.5, color: JanColors.primary, fontWeight: FontWeight.w600)),
                             ],
                           ),
@@ -279,7 +279,7 @@ class _NewComplaintScreenState extends State<NewComplaintScreen> {
                 ],
               ),
               const SizedBox(height: JanSpace.md),
-              const AiNote(text: 'JanNet AI picks the category. If it is not sure, the maintenance team picks it.'),
+              const AiNote(text: 'NagrikConnect picks the category. If it is not sure, the maintenance team picks it.'),
               if (_error != null) ...[const SizedBox(height: JanSpace.sm), ErrorText(_error!)],
             ],
           );

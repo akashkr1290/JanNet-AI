@@ -71,18 +71,18 @@ class GateStatusChip extends StatelessWidget {
 /// Rounded icon tile.
 class GateTile extends StatelessWidget {
   final IconData icon;
-  final Color background;
-  final Color foreground;
+  final Color? background;
+  final Color? foreground;
   final double size;
-  const GateTile({super.key, required this.icon, this.background = JanColors.primaryLight,
-      this.foreground = JanColors.primary, this.size = 42});
+  const GateTile({super.key, required this.icon, this.background,
+      this.foreground, this.size = 42});
 
   @override
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(size * 0.28)),
-        child: Icon(icon, color: foreground, size: size * 0.5),
+        decoration: BoxDecoration(color: background ?? JanColors.primaryLight, borderRadius: BorderRadius.circular(size * 0.28)),
+        child: Icon(icon, color: foreground ?? JanColors.primary, size: size * 0.5),
       );
 }
 
@@ -106,8 +106,8 @@ class GateButton extends StatelessWidget {
       GateButtonKind.danger => FilledButton(
           onPressed: onPressed,
           style: style.copyWith(
-            backgroundColor: const WidgetStatePropertyAll(JanColors.errorLight),
-            foregroundColor: const WidgetStatePropertyAll(JanColors.error),
+            backgroundColor: WidgetStatePropertyAll(JanColors.errorLight),
+            foregroundColor: WidgetStatePropertyAll(JanColors.error),
           ),
           child: child),
       GateButtonKind.outline => OutlinedButton(onPressed: onPressed, style: style, child: child),
@@ -165,11 +165,11 @@ class GateEntryCard extends StatelessWidget {
                       Text(title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                       if (meta.isNotEmpty)
-                        Text(meta, style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                        Text(meta, style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                       if (e.guardNote != null)
-                        Text(e.guardNote!, style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                        Text(e.guardNote!, style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                     ],
                   ),
                 ),
@@ -199,11 +199,11 @@ class GateEntryCard extends StatelessWidget {
 class GateQuickAction extends StatelessWidget {
   final IconData icon;
   final String label;
-  final Color background;
-  final Color foreground;
+  final Color? background;
+  final Color? foreground;
   final VoidCallback onTap;
   const GateQuickAction({super.key, required this.icon, required this.label, required this.onTap,
-      this.background = JanColors.primaryLight, this.foreground = JanColors.primary});
+      this.background, this.foreground});
 
   @override
   Widget build(BuildContext context) => JanCard(
@@ -217,7 +217,7 @@ class GateQuickAction extends StatelessWidget {
             const SizedBox(height: 6),
             Text(label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: JanColors.navy)),
           ],
         ),
       );
@@ -232,6 +232,6 @@ class GateLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: JanSpace.sm, bottom: JanSpace.xs),
         child: Text(text,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: JanColors.muted, letterSpacing: 0.4)),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: JanColors.muted, letterSpacing: 0.4)),
       );
 }

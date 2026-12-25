@@ -108,13 +108,13 @@ class ComplaintCard extends StatelessWidget {
                   Text(c.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                   const SizedBox(height: 2),
-                  Text(meta, style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                  Text(meta, style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                   if (c.workerName != null) ...[
                     const SizedBox(height: 2),
                     Text('Worker: {0}'.replaceAll('{0}', c.workerName!),
-                        style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                        style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                   ],
                   const SizedBox(height: 6),
                   Wrap(
@@ -123,7 +123,7 @@ class ComplaintCard extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       HelpdeskStatusChip(status: c.status),
-                      Text(timeAgo(c.createdAt), style: const TextStyle(fontSize: 12, color: JanColors.muted)),
+                      Text(timeAgo(c.createdAt), style: TextStyle(fontSize: 12, color: JanColors.muted)),
                       if (c.escalated) HelpdeskStatusChip(status: c.status, pastLimit: true),
                     ],
                   ),
@@ -157,7 +157,7 @@ class HelpdeskFilterChip extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: selected ? JanColors.navy : JanColors.white,
+            color: selected ? JanColors.primary : JanColors.card,
             borderRadius: BorderRadius.circular(10),
             border: selected ? null : Border.all(color: JanColors.border),
           ),
@@ -166,18 +166,18 @@ class HelpdeskFilterChip extends StatelessWidget {
             children: [
               Text(label,
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600,
-                      color: selected ? JanColors.white : JanColors.ink)),
+                      color: selected ? JanColors.onPrimary : JanColors.ink)),
               if (count != null && count! > 0) ...[
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(
-                    color: selected ? JanColors.white : JanColors.amberLight,
+                    color: selected ? JanColors.card : JanColors.amberLight,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text('$count',
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
-                          color: selected ? JanColors.navy : JanColors.amberDark)),
+                          color: selected ? JanColors.primary : JanColors.amberDark)),
                 ),
               ],
             ],
@@ -191,22 +191,23 @@ class HelpdeskFilterChip extends StatelessWidget {
 /// Coloured note with the AI sparkle icon (Figma "AI note").
 class AiNote extends StatelessWidget {
   final String text;
-  final Color background;
-  final Color foreground;
+  final Color? background;
+  final Color? foreground;
   final IconData icon;
   const AiNote({
     super.key,
     required this.text,
-    this.background = JanColors.tealLight,
-    this.foreground = JanColors.teal,
+    this.background,
+    this.foreground,
     this.icon = Icons.auto_awesome,
   });
 
   @override
   Widget build(BuildContext context) {
+    final foreground = this.foreground ?? JanColors.teal;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: background ?? JanColors.tealLight, borderRadius: BorderRadius.circular(12)),
       child: Row(
         children: [
           Icon(icon, color: foreground, size: 20),
@@ -227,7 +228,7 @@ class HelpdeskLabel extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(top: JanSpace.md, bottom: JanSpace.xs),
         child: Text(text,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: JanColors.muted, letterSpacing: 0.4)),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: JanColors.muted, letterSpacing: 0.4)),
       );
 }
 
@@ -269,7 +270,7 @@ class PhotoStrip extends StatelessWidget {
                     width: 96,
                     height: 96,
                     color: JanColors.surfaceAlt,
-                    child: const Icon(Icons.broken_image_outlined, color: JanColors.muted),
+                    child: Icon(Icons.broken_image_outlined, color: JanColors.muted),
                   ),
                 ),
               ),

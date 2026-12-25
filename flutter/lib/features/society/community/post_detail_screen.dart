@@ -160,7 +160,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           ),
           const SizedBox(height: JanSpace.sm),
           Text(trs('{0} comments').replaceAll('{0}', '${d.comments.where((c) => !c.held).length}'),
-              style: const TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
+              style: TextStyle(fontWeight: FontWeight.w800, color: JanColors.navy)),
           const SizedBox(height: JanSpace.xs),
           for (final c in d.comments)
             Padding(
@@ -175,11 +175,11 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     Text(
                       [c.authorUnitLabel == null ? c.authorName : '${c.authorName}, ${c.authorUnitLabel}', agoLabel(c.createdAt)]
                           .join('  |  '),
-                      style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                      style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                     ),
                     const SizedBox(height: 2),
                     Text(c.body),
-                    if (c.held) const Text('Waiting for review', style: TextStyle(fontSize: 12, color: JanColors.amberDark)),
+                    if (c.held) Text('Waiting for review', style: TextStyle(fontSize: 12, color: JanColors.amberDark)),
                     if (c.canDelete || c.canModerate)
                       Wrap(
                         spacing: JanSpace.xs,

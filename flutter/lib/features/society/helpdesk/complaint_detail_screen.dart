@@ -227,12 +227,12 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Before and after', style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
+                    Text('Before and after', style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
                     const SizedBox(height: JanSpace.xs),
                     PhotoStrip(photos: c.beforePhotos, label: 'Photo from the resident'),
                     if (c.afterPhotos.isNotEmpty) ...[
                       const SizedBox(height: JanSpace.xs),
-                      const Text('After the work', style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                      Text('After the work', style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                       const SizedBox(height: 4),
                       PhotoStrip(photos: c.afterPhotos, label: 'Photo from the worker'),
                     ],
@@ -290,7 +290,7 @@ class _ProgressCard extends StatelessWidget {
               if (c.escalated) ...[const SizedBox(width: 6), HelpdeskStatusChip(status: c.status, pastLimit: true)],
               const Spacer(),
               if (c.categoryName != null) ...[
-                if (c.categoryByAi) const Icon(Icons.auto_awesome, size: 16, color: JanColors.primary),
+                if (c.categoryByAi) Icon(Icons.auto_awesome, size: 16, color: JanColors.primary),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
@@ -298,7 +298,7 @@ class _ProgressCard extends StatelessWidget {
                         ? '{0}, set by AI'.replaceAll('{0}', trs(c.categoryName!))
                         : c.categoryName!,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: JanColors.primary),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: JanColors.primary),
                   ),
                 ),
               ],
@@ -332,13 +332,13 @@ class _ProgressCard extends StatelessWidget {
           Text(c.description, style: const TextStyle(fontSize: 15, height: 1.4)),
           const SizedBox(height: JanSpace.xs),
           Text('${c.unitLabel}  |  ${trs(locationLabel(c.commonArea))}',
-              style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+              style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
           if (c.createdAt != null)
             Text('Filed {0}'.replaceAll('{0}', timeAgo(c.createdAt)),
-                style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
           if (c.reopenCount > 0)
             Text('Reopened {0} times'.replaceAll('{0}', '${c.reopenCount}'),
-                style: const TextStyle(fontSize: 12.5, color: JanColors.amberDark)),
+                style: TextStyle(fontSize: 12.5, color: JanColors.amberDark)),
         ],
       ),
     );
@@ -358,7 +358,7 @@ class _StaffNote extends StatelessWidget {
       children: [
         if (c.raisedByName != null)
           Text('Filed by {0}'.replaceAll('{0}', c.raisedByName!),
-              style: const TextStyle(fontSize: 13, color: JanColors.muted)),
+              style: TextStyle(fontSize: 13, color: JanColors.muted)),
         if (c.aiSummary != null) ...[
           const SizedBox(height: 6),
           AiNote(
@@ -390,19 +390,19 @@ class _WorkerCard extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(color: JanColors.tealLight, borderRadius: BorderRadius.circular(12)),
-            child: const Icon(Icons.person_rounded, color: JanColors.teal),
+            child: Icon(Icons.person_rounded, color: JanColors.teal),
           ),
           const SizedBox(width: JanSpace.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(c.workerName!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                Text(c.workerName!, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                 if (c.resolutionNote != null)
-                  Text('"${c.resolutionNote!}"', style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                  Text('"${c.resolutionNote!}"', style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                 if (c.dueAt != null && c.status != HelpdeskStatus.resolved && c.status != HelpdeskStatus.closed)
                   Text('Due {0}'.replaceAll('{0}', _due(c.dueAt!)),
-                      style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                      style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
               ],
             ),
           ),
@@ -430,8 +430,8 @@ class _HistoryRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 4),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
             child: Icon(Icons.circle, size: 10, color: JanColors.primary),
           ),
           const SizedBox(width: JanSpace.sm),
@@ -440,8 +440,8 @@ class _HistoryRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(event.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-                if (event.note != null) Text(event.note!, style: const TextStyle(color: JanColors.muted)),
-                Text(timeAgo(event.at), style: const TextStyle(fontSize: 12, color: JanColors.muted)),
+                if (event.note != null) Text(event.note!, style: TextStyle(color: JanColors.muted)),
+                Text(timeAgo(event.at), style: TextStyle(fontSize: 12, color: JanColors.muted)),
               ],
             ),
           ),

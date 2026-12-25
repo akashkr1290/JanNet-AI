@@ -165,14 +165,14 @@ class _VehicleCheckScreenState extends State<VehicleCheckScreen> {
                 decoration: BoxDecoration(color: JanColors.errorLight, borderRadius: BorderRadius.circular(14)),
                 child: Row(
                   children: [
-                    const Icon(Icons.block_rounded, color: JanColors.error),
+                    Icon(Icons.block_rounded, color: JanColors.error),
                     const SizedBox(width: JanSpace.sm),
                     Expanded(
                       child: Text(
                         trs('{0} is blocked by the Society Admin: {1}. Do not let it in.')
                             .replaceAll('{0}', check.display)
                             .replaceAll('{1}', check.blockedReason!),
-                        style: const TextStyle(color: JanColors.error, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: JanColors.error, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -186,11 +186,11 @@ class _VehicleCheckScreenState extends State<VehicleCheckScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text('{0} is inside now'.replaceAll('{0}', check.display),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
                     Text([
                       if (check.insideEntry!.unitLabel != null) check.insideEntry!.unitLabel!,
                       trs('In {0}').replaceAll('{0}', clockTime(check.insideEntry!.enteredAt)),
-                    ].join('  |  '), style: const TextStyle(color: JanColors.muted)),
+                    ].join('  |  '), style: TextStyle(color: JanColors.muted)),
                     const SizedBox(height: JanSpace.sm),
                     FilledButton(
                       onPressed: _busy ? null : () => _markExit(check.insideEntry!, check),
@@ -208,19 +208,19 @@ class _VehicleCheckScreenState extends State<VehicleCheckScreen> {
                   children: [
                     Row(
                       children: [
-                        const GateTile(icon: Icons.verified_rounded, background: JanColors.tealLight, foreground: JanColors.teal, size: 44),
+                        GateTile(icon: Icons.verified_rounded, background: JanColors.tealLight, foreground: JanColors.teal, size: 44),
                         const SizedBox(width: JanSpace.sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Resident vehicle',
+                              Text('Resident vehicle',
                                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
                               Text([
                                 if (check.residentVehicle!.unitLabel != null) check.residentVehicle!.unitLabel!,
                                 trs(ResidentVehicle.typeLabel(check.residentVehicle!.vehicleType)),
                                 if (check.residentVehicle!.note != null) check.residentVehicle!.note!,
-                              ].join('  |  '), style: const TextStyle(color: JanColors.muted)),
+                              ].join('  |  '), style: TextStyle(color: JanColors.muted)),
                             ],
                           ),
                         ),
@@ -239,8 +239,8 @@ class _VehicleCheckScreenState extends State<VehicleCheckScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text('{0} is not a resident vehicle'.replaceAll('{0}', check.display),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
-                    const Text('Log it as a visitor and ask the flat.', style: TextStyle(color: JanColors.muted)),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                    Text('Log it as a visitor and ask the flat.', style: TextStyle(color: JanColors.muted)),
                     const SizedBox(height: JanSpace.sm),
                     FilledButton(onPressed: _logVisitor, child: const Text('Log visitor')),
                   ],

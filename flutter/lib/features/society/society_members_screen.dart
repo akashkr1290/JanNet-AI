@@ -101,7 +101,7 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
                 CircleAvatar(
                   backgroundColor: JanColors.tealLight,
                   child: Text(m.fullName.isEmpty ? '?' : m.fullName.characters.first.toUpperCase(),
-                      style: const TextStyle(color: JanColors.teal, fontWeight: FontWeight.w800)),
+                      style: TextStyle(color: JanColors.teal, fontWeight: FontWeight.w800)),
                 ),
                 const SizedBox(width: JanSpace.sm),
                 Expanded(
@@ -109,7 +109,7 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(m.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text(details, style: const TextStyle(color: JanColors.muted)),
+                      Text(details, style: TextStyle(color: JanColors.muted)),
                     ],
                   ),
                 ),
@@ -139,8 +139,8 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   onPressed: () => _confirmRemove(m),
-                  icon: const Icon(Icons.person_remove_outlined, color: JanColors.error),
-                  label: const Text('Remove', style: TextStyle(color: JanColors.error)),
+                  icon: Icon(Icons.person_remove_outlined, color: JanColors.error),
+                  label: Text('Remove', style: TextStyle(color: JanColors.error)),
                 ),
               ),
           ],
@@ -256,7 +256,7 @@ class _AddStaffDialogState extends State<_AddStaffDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('The person must already have a JanNet account with this mobile number.',
+          Text('The person must already have a NagrikConnect account with this mobile number.',
               style: TextStyle(color: JanColors.muted)),
           const SizedBox(height: JanSpace.sm),
           TextField(

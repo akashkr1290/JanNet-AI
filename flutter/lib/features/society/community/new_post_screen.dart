@@ -157,12 +157,12 @@ class _NewPostScreenState extends State<NewPostScreen> {
               borderRadius: JanRadius.mdAll,
               child: Row(
                 children: [
-                  const Icon(Icons.event_rounded, color: JanColors.primary),
+                  Icon(Icons.event_rounded, color: JanColors.primary),
                   const SizedBox(width: JanSpace.sm),
-                  const Text('Closes', style: TextStyle(color: JanColors.muted)),
+                  Text('Closes', style: TextStyle(color: JanColors.muted)),
                   const Spacer(),
                   Text('${_closes.day}/${_closes.month}, ${clockTime(_closes)}',
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.navy)),
                 ],
               ),
             ),

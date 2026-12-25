@@ -97,8 +97,8 @@ class _ResidentHelpdeskScreenState extends State<ResidentHelpdeskScreen> {
             },
           ),
           const SizedBox(height: JanSpace.xs),
-          const AiNote(
-            text: 'Write in your own language. JanNet AI reads your words and photo and sends it to the right team.',
+          AiNote(
+            text: 'Write in your own language. NagrikConnect reads your words and photo and sends it to the right team.',
             background: JanColors.primaryLight,
             foreground: JanColors.navy,
           ),

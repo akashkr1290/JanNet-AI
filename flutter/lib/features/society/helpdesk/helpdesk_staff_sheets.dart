@@ -54,7 +54,7 @@ class _CategorySheetState extends State<_CategorySheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Category', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                Text('Category', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
                 const SizedBox(height: JanSpace.sm),
                 GridView.count(
                   crossAxisCount: 2,
@@ -104,7 +104,7 @@ class _CategoryOption extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: selected ? JanColors.primaryLight : JanColors.white,
+            color: selected ? JanColors.primaryLight : JanColors.card,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: selected ? JanColors.primary : JanColors.border, width: selected ? 1.5 : 1),
           ),
@@ -178,18 +178,18 @@ class _AssignSheetState extends State<_AssignSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: JanSpace.md),
                   child: Text(
                     category == null ? 'Assign a worker' : 'Assign: {0}'.replaceAll('{0}', trs(category)),
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy),
                   ),
                 ),
                 if (all.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(JanSpace.md),
+                  Padding(
+                    padding: const EdgeInsets.all(JanSpace.md),
                     child: Text('No workers yet. The Society Admin adds them from Members.',
                         style: TextStyle(color: JanColors.muted)),
                   ),
                 if (matching.isEmpty && all.isNotEmpty)
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(JanSpace.md, JanSpace.xs, JanSpace.md, 0),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(JanSpace.md, JanSpace.xs, JanSpace.md, 0),
                     child: Text('Nobody has this trade yet. Pick any worker.', style: TextStyle(color: JanColors.amberDark)),
                   ),
                 Flexible(
@@ -242,7 +242,7 @@ class _WorkerRow extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: selected ? JanColors.primaryLight : JanColors.white,
+              color: selected ? JanColors.primaryLight : JanColors.card,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: selected ? JanColors.primary : JanColors.divider, width: selected ? 1.5 : 1),
             ),
@@ -252,7 +252,7 @@ class _WorkerRow extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(color: JanColors.tealLight, borderRadius: BorderRadius.circular(12)),
-                  child: const Icon(Icons.person_rounded, color: JanColors.teal),
+                  child: Icon(Icons.person_rounded, color: JanColors.teal),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -263,20 +263,20 @@ class _WorkerRow extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(worker.name, overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                           ),
                           if (worker.suggested) ...[
                             const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(color: JanColors.tealLight, borderRadius: BorderRadius.circular(6)),
-                              child: const Text('Suggested',
+                              child: Text('Suggested',
                                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: JanColors.teal)),
                             ),
                           ],
                         ],
                       ),
-                      Text('$trades  |  $jobs', style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                      Text('$trades  |  $jobs', style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                     ],
                   ),
                 ),

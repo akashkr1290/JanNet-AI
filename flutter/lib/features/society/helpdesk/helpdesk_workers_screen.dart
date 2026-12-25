@@ -63,33 +63,33 @@ class _HelpdeskWorkersScreenState extends State<HelpdeskWorkersScreen> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(color: JanColors.tealLight, borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.engineering_rounded, color: JanColors.teal),
+                        child: Icon(Icons.engineering_rounded, color: JanColors.teal),
                       ),
                       const SizedBox(width: JanSpace.sm),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(w.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                            Text(w.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                             Text(
                               w.trades.isEmpty ? trs('No trade set') : w.trades.map(tradeLabel).map(trs).join(', '),
-                              style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                              style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                             ),
                             Text(
                               w.openJobs == 1 ? trs('1 open job') : trs('{0} open jobs').replaceAll('{0}', '${w.openJobs}'),
-                              style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                              style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                             ),
                           ],
                         ),
                       ),
-                      if (admin) const Icon(Icons.edit_outlined, color: JanColors.muted),
+                      if (admin) Icon(Icons.edit_outlined, color: JanColors.muted),
                     ],
                   ),
                 ),
               ),
             if (admin)
-              const Padding(
-                padding: EdgeInsets.only(top: JanSpace.xs),
+              Padding(
+                padding: const EdgeInsets.only(top: JanSpace.xs),
                 child: Text('Tap a worker to set the work they do. The right trade decides who is suggested.',
                     style: TextStyle(color: JanColors.muted)),
               ),

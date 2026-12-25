@@ -90,9 +90,9 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(c.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                      Text(c.title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                       Text([c.number, c.unitLabel, trs(locationLabel(c.commonArea))].join('  |  '),
-                          style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                          style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                     ],
                   ),
                 ),
@@ -106,7 +106,7 @@ class _WorkerJobsScreenState extends State<WorkerJobsScreen> {
                 HelpdeskStatusChip(status: c.status),
                 if (due.isNotEmpty)
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.schedule_rounded, size: 16, color: JanColors.muted),
+                    Icon(Icons.schedule_rounded, size: 16, color: JanColors.muted),
                     const SizedBox(width: 4),
                     Text(due, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600,
                         color: c.escalated ? JanColors.error : JanColors.muted)),

@@ -73,7 +73,7 @@ class _AdminSocietiesScreenState extends State<AdminSocietiesScreen> {
             return JanEmptyState(
               icon: Icons.apartment_rounded,
               title: 'No societies yet',
-              message: 'Create the first society. JanNet makes a separate database for it.',
+              message: 'Create the first society. NagrikConnect makes a separate database for it.',
               actionLabel: 'New society',
               onAction: _create,
             );
@@ -87,7 +87,7 @@ class _AdminSocietiesScreenState extends State<AdminSocietiesScreen> {
                   child: JanCard(
                     child: Row(
                       children: [
-                        const Icon(Icons.apartment_rounded, color: JanColors.teal),
+                        Icon(Icons.apartment_rounded, color: JanColors.teal),
                         const SizedBox(width: JanSpace.sm),
                         Expanded(
                           child: Column(
@@ -95,7 +95,7 @@ class _AdminSocietiesScreenState extends State<AdminSocietiesScreen> {
                             children: [
                               Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                               Text([s.slug, if (s.city != null) s.city!].join(' | '),
-                                  style: const TextStyle(color: JanColors.muted)),
+                                  style: TextStyle(color: JanColors.muted)),
                               const SizedBox(height: JanSpace.xxs),
                               Builder(builder: (_) {
                                 final (label, tone) = _status(s.status);
@@ -299,7 +299,7 @@ class _NameAdminDialogState extends State<_NameAdminDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Find the person by mobile number or name. They need a JanNet account first.',
+            Text('Find the person by mobile number or name. They need a NagrikConnect account first.',
                 style: TextStyle(color: JanColors.muted)),
             const SizedBox(height: JanSpace.sm),
             TextField(

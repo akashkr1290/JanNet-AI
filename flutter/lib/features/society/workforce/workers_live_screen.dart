@@ -89,7 +89,7 @@ class _WorkersLiveScreenState extends State<WorkersLiveScreen> {
               trs('{0} on duty  |  {1} off duty')
                   .replaceAll('{0}', '${live.onDuty}')
                   .replaceAll('{1}', '${live.workers.length - live.onDuty}'),
-              style: const TextStyle(color: JanColors.muted),
+              style: TextStyle(color: JanColors.muted),
             ),
             const SizedBox(height: JanSpace.xs),
             if (live.geofence.configured)
@@ -124,7 +124,7 @@ class _WorkersLiveScreenState extends State<WorkersLiveScreen> {
               ),
             ],
             const SizedBox(height: JanSpace.sm),
-            if (shown.isEmpty) const Text('No workers yet.', style: TextStyle(color: JanColors.muted)),
+            if (shown.isEmpty) Text('No workers yet.', style: TextStyle(color: JanColors.muted)),
             for (final w in shown) _WorkerRow(worker: w),
           ],
         ),
@@ -162,14 +162,14 @@ class _WorkerRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(w.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                  Text(w.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                   Text(
                     [
                       if (w.trades.isNotEmpty) w.trades.map((t) => trs(tradeLabel(t))).join(', '),
                       trs('{0} open jobs').replaceAll('{0}', '${w.openJobs}'),
                       if (w.onDuty && seen != null) seen,
                     ].join('  |  '),
-                    style: const TextStyle(fontSize: 12.5, color: JanColors.muted),
+                    style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                   ),
                 ],
               ),
@@ -230,10 +230,10 @@ class BoundaryView extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: JanColors.teal,
                               shape: BoxShape.circle,
-                              border: Border.all(color: JanColors.white, width: 2.5),
+                              border: Border.all(color: JanColors.card, width: 2.5),
                             ),
                             child: Text(w.initials,
-                                style: const TextStyle(color: JanColors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                                style: TextStyle(color: JanColors.onPrimary, fontSize: 12, fontWeight: FontWeight.w800)),
                           ),
                         ),
                       );
@@ -248,6 +248,8 @@ class BoundaryView extends StatelessWidget {
 }
 
 class _BoundaryPainter extends CustomPainter {
+  final JanPalette _palette = JanColors.palette;
+
   @override
   void paint(Canvas canvas, Size size) {
     final centre = Offset(size.width / 2, size.height / 2);
@@ -265,7 +267,7 @@ class _BoundaryPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _BoundaryPainter oldDelegate) => oldDelegate._palette != _palette;
 }
 
 class _BoundarySheet extends StatefulWidget {
@@ -315,9 +317,9 @@ class _BoundarySheetState extends State<_BoundarySheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Society boundary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
+          Text('Society boundary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: JanColors.navy)),
           const SizedBox(height: JanSpace.xs),
-          const Text('Stand near the middle of the society and save. Workers share their location only inside this circle.',
+          Text('Stand near the middle of the society and save. Workers share their location only inside this circle.',
               style: TextStyle(color: JanColors.muted)),
           const SizedBox(height: JanSpace.sm),
           Wrap(

@@ -159,11 +159,11 @@ class _DutyScreenState extends State<DutyScreen> {
                               status.onDuty
                                   ? trs('On duty since {0}').replaceAll('{0}', clockTime(status.startedAt))
                                   : trs('Off duty'),
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: JanColors.navy),
+                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: JanColors.navy),
                             ),
                             if (status.onDuty && status.startedVia == 'GUARD' && status.startedByName != null)
                               Text(trs('Marked in at the gate by {0}').replaceAll('{0}', status.startedByName!),
-                                  style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                                  style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                           ],
                         ),
                       ),
@@ -183,7 +183,7 @@ class _DutyScreenState extends State<DutyScreen> {
                     ),
                   if (_shareNote != null && _shareNote!.isNotEmpty) ...[
                     const SizedBox(height: JanSpace.xs),
-                    Text(_shareNote!, style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                    Text(_shareNote!, style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                   ],
                 ],
               ),
@@ -240,8 +240,8 @@ class _InfoRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
-                  Text(subtitle, style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                  Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                  Text(subtitle, style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                 ],
               ),
             ),

@@ -201,7 +201,7 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
             borderRadius: JanRadius.mdAll,
             child: Row(
               children: [
-                const Icon(Icons.apartment_rounded, color: JanColors.teal),
+                Icon(Icons.apartment_rounded, color: JanColors.teal),
                 const SizedBox(width: JanSpace.sm),
                 Expanded(
                   child: Text(_flat == null ? 'Choose the flat' : [_flat!.label, if (_flat!.blockName != null) _flat!.blockName!].join('  |  '),
@@ -210,14 +210,14 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
                           fontWeight: _flat == null ? FontWeight.w500 : FontWeight.w700,
                           color: _flat == null ? JanColors.muted : JanColors.navy)),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: JanColors.primary),
+                Icon(Icons.chevron_right_rounded, color: JanColors.primary),
               ],
             ),
           ),
           const SizedBox(height: JanSpace.sm),
           Row(
             children: [
-              const Text('People', style: TextStyle(fontWeight: FontWeight.w600, color: JanColors.ink)),
+              Text('People', style: TextStyle(fontWeight: FontWeight.w600, color: JanColors.ink)),
               const Spacer(),
               IconButton(
                 tooltip: trs('Fewer people'),
@@ -273,16 +273,16 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
                   height: 96,
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: JanColors.white,
+                    color: JanColors.card,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: JanColors.border),
                   ),
                   child: photo == null
-                      ? const Column(
+                      ? Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(Icons.photo_camera_outlined, color: JanColors.primary),
-                            SizedBox(height: 4),
+                            const SizedBox(height: 4),
                             Text('Visitor', style: TextStyle(fontSize: 11.5, color: JanColors.primary, fontWeight: FontWeight.w600)),
                           ],
                         )
@@ -290,7 +290,7 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
                 ),
               ),
               const SizedBox(width: JanSpace.sm),
-              const Expanded(
+              Expanded(
                 child: Text('Optional photo, shown only to the flat. Deleted after 90 days.',
                     style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
               ),

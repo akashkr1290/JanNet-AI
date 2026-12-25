@@ -6,6 +6,7 @@ import '../../core/widgets/jan_shell.dart';
 import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
 import '../auth/auth_navigation.dart';
+import '../settings/screens/personal_settings_screen.dart';
 import 'audit/society_audit_screen.dart';
 import 'community/community_board_screen.dart';
 import 'gate/guard_desk_screen.dart';
@@ -191,6 +192,11 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SosScreen())),
         ),
         JanShellAction(icon: Icons.swap_horiz_rounded, tooltip: trs('Change society'), onPressed: _changeSociety),
+        JanShellAction(
+          icon: Icons.settings_outlined,
+          tooltip: trs('Settings'),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PersonalSettingsScreen())),
+        ),
       ],
       destinations: destinations,
     );
@@ -214,7 +220,7 @@ class _SocietyOverview extends StatelessWidget {
         JanCard(
           child: Row(
             children: [
-              const Icon(Icons.apartment_rounded, color: JanColors.teal, size: 36),
+              Icon(Icons.apartment_rounded, color: JanColors.teal, size: 36),
               const SizedBox(width: JanSpace.md),
               Expanded(
                 child: Column(
@@ -222,7 +228,7 @@ class _SocietyOverview extends StatelessWidget {
                   children: [
                     Text(session.societyName ?? 'My society',
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                    Text('You are: {0}'.replaceAll('{0}', roles), style: const TextStyle(color: JanColors.muted)),
+                    Text('You are: {0}'.replaceAll('{0}', roles), style: TextStyle(color: JanColors.muted)),
                   ],
                 ),
               ),
@@ -384,11 +390,11 @@ class _Step extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(subtitle, style: const TextStyle(color: JanColors.muted)),
+                  Text(subtitle, style: TextStyle(color: JanColors.muted)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: JanColors.muted),
+            Icon(Icons.chevron_right_rounded, color: JanColors.muted),
           ],
         ),
       ),
@@ -444,12 +450,12 @@ class _MyMembershipsState extends State<_MyMemberships> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(SocietyRole.label(m.role), style: const TextStyle(fontWeight: FontWeight.w700)),
-                            if (m.unitLabel != null) Text(m.unitLabel!, style: const TextStyle(color: JanColors.muted)),
+                            if (m.unitLabel != null) Text(m.unitLabel!, style: TextStyle(color: JanColors.muted)),
                           ],
                         ),
                       ),
                       Text(m.isApproved ? 'Approved' : (m.isPending ? 'Waiting for approval' : m.status),
-                          style: const TextStyle(color: JanColors.muted)),
+                          style: TextStyle(color: JanColors.muted)),
                     ],
                   ),
                 ),

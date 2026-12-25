@@ -121,27 +121,27 @@ class _ResidentVisitorsScreenState extends State<ResidentVisitorsScreen> {
                     borderRadius: JanRadius.mdAll,
                     child: Row(
                       children: [
-                        const GateTile(icon: Icons.vpn_key_outlined, background: JanColors.tealLight, foreground: JanColors.teal),
+                        GateTile(icon: Icons.vpn_key_outlined, background: JanColors.tealLight, foreground: JanColors.teal),
                         const SizedBox(width: JanSpace.sm),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('${p.guestName}  |  ${p.spacedCode}',
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
+                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: JanColors.navy)),
                               Text(
                                   [
                                     if (p.unitLabel != null) p.unitLabel!,
                                     trs('Until {0}').replaceAll('{0}', clockTime(p.validUntil)),
                                   ].join('  |  '),
-                                  style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                                  style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                             ],
                           ),
                         ),
                         IconButton(
                           tooltip: trs('Cancel code'),
                           onPressed: () => _cancelPass(p),
-                          icon: const Icon(Icons.close_rounded, color: JanColors.muted),
+                          icon: Icon(Icons.close_rounded, color: JanColors.muted),
                         ),
                       ],
                     ),
@@ -150,8 +150,8 @@ class _ResidentVisitorsScreenState extends State<ResidentVisitorsScreen> {
             ],
             const GateLabel('LAST 7 DAYS'),
             if (history.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: JanSpace.sm),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: JanSpace.sm),
                 child: Text('No visitors yet. When the guard logs someone for your flat, you can let them in from here.',
                     style: TextStyle(color: JanColors.muted)),
               ),
@@ -200,7 +200,7 @@ class _VisitorAtGateCardState extends State<VisitorAtGateCard> {
       margin: const EdgeInsets.only(bottom: JanSpace.sm),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: JanColors.white,
+        color: JanColors.card,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: JanColors.amber, width: 2),
       ),
@@ -209,9 +209,9 @@ class _VisitorAtGateCardState extends State<VisitorAtGateCard> {
         children: [
           Row(
             children: [
-              const Icon(Icons.notifications_active_rounded, color: JanColors.amberDark, size: 20),
+              Icon(Icons.notifications_active_rounded, color: JanColors.amberDark, size: 20),
               const SizedBox(width: JanSpace.xs),
-              const Expanded(
+              Expanded(
                 child: Text('AT THE GATE NOW',
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: JanColors.amberDark)),
               ),
@@ -243,17 +243,17 @@ class _VisitorAtGateCardState extends State<VisitorAtGateCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(e.displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                    Text(e.displayName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: JanColors.navy)),
                     Text([trs(GateKind.label(e.kind)), if (e.company != null) e.company!].join('  |  '),
-                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: JanColors.ink)),
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: JanColors.ink)),
                     if (e.vehiclePlate != null)
-                      Text(displayPlate(e.vehiclePlate), style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                      Text(displayPlate(e.vehiclePlate), style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                     Text(
                         [
                           if (e.unitLabel != null) e.unitLabel!,
                           if (e.guardName != null) trs('Logged by {0}').replaceAll('{0}', e.guardName!),
                         ].join('  |  '),
-                        style: const TextStyle(fontSize: 12.5, color: JanColors.muted)),
+                        style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                   ],
                 ),
               ),

@@ -90,14 +90,14 @@ class _ModePickerScreenState extends State<ModePickerScreen> {
                 children: [
                   Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: JanSpace.xxs),
-                  Text(subtitle, style: const TextStyle(color: JanColors.muted)),
+                  Text(subtitle, style: TextStyle(color: JanColors.muted)),
                 ],
               ),
             ),
             if (busy)
               const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
             else
-              const Icon(Icons.chevron_right_rounded, color: JanColors.muted),
+              Icon(Icons.chevron_right_rounded, color: JanColors.muted),
           ],
         ),
       ),
