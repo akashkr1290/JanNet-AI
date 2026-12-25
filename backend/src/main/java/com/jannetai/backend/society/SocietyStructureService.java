@@ -167,7 +167,7 @@ public class SocietyStructureService {
 
     /**
      * Changes one unit. A new number is also shown in the lists that are in
-     * use (members, vehicles, daily help, active guest codes, complaints);
+     * use (members, vehicles, daily help, active guest codes, complaints, bills);
      * the gate register keeps the number it was written with.
      */
     public void updateUnit(String unitPublicId, UpdateUnitRequest request) {
@@ -193,6 +193,7 @@ public class SocietyStructureService {
                 // updated_at is kept: nothing happened to the complaint itself.
                 db.update("UPDATE complaints SET unit_label = :label, updated_at = updated_at WHERE unit_public_id = :id",
                         params);
+                db.update("UPDATE bills SET unit_label = :label, updated_at = updated_at WHERE unit_public_id = :id", params);
                 membershipRepository.changeUnitLabel(society.societyId(), unitPublicId, label);
             }
             return old;
@@ -200,7 +201,7 @@ public class SocietyStructureService {
         audit.record("UNIT_CHANGED", "UNIT", unitPublicId, changed(before, label));
     }
 
-    /** Deletes a unit nobody lives in, with its vehicle list, daily help links and active guest codes. */
+    /** Deletes a unit nobody lives in, with its vehicle list, daily help links and active guest codes. Paid bills stay for the accounts. */
     public void deleteUnit(String unitPublicId) {
         CurrentSociety society = SocietyPermissions.requireAdmin();
         String label = societyJdbc.inTransaction(db -> {
@@ -217,6 +218,14 @@ public class SocietyStructureService {
             }
             MapSqlParameterSource id = new MapSqlParameterSource("id", unitPublicId)
                     .addValue("now", LocalDateTime.now());
+            Integer open = db.queryForObject("SELECT COUNT(*) FROM bills WHERE unit_public_id = :id "
+                    + "AND status IN ('DUE', 'CHECK')", id, Integer.class);
+            if (open != null && open > 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This unit has unpaid bills. Enter the payment or cancel them first");
+            }
+            db.update("DELETE FROM bills WHERE unit_public_id = :id AND status = 'DRAFT'", id);
+            db.update("DELETE FROM billing_unit_amounts WHERE unit_public_id = :id", id);
             db.update("DELETE FROM resident_vehicles WHERE unit_public_id = :id", id);
             db.update("DELETE FROM daily_helper_units WHERE unit_public_id = :id", id);
             db.update("UPDATE visitor_passes SET status = 'CANCELLED', cancelled_at = :now "
