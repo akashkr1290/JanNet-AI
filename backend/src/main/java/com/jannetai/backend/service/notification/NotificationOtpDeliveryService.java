@@ -57,7 +57,7 @@ public class NotificationOtpDeliveryService implements OtpDeliveryService {
     private static final long OTP_VALIDITY_MINUTES = 5;
 
     static final String DEFAULT_TEMPLATE =
-            "Your JanNet AI OTP for {purpose} is {otp}. It expires in {minutes} minutes. "
+            "Your NagrikConnect OTP for {purpose} is {otp}. It expires in {minutes} minutes. "
                     + "Do not share this code with anyone.";
 
     private final SmsGatewayClient smsGatewayClient;
@@ -127,7 +127,7 @@ public class NotificationOtpDeliveryService implements OtpDeliveryService {
             throw new OtpDeliveryException("E-mail delivery is not configured");
         }
         try {
-            DeliveryOutcome outcome = emailGatewayClient.send(emailAddress, "JanNet AI verification code", render(otpCode, purpose));
+            DeliveryOutcome outcome = emailGatewayClient.send(emailAddress, "NagrikConnect verification code", render(otpCode, purpose));
             if (outcome != DeliveryOutcome.SENT) {
                 throw new OtpDeliveryException("E-mail delivery is not configured");
             }

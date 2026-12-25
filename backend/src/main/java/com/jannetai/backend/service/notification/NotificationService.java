@@ -486,9 +486,9 @@ public class NotificationService {
         return switch (channel) {
             // Persisting the row itself (in deliver()) is the in-app delivery.
             case IN_APP -> DeliveryOutcome.SENT;
-            case EMAIL -> emailGatewayClient.send(target.email(), "JanNet AI - " + target.referenceNumber(), message);
+            case EMAIL -> emailGatewayClient.send(target.email(), "NagrikConnect - " + target.referenceNumber(), message);
             case SMS -> smsGatewayClient.send(target.mobileNumber(), message, SmsMessageType.NOTIFICATION);
-            case PUSH -> pushGatewayClient.send(target.userId(), "JanNet AI - " + target.referenceNumber(), message);
+            case PUSH -> pushGatewayClient.send(target.userId(), "NagrikConnect - " + target.referenceNumber(), message);
         };
     }
 

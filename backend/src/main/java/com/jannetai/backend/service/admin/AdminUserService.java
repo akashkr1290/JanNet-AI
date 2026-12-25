@@ -320,17 +320,17 @@ public class AdminUserService {
      * password appears only in the message body - never in a log line.
      */
     private void deliverTemporaryPassword(User user, String temporaryPassword, boolean reset) {
-        String subject = reset ? "JanNet AI - your password has been reset" : "JanNet AI - your staff account";
+        String subject = reset ? "NagrikConnect - your password has been reset" : "NagrikConnect - your staff account";
         String intro = reset
-                ? "An administrator has reset the password of your JanNet AI staff account."
-                : "An administrator has created a JanNet AI staff account for you (role: " + user.getRole() + ").";
+                ? "An administrator has reset the password of your NagrikConnect staff account."
+                : "An administrator has created a NagrikConnect staff account for you (role: " + user.getRole() + ").";
         String body = "Hello " + user.getFullName() + ",\n\n"
                 + intro + "\n\n"
                 + "Sign in with your mobile number " + user.getMobileNumber() + " and this temporary password:\n\n"
                 + "    " + temporaryPassword + "\n\n"
                 + "You can choose your own password at any time with \"Forgot password\" on the sign-in screen.\n"
                 + "Do not share this password with anyone. If you did not expect this e-mail, contact your administrator.\n\n"
-                + "- JanNet AI";
+                + "- NagrikConnect";
         DeliveryOutcome outcome;
         try {
             outcome = emailGatewayClient.send(user.getEmail(), subject, body);

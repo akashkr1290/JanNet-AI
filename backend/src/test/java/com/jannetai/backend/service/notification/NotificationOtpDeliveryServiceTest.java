@@ -46,16 +46,16 @@ class NotificationOtpDeliveryServiceTest {
     void customTemplateIsUsedSoTheTextCanMatchARegisteredTemplate() {
         when(smsGatewayClient.isConfigured()).thenReturn(true);
 
-        service(false, "{otp} is your JanNet AI code for {purpose}. Valid {minutes} min.", "dev")
+        service(false, "{otp} is your NagrikConnect code for {purpose}. Valid {minutes} min.", "dev")
                 .sendOtp("9876543210", "654321", "PASSWORD_RESET");
 
-        verify(smsGatewayClient).send("9876543210", "654321 is your JanNet AI code for password reset. Valid 5 min.",
+        verify(smsGatewayClient).send("9876543210", "654321 is your NagrikConnect code for password reset. Valid 5 min.",
                 SmsMessageType.OTP);
     }
 
     @Test
     void templateWithoutTheOtpPlaceholderIsRejectedAtStartup() {
-        assertThatThrownBy(() -> service(false, "Your JanNet AI code is ready.", "dev"))
+        assertThatThrownBy(() -> service(false, "Your NagrikConnect code is ready.", "dev"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("{otp}");
     }

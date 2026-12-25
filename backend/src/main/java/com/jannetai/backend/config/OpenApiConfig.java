@@ -27,9 +27,9 @@ public class OpenApiConfig {
     public OpenAPI jannetAiOpenApi() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("JANNet AI - Business Backend API")
+                        .title("NagrikConnect - Business Backend API")
                         .description("""
-                                Spring Boot business backend for the JANNet AI civic complaint platform. \
+                                Spring Boot business backend for the NagrikConnect civic complaint platform. \
                                 Base path: /api/v1/... All endpoints except /api/v1/auth/** and the \
                                 Gap-backlog Patch 6/8 exceptions below require a JWT bearer token.
 

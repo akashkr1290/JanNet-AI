@@ -47,7 +47,7 @@ public class PlatformStatusService {
     static final String KEY_ANNOUNCEMENT = "announcement_text";
     static final int DEFAULT_RETRY_AFTER_MINUTES = 30;
     static final String DEFAULT_MAINTENANCE_MESSAGE =
-            "JanNet AI is undergoing scheduled maintenance. Please try again shortly.";
+            "NagrikConnect is undergoing scheduled maintenance. Please try again shortly.";
     static final long CACHE_MILLIS = 5_000;
 
     private final SettingRepository settingRepository;
