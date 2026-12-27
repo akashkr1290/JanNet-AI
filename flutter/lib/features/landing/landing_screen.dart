@@ -6,6 +6,7 @@ import '../../core/widgets/jan_logo.dart';
 import '../../core/widgets/jan_motion.dart';
 import '../../core/widgets/jan_surfaces.dart';
 import '../../core/widgets/jan_theme_button.dart';
+import '../../core/update/update_banner.dart';
 import '../auth/screens/login_screen.dart';
 import '../complaints/widgets/category_visuals.dart';
 import '../society/society_api.dart';
@@ -151,6 +152,7 @@ class _Hero extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const UpdateBanner(),
           Text(
             'Report a civic problem with a photo.\nFollow it until it is fixed.',
             style: Theme.of(context).textTheme.displaySmall?.copyWith(

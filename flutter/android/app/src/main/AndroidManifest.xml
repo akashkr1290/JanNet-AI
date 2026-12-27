@@ -9,6 +9,10 @@
     <!-- V34: read the GPS saved inside gallery photos (Android 10+ hides it otherwise).
          Requested by MainActivity.startPick just before the gallery opens. -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
+    <!-- Update button (AppUpdater.kt): install a newer NagrikConnect from our own server,
+         and from Android 12 on without asking again each time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
     <application
         android:label="NagrikConnect"
         android:name="${applicationName}"

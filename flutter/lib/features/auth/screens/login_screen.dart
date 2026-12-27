@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../../../core/update/update_banner.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_surfaces.dart';
@@ -106,6 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
               subtitle: 'Sign in to report and track civic issues.',
               illustration: true,
             ),
+            const UpdateBanner(),
             const JanFieldLabel('Mobile / Email'),
             TextField(
               controller: _identifierController,

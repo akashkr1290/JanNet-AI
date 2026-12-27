@@ -36,9 +36,12 @@ class MainActivity : FlutterActivity() {
     private val pickRequest = 4711
     private val permissionRequest = 4712
     private var pendingPick: MethodChannel.Result? = null
+    private var updater: AppUpdater? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val updates = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jannet/update")
+        updater = AppUpdater(this, updates).also { updates.setMethodCallHandler(it) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickOriginal" -> startPick(result)
@@ -55,6 +58,11 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    override fun onDestroy() {
+        updater?.stop()
+        super.onDestroy()
     }
 
     private fun startPick(result: MethodChannel.Result) {

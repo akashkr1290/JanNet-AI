@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show SystemNavigator;
 
 import '../platform_status.dart';
 import '../theme/jan_tokens.dart';
+import '../update/update_banner.dart';
 import 'jan_liquid.dart';
 import 'jan_logo.dart';
 import 'jan_surfaces.dart';
@@ -162,6 +163,9 @@ class _JanShellLayout extends StatelessWidget {
       children: [
         // Audit GAP-037: maintenance / announcement banner for every role.
         const ResponsiveCenter(child: PlatformStatusBanner()),
+        const ResponsiveCenter(
+          child: Padding(padding: EdgeInsets.symmetric(horizontal: JanSpace.md), child: UpdateBanner()),
+        ),
         if (!wide && modeSwitch != null)
           ResponsiveCenter(
             child: Padding(
