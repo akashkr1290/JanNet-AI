@@ -205,6 +205,8 @@ class _OpenBillCardState extends State<OpenBillCard> {
           const SizedBox(height: JanSpace.sm),
           if (b.status == BillStatus.check)
             const JanBanner(message: 'The Society Admin checks your payment. You get the receipt after that.')
+          else if (!widget.mine.mayPay)
+            const JanBanner(message: 'You can see the bills. The owner or tenant has not allowed you to pay them.')
           else ...[
             if (upiId == null)
               const JanBanner(message: 'Your society has not entered a UPI ID. Ask the Society Admin how to pay.')
