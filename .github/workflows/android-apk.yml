@@ -7,9 +7,14 @@
 # Runs on every release tag (v*.*.*) and on demand (Actions > Android APK >
 # Run workflow), where another API address can be given.
 #
-# Signing: no upload keystore exists in this repository, so the APK is signed
-# with the debug key (flutter/android/app/build.gradle.kts falls back to it).
-# Fine for sideloading on pilot phones; NOT for a Play Store listing.
+# Signing: with the team's own key from the repository secrets
+# ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD, made once by
+# deployment/scripts/android-key.sh. Every release must have the same key,
+# or phones refuse the update. A release tag without the key fails; a manual
+# run without it still builds, signed with a throw-away debug key.
+#
+# latest.json tells installed apps about this build (docs/APP_UPDATE.md); it
+# reaches the server with "jannet-oracle.sh publish-app".
 name: Android APK
 
 on:
@@ -64,6 +69,28 @@ jobs:
             *) echo "::error::API_BASE_URL must be https://.../api/v1 (got: $API_BASE_URL)"; exit 1 ;;
           esac
 
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::No signing key. Run deployment/scripts/android-key.sh once, then run this job again."
+              exit 1
+            fi
+            echo "::warning::No signing key: this APK cannot update an installed app."
+            exit 0
+          fi
+          printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          umask 077
+          {
+            echo "storeFile=$RUNNER_TEMP/release.jks"
+            echo "storePassword=$PASSWORD"
+            echo "keyPassword=$PASSWORD"
+            echo "keyAlias=nagrikconnect"
+          } > flutter/android/key.properties
+
       - name: flutter pub get
         working-directory: flutter
         run: flutter pub get
@@ -73,11 +100,16 @@ jobs:
         # One APK per processor type instead of one that carries all three (the
         # third, x86_64, is only for emulators). Debug symbols go to a file of
         # their own; they are needed to read a crash report of this build.
-        run: >-
-          flutter build apk --release --split-per-abi
-          --target-platform android-arm,android-arm64
-          --split-debug-info=build/symbols
-          --dart-define=API_BASE_URL="$API_BASE_URL"
+        # APP_BUILD is what the app compares with latest.json; it rises with every run.
+        run: |
+          version=0.0.0
+          if [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+) ]]; then version="${BASH_REMATCH[1]}"; fi
+          flutter build apk --release --split-per-abi \
+            --target-platform android-arm,android-arm64 \
+            --split-debug-info=build/symbols \
+            --build-number="$GITHUB_RUN_NUMBER" --build-name="$version" \
+            --dart-define=APP_BUILD="$GITHUB_RUN_NUMBER" \
+            --dart-define=API_BASE_URL="$API_BASE_URL"
 
       - name: Name the APKs after the version
         id: apk
@@ -87,6 +119,17 @@ jobs:
           mkdir apk
           cp "$out/app-arm64-v8a-release.apk" "apk/${base}-most-phones.apk"
           cp "$out/app-armeabi-v7a-release.apk" "apk/${base}-old-phones.apk"
+          # What the server gives to installed apps. File names carry the build
+          # number, so a cache can never hand out an old file under a new name.
+          mkdir server
+          cp "$out/app-arm64-v8a-release.apk" "server/app-$GITHUB_RUN_NUMBER-arm64-v8a.apk"
+          cp "$out/app-armeabi-v7a-release.apk" "server/app-$GITHUB_RUN_NUMBER-armeabi-v7a.apk"
+          entry() { jq -n --arg n "$1" --arg s "$(sha256sum "server/$1" | cut -d' ' -f1)" --argjson z "$(stat -c %s "server/$1")" '{name:$n, sha256:$s, size:$z}'; }
+          jq -n --argjson b "$GITHUB_RUN_NUMBER" --arg v "${GITHUB_REF_NAME#v}" \
+            --argjson a64 "$(entry "app-$GITHUB_RUN_NUMBER-arm64-v8a.apk")" \
+            --argjson a32 "$(entry "app-$GITHUB_RUN_NUMBER-armeabi-v7a.apk")" \
+            '{build:$b, version:$v, files:{"arm64-v8a":$a64, "armeabi-v7a":$a32}}' > server/latest.json
+          cat server/latest.json
           ls -lh apk | tee -a "$GITHUB_STEP_SUMMARY"
           sha256sum apk/*
           echo "name=$base" >> "$GITHUB_OUTPUT"
@@ -96,6 +139,14 @@ jobs:
         with:
           name: ${{ steps.apk.outputs.name }}
           path: apk/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the files for the server
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-for-server
+          path: server
           if-no-files-found: error
           retention-days: 30
 
