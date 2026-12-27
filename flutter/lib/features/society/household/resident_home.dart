@@ -19,6 +19,7 @@ import '../society_api.dart';
 import '../workforce/gate_pass_sheet.dart';
 import '../workforce/my_daily_help_screen.dart';
 import '../workforce/workforce_api.dart';
+import 'flat_activity_screen.dart';
 import 'household_api.dart';
 import 'household_widgets.dart';
 
@@ -122,22 +123,28 @@ class _ResidentHomeState extends State<ResidentHome> {
     final mayPay = may((r) => r.pay);
     final helpers = data.helpers ?? const <DailyHelper>[];
     final posts = data.posts;
+    final watched = homes.where((h) => h.mayWatch).toList();
     return [
       _FlatHeader(homes: homes),
       const SizedBox(height: JanSpace.sm),
       if (homes.any((h) => h.askedAtGate)) const GateWaitingBanner(),
-      if (homes.any((h) => !h.atHome)) ...[
-        const JanBanner(message: 'The flat is rented out. The gate asks your tenant about visitors, not you.'),
+      if (!atHome && watched.isEmpty) ...[
+        JanBanner(
+            message: homes.any((h) => h.rentedOut)
+                ? 'The flat is rented out. The tenant decides about visitors.'
+                : 'The owner lives in this flat and decides about visitors.'),
         const SizedBox(height: JanSpace.sm),
       ],
       _Actions([
-        if (may((r) => r.makeCodes))
+        if (atHome && may((r) => r.makeCodes))
           (Icons.vpn_key_outlined, 'Let in a guest', () => _open(const PreApproveScreen())),
         if (atHome) (Icons.cleaning_services_outlined, 'Daily help', () => _open(const MyDailyHelpScreen())),
         (Icons.handyman_outlined, 'Helpdesk', () => widget.onOpenTab('Helpdesk')),
         (Icons.currency_rupee_rounded, mayPay ? 'Pay bill' : 'See bills', () => _open(const MyBillsScreen())),
         (Icons.group_outlined, 'My people', () => widget.onOpenTab('My flat')),
-        (Icons.directions_car_outlined, 'Vehicles', () => _open(const MyVehiclesScreen())),
+        if (atHome) (Icons.directions_car_outlined, 'Vehicles', () => _open(const MyVehiclesScreen())),
+        if (watched.isNotEmpty)
+          (Icons.visibility_outlined, 'Flat activity', () => _open(FlatActivityScreen(home: watched.first))),
         if (atHome && may((r) => r.manageHelp))
           (Icons.shopping_bag_outlined, 'Gate pass', () => _gatePass(helpers)),
         (Icons.menu_book_outlined, 'Ledger', () => _open(const LedgerScreen())),
@@ -152,6 +159,17 @@ class _ResidentHomeState extends State<ResidentHome> {
       if (atHome && (data.helpers != null || data.entries != null)) ...[
         JanSectionHeader(title: 'At the gate today', trailing: _seeAll('See all', () => widget.onOpenTab('Visitors'))),
         _GateToday(helpers: helpers, entries: data.entries ?? const []),
+      ],
+      for (final h in watched) ...[
+        const JanSectionHeader(title: 'Rented flat'),
+        _Line(
+          icon: Icons.visibility_outlined,
+          title: homes.length > 1
+              ? '${h.unitLabel}: ${trs('See the activity')}'
+              : trs('See the activity'),
+          detail: 'Visitors, daily help and vehicles. Your tenant decides about them.',
+          onTap: () => _open(FlatActivityScreen(home: h)),
+        ),
       ],
       if (data.bills != null) ...[
         JanSectionHeader(title: 'Bills', trailing: _seeAll('All bills', () => _open(const MyBillsScreen()))),

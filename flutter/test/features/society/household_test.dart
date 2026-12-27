@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jannet_ai/features/society/billing/billing_api.dart';
 import 'package:jannet_ai/features/society/household/add_person_screen.dart';
+import 'package:jannet_ai/features/society/household/flat_activity_screen.dart';
 import 'package:jannet_ai/features/society/household/household_api.dart';
 import 'package:jannet_ai/features/society/household/household_widgets.dart';
 import 'package:jannet_ai/features/society/household/resident_home.dart';
@@ -54,7 +55,11 @@ void main() {
     expect(h.rights.pay, isFalse);
     expect(h.people.single.stayUntil, DateTime(2027, 6, 30));
     expect(h.people.single.rights, isNull);
-    expect(home(SocietyRole.owner, rentedOut: true).atHome, isFalse);
+    final rented = home(SocietyRole.owner, rentedOut: true);
+    expect((rented.atHome, rented.mayWatch), (false, true));
+    expect(home(SocietyRole.owner).atHome, isTrue);
+    expect(home(SocietyRole.tenant).atHome, isFalse, reason: 'the owner lives there and decides');
+    expect(home(SocietyRole.family, familyOf: 'OWNER', rentedOut: true).mayWatch, isFalse);
     expect(initials('Ravi Kumar Tiwari'), 'RT');
     expect(initials(' '), '?');
   });
@@ -95,7 +100,7 @@ void main() {
     expect(find.text('Not allowed'), findsNWidgets(3));
   });
 
-  testWidgets('the owner of a rented flat sees no visitors and no daily help', (tester) async {
+  testWidgets('the owner of a rented flat can look at the activity but manage nothing', (tester) async {
     final opened = <String>[];
     await show(
       tester,
@@ -105,11 +110,54 @@ void main() {
             homes: [home(SocietyRole.owner, rentedOut: true)], helpers: const [], entries: const [], requests: 2),
       ),
     );
-    expect(find.textContaining('The flat is rented out'), findsOneWidget);
+    expect(find.text('See the activity'), findsOneWidget);
     expect(find.text('Daily help'), findsNothing);
+    expect(find.text('Vehicles'), findsNothing);
+    expect(find.text('Let in a guest'), findsNothing);
     expect(find.text('AT THE GATE TODAY'), findsNothing);
     await tester.tap(find.text('2 people want to join'));
     expect(opened, ['My flat']);
+  });
+
+  testWidgets('the activity shows visitors, daily help and vehicles without any button to change them', (tester) async {
+    final asked = <int>[];
+    final activity = FlatActivity.fromJson({
+      'visitors': [
+        {
+          'entryId': 'e1', 'kind': 'GUEST', 'visitorName': 'Ravi', 'guestCount': 2, 'vehicle': 'UP 32 AB 1234',
+          'status': 'LEFT', 'decidedByName': 'Dev', 'createdAt': '2026-12-27T08:00:00',
+          'enteredAt': '2026-12-27T08:01:00', 'exitedAt': '2026-12-27T09:00:00',
+        },
+      ],
+      'helpers': [
+        {'name': 'Sunita', 'kind': 'MAID', 'inside': true, 'lastInAt': '2026-12-27T08:00:00'},
+      ],
+      'vehicles': [
+        {'display': 'UP 32 CD 9999', 'vehicleType': 'CAR'},
+      ],
+    });
+    await show(
+      tester,
+      FlatActivityScreen(
+        home: home(SocietyRole.owner, rentedOut: true),
+        embedded: true,
+        load: (unitId, days) async {
+          asked.add(days);
+          return activity;
+        },
+      ),
+    );
+    expect(find.text('Ravi + 1'), findsOneWidget);
+    expect(find.textContaining('UP 32 AB 1234'), findsOneWidget);
+    expect(find.text('Decided by Dev'), findsOneWidget);
+    expect(find.text('Sunita'), findsOneWidget);
+    expect(find.text('UP 32 CD 9999'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(IconButton), findsNothing);
+    await tester.tap(find.text('30 days'));
+    await tester.pump();
+    await tester.pump();
+    expect(asked, [7, 30]);
   });
 
   testWidgets('a tenant is invited with the last day of the agreement', (tester) async {

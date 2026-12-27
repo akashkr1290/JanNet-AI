@@ -20,6 +20,7 @@ import 'helpdesk/helpdesk_workers_screen.dart';
 import 'helpdesk/resident_helpdesk_screen.dart';
 import 'helpdesk/staff_categories_screen.dart';
 import 'helpdesk/worker_jobs_screen.dart';
+import 'household/flat_activity_screen.dart';
 import 'household/my_flat_screen.dart';
 import 'household/resident_home.dart';
 import 'mode_picker_screen.dart';
@@ -142,7 +143,7 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             icon: Icons.door_front_door_outlined,
             selectedIcon: Icons.door_front_door_rounded,
             heading: 'Visitors',
-            builder: (_) => const ResidentVisitorsScreen(embedded: true),
+            builder: (_) => const VisitorsTab(),
           ),
         if (_resident && !_staff)
           JanDestination(
