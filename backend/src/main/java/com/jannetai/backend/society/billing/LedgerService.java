@@ -121,7 +121,7 @@ public class LedgerService {
 
     /** Residents and the Society Admin; guards and workers do not need the society's accounts. */
     private static void requireReader() {
-        if (!SocietyContext.require().hasAnyRole(SocietyRole.OWNER, SocietyRole.TENANT, SocietyRole.FAMILY,
+        if (!SocietyContext.require().hasAnyRole(SocietyRole.OWNER, SocietyRole.CO_OWNER, SocietyRole.TENANT, SocietyRole.FAMILY,
                 SocietyRole.SOCIETY_ADMIN)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only residents can see the ledger");
         }

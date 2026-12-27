@@ -25,7 +25,7 @@ public class SocietyAudit {
 
     private static final Logger log = LoggerFactory.getLogger(SocietyAudit.class);
     private static final List<SocietyRole> ROLE_ORDER = List.of(SocietyRole.SOCIETY_ADMIN, SocietyRole.GUARD,
-            SocietyRole.MAINTENANCE, SocietyRole.WORKER, SocietyRole.OWNER, SocietyRole.TENANT, SocietyRole.FAMILY);
+            SocietyRole.MAINTENANCE, SocietyRole.WORKER, SocietyRole.OWNER, SocietyRole.CO_OWNER, SocietyRole.TENANT, SocietyRole.FAMILY);
 
     private final SocietyJdbc societyJdbc;
     private final UserRepository userRepository;

@@ -32,7 +32,7 @@ import java.util.UUID;
 public class SosService {
 
     static final Set<String> ACTIVE = Set.of("OPEN", "ACKNOWLEDGED");
-    private static final List<SocietyRole> ROLE_ORDER = List.of(SocietyRole.OWNER, SocietyRole.TENANT, SocietyRole.FAMILY,
+    private static final List<SocietyRole> ROLE_ORDER = List.of(SocietyRole.OWNER, SocietyRole.CO_OWNER, SocietyRole.TENANT, SocietyRole.FAMILY,
             SocietyRole.GUARD, SocietyRole.WORKER, SocietyRole.MAINTENANCE, SocietyRole.SOCIETY_ADMIN);
 
     private final SocietyJdbc societyJdbc;

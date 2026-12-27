@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,10 +21,33 @@ public interface SocietyInvitationRepository extends JpaRepository<SocietyInvita
     @Query("select i from SocietyInvitation i join fetch i.society where i.codeHash = :hash")
     Optional<SocietyInvitation> findByCodeHash(@Param("hash") String codeHash);
 
-    /** Invitations that can still be accepted, newest first. */
-    @Query("select i from SocietyInvitation i where i.society.societyId = :societyId and i.acceptedAt is null "
-            + "and i.cancelledAt is null and i.expiresAt > :now order by i.invitationId desc")
+    /** Staff invitations that can still be accepted, newest first. */
+    @Query("select i from SocietyInvitation i where i.society.societyId = :societyId and i.unitPublicId is null "
+            + "and i.acceptedAt is null and i.cancelledAt is null and i.expiresAt > :now order by i.invitationId desc")
     List<SocietyInvitation> findOpen(@Param("societyId") Long societyId, @Param("now") LocalDateTime now);
+
+    /** Open invitations for these flats, newest first. */
+    @Query("select i from SocietyInvitation i left join fetch i.invitedBy where i.society.societyId = :societyId "
+            + "and i.unitPublicId in :units and i.acceptedAt is null and i.cancelledAt is null and i.expiresAt > :now "
+            + "order by i.invitationId desc")
+    List<SocietyInvitation> findOpenForUnits(@Param("societyId") Long societyId,
+                                             @Param("units") Collection<String> units,
+                                             @Param("now") LocalDateTime now);
+
+    @Modifying
+    @Transactional
+    @Query("update SocietyInvitation i set i.cancelledAt = :now where i.invitationId = :id and i.acceptedAt is null "
+            + "and i.cancelledAt is null")
+    int cancelById(@Param("id") Long invitationId, @Param("now") LocalDateTime now);
+
+    /** A person who left a flat: links they sent for it stop working. */
+    @Modifying
+    @Transactional
+    @Query("update SocietyInvitation i set i.cancelledAt = :now where i.society.societyId = :societyId "
+            + "and i.unitPublicId = :unit and i.invitedBy.userId = :userId and i.acceptedAt is null "
+            + "and i.cancelledAt is null")
+    int cancelSentBy(@Param("societyId") Long societyId, @Param("unit") String unitPublicId,
+                     @Param("userId") Long userId, @Param("now") LocalDateTime now);
 
     /** Uses the invitation up; 0 when it was used, cancelled or expired meanwhile, so it works only once. */
     @Modifying
@@ -35,16 +59,17 @@ public interface SocietyInvitationRepository extends JpaRepository<SocietyInvita
     @Modifying
     @Transactional
     @Query("update SocietyInvitation i set i.cancelledAt = :now where i.society.societyId = :societyId "
-            + "and i.publicId = :publicId and i.acceptedAt is null and i.cancelledAt is null")
+            + "and i.publicId = :publicId and i.unitPublicId is null and i.acceptedAt is null and i.cancelledAt is null")
     int cancel(@Param("societyId") Long societyId, @Param("publicId") String publicId, @Param("now") LocalDateTime now);
 
-    /** A new link for the same person and role replaces the earlier one. */
+    /** A new link for the same person, role and flat ("" for staff) replaces the earlier one. */
     @Modifying
     @Transactional
     @Query("update SocietyInvitation i set i.cancelledAt = :now where i.society.societyId = :societyId "
-            + "and i.mobileNumber = :mobile and i.role = :role and i.acceptedAt is null and i.cancelledAt is null")
+            + "and i.mobileNumber = :mobile and i.role = :role "
+            + "and coalesce(i.unitPublicId, '') = :unit and i.acceptedAt is null and i.cancelledAt is null")
     int cancelEarlier(@Param("societyId") Long societyId, @Param("mobile") String mobileNumber,
-                      @Param("role") SocietyRole role, @Param("now") LocalDateTime now);
+                      @Param("role") SocietyRole role, @Param("unit") String unitPublicId, @Param("now") LocalDateTime now);
 
     @Modifying
     @Transactional

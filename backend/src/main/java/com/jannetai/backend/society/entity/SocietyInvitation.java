@@ -18,9 +18,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** A one-time link for one mobile number to join a society as staff (V43). */
+/** A one-time link for one mobile number to join a society as staff (V43) or a flat (V44). */
 @Entity
 @Table(name = "society_invitations")
 @Getter
@@ -45,6 +46,20 @@ public class SocietyInvitation {
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, length = 20)
     private SocietyRole role;
+
+    /** Only for co-owner, tenant and family. */
+    @Column(name = "unit_public_id", length = 36, columnDefinition = "CHAR(36)")
+    private String unitPublicId;
+
+    @Column(name = "unit_label", length = 40)
+    private String unitLabel;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "family_of", length = 10)
+    private HouseSide familyOf;
+
+    @Column(name = "stay_until")
+    private LocalDate stayUntil;
 
     @Column(name = "mobile_number", nullable = false, length = 15)
     private String mobileNumber;

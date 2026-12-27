@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
 public class BillingService {
 
     /** The unit's people who are told about its bills. */
-    static final Set<SocietyRole> PAYERS = Set.of(SocietyRole.OWNER, SocietyRole.TENANT);
+    static final Set<SocietyRole> PAYERS = Set.of(SocietyRole.OWNER, SocietyRole.CO_OWNER, SocietyRole.TENANT);
     static final int REMIND_AGAIN_HOURS = 24;
 
     private final SocietyJdbc societyJdbc;

@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -74,6 +75,25 @@ public interface SocietyMembershipRepository extends JpaRepository<SocietyMember
             + "where m.society.societyId = :societyId and m.unitPublicId = :unitPublicId")
     int changeUnitLabel(@Param("societyId") Long societyId, @Param("unitPublicId") String unitPublicId,
                         @Param("label") String label);
+
+    /**
+     * The owners' household of a flat: does the gate ask them (true) or is the flat rented out (false)?
+     * They see visitors from now on only, never those of the other household.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Transactional
+    @Query("update SocietyMembership m set m.livesHere = :home, m.homeSince = :since "
+            + "where m.society.societyId = :societyId and m.unitPublicId = :unitPublicId "
+            + "and m.role <> com.jannetai.backend.society.entity.SocietyRole.TENANT "
+            + "and (m.familyOf is null or m.familyOf = com.jannetai.backend.society.entity.HouseSide.OWNER)")
+    int setOwnersHome(@Param("societyId") Long societyId, @Param("unitPublicId") String unitPublicId,
+                      @Param("home") boolean home, @Param("since") LocalDateTime since);
+
+    /** Tenants whose rent agreement ended before the given day. */
+    @Query("select m from SocietyMembership m join fetch m.society join fetch m.user "
+            + "where m.status = :status and m.stayUntil < :today")
+    List<SocietyMembership> findStaysEndedBefore(@Param("status") MembershipStatus status,
+                                                 @Param("today") LocalDate today);
 
     /** Proof files of decided requests, and of waiting ones whose proof is older than the given time. */
     @Query("select m from SocietyMembership m where m.proofKey is not null "

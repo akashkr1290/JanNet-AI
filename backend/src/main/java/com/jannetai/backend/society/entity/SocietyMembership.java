@@ -18,6 +18,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -64,6 +65,40 @@ public class SocietyMembership {
     @Column(name = "unit_label", length = 40)
     private String unitLabel;
 
+    /** FAMILY: whose family. Null counts as the owners' family. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "family_of", length = 10)
+    private HouseSide familyOf;
+
+    /** OWNER, CO_OWNER: false = the flat is rented out (used only while it has a tenant). */
+    @Builder.Default
+    @Column(name = "lives_here", nullable = false)
+    private boolean livesHere = true;
+
+    /** Visitors of the flat before this moment are not shown to this person; null = no limit. */
+    @Column(name = "home_since")
+    private LocalDateTime homeSince;
+
+    /** TENANT: last day of the rent agreement. */
+    @Column(name = "stay_until")
+    private LocalDate stayUntil;
+
+    @Builder.Default
+    @Column(name = "may_admit", nullable = false)
+    private boolean mayAdmit = true;
+
+    @Builder.Default
+    @Column(name = "may_make_codes", nullable = false)
+    private boolean mayMakeCodes = true;
+
+    @Builder.Default
+    @Column(name = "may_manage_help", nullable = false)
+    private boolean mayManageHelp = true;
+
+    @Builder.Default
+    @Column(name = "may_pay", nullable = false)
+    private boolean mayPay = true;
+
     /** Kind of proof added to the request; stays after the file is deleted (V42). */
     @Enumerated(EnumType.STRING)
     @Column(name = "proof_type", length = 20)
@@ -92,4 +127,19 @@ public class SocietyMembership {
 
     @Column(name = "updated_at", nullable = false, insertable = false, updatable = false)
     private LocalDateTime updatedAt;
+
+    /** The household this resident belongs to. */
+    public HouseSide side() {
+        return role == SocietyRole.TENANT || role == SocietyRole.FAMILY && familyOf == HouseSide.TENANT
+                ? HouseSide.TENANT : HouseSide.OWNER;
+    }
+
+    public boolean may(HomeRight right) {
+        return role.isOwnerLike() || switch (right) {
+            case ADMIT -> mayAdmit;
+            case MAKE_CODES -> mayMakeCodes;
+            case MANAGE_HELP -> mayManageHelp;
+            case PAY -> mayPay;
+        };
+    }
 }
