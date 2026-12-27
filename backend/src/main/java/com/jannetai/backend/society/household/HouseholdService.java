@@ -66,7 +66,7 @@ public class HouseholdService {
         return homes;
     }
 
-    /** An owner or co-owner says whether the gate asks them (they live there) or only the tenant. */
+    /** An owner or co-owner says who lives in the flat and so runs it: they themselves or the tenant. */
     @Transactional
     public List<HomeResponse> setRentedOut(String unitId, boolean rentedOut) {
         CurrentSociety society = SocietyContext.require();
@@ -81,12 +81,12 @@ public class HouseholdService {
         if (me.isLivesHere() == rentedOut) {
             membershipRepository.setOwnersHome(society.societyId(), unitId, !rentedOut, LocalDateTime.now());
             audit(society, me, rentedOut ? "SOCIETY_FLAT_RENTED_OUT" : "SOCIETY_FLAT_OWNER_LIVES_THERE");
-            if (!rentedOut) {
-                String message = society.name() + ": the owner of " + me.getUnitLabel()
-                        + " lives there too. The gate asks both of you about visitors from now on.";
-                all.stream().filter(m -> m.getRole() == SocietyRole.TENANT)
-                        .forEach(m -> notifier.notifyUser(m.getUser().getUserId(), message));
-            }
+            String flat = me.getUnitLabel();
+            String message = society.name() + ": " + (rentedOut
+                    ? "you decide about visitors, daily help and vehicles of " + flat + " now. The owner can see the activity."
+                    : "the owner lives in " + flat + " now and decides about visitors, daily help and vehicles.");
+            all.stream().filter(m -> m.getRole() == SocietyRole.TENANT)
+                    .forEach(m -> notifier.notifyUser(m.getUser().getUserId(), message));
         }
         return mine();
     }
@@ -135,8 +135,8 @@ public class HouseholdService {
     private HomeResponse home(CurrentSociety society, SocietyMembership me) {
         List<SocietyMembership> all = residents(society, me.getUnitPublicId());
         boolean hasTenant = all.stream().anyMatch(m -> m.getRole() == SocietyRole.TENANT);
-        List<SocietyMembership> owners = all.stream().filter(m -> m.getRole().isOwnerLike()).toList();
-        boolean rentedOut = hasTenant && owners.stream().noneMatch(SocietyMembership::isLivesHere);
+        HouseSide managing = HouseholdRules.managing(all);
+        boolean rentedOut = managing == HouseSide.TENANT;
         List<SocietyRole> mayInvite = HouseholdRules.mayInvite(me.getRole());
         List<PersonResponse> people = all.stream()
                 .filter(m -> HouseholdRules.maySee(me, m))
@@ -148,10 +148,9 @@ public class HouseholdService {
                         LocalDateTime.now()).stream().filter(i -> mayCancel(me, i))
                 .map(i -> new HomeInvitation(i.getPublicId(), i.getRole(), last4(i.getMobileNumber()), i.getExpiresAt()))
                 .toList();
-        boolean asked = (!hasTenant || me.isLivesHere() || me.side() == HouseSide.TENANT)
-                && me.may(HomeRight.ADMIT);
+        boolean asked = me.side() == managing && me.may(HomeRight.ADMIT);
         return new HomeResponse(me.getUnitPublicId(), me.getUnitLabel(), me.getRole(), me.getFamilyOf(), hasTenant,
-                rentedOut, asked, rights(me), me.getStayUntil(), me.getRole().isOwnerLike() && hasTenant, mayInvite,
+                rentedOut, asked, rights(me), me.getStayUntil(), me.getRole().isOwnerLike(), mayInvite,
                 people, invitations);
     }
 

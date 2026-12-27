@@ -9,12 +9,14 @@ import com.jannetai.backend.society.entity.HouseSide;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.household.HouseholdRules;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -26,7 +28,8 @@ import java.util.Set;
  *
  * <p>A flat can have two households: the owners and the tenant, each with
  * their family. While the flat is rented out, only the tenant's household is
- * "at home": the gate asks them, and the owners do not see their visitors.
+ * "at home": the gate asks them and they run everything. The owners can only
+ * look at the activity (HouseholdActivityService).
  */
 @Component
 public class GateAccess {
@@ -90,11 +93,11 @@ public class GateAccess {
         return homes;
     }
 
-    /** False only for the owners' household of a flat that is rented out and has a tenant. */
+    /** Does my household run the flat? See {@link HouseholdRules#managing}. */
     public boolean atHome(CurrentSociety society, SocietyMembership m) {
-        return m.side() == HouseSide.TENANT || m.isLivesHere()
-                || allResidentsOf(society, m.getUnitPublicId()).stream()
-                        .noneMatch(r -> r.getRole() == SocietyRole.TENANT);
+        List<SocietyMembership> all = new ArrayList<>(allResidentsOf(society, m.getUnitPublicId()));
+        all.add(m);
+        return HouseholdRules.managing(all) == m.side();
     }
 
     /** My flat, only when I hold this right there; HTTP 403 otherwise. */
@@ -105,13 +108,21 @@ public class GateAccess {
                 .orElseThrow(GateAccess::notAllowed);
     }
 
-    /** Same, and I must be at home there: nobody changes the daily help of the people who rent the flat. */
+    /** Same, and my household must run the flat. */
     public SocietyMembership requireMyHome(CurrentSociety society, String unitPublicId, HomeRight right) {
         SocietyMembership flat = requireMyFlat(society, unitPublicId, right);
         if (!myHomes(society).containsKey(unitPublicId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The flat is rented out. The tenant decides this");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, flat.side() == HouseSide.OWNER
+                    ? "The flat is rented out. The tenant decides this" : "The owner lives here and decides this");
         }
         return flat;
+    }
+
+    /** Units my household runs and where I hold this right. */
+    public Set<String> myHomeIds(CurrentSociety society, HomeRight right) {
+        Set<String> units = new LinkedHashSet<>(myUnitIds(society, right));
+        units.retainAll(myHomes(society).keySet());
+        return units;
     }
 
     static ResponseStatusException notAllowed() {
@@ -135,11 +146,11 @@ public class GateAccess {
         return residentsOf(society, unitPublicId).stream().filter(m -> m.may(HomeRight.ADMIT)).toList();
     }
 
-    /** The people at home in one flat: without the owners' household while it is rented out. */
+    /** The household that runs one flat. */
     public List<SocietyMembership> residentsOf(CurrentSociety society, String unitPublicId) {
         List<SocietyMembership> all = allResidentsOf(society, unitPublicId);
-        boolean tenant = all.stream().anyMatch(m -> m.getRole() == SocietyRole.TENANT);
-        return tenant ? all.stream().filter(m -> m.side() == HouseSide.TENANT || m.isLivesHere()).toList() : all;
+        HouseSide managing = HouseholdRules.managing(all);
+        return all.stream().filter(m -> m.side() == managing).toList();
     }
 
     /** Every approved resident of one flat, both households. */

@@ -193,7 +193,7 @@ public class DailyHelpService {
     public void cancelPass(String passPublicId) {
         CurrentSociety society = SocietyContext.require();
         if (!store.cancelGatePass(societyJdbc.current(), passPublicId,
-                access.myUnitIds(society, HomeRight.MANAGE_HELP))) {
+                access.myHomeIds(society, HomeRight.MANAGE_HELP))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pass not found");
         }
     }

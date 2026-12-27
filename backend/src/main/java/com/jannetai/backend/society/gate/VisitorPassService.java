@@ -62,7 +62,7 @@ public class VisitorPassService {
     /** A resident pre-approves a guest for one of their own flats. */
     public PassResponse create(CreatePassRequest request) {
         CurrentSociety society = SocietyContext.require();
-        SocietyMembership flat = access.requireMyFlat(society, request.unitId(), HomeRight.MAKE_CODES);
+        SocietyMembership flat = access.requireMyHome(society, request.unitId(), HomeRight.MAKE_CODES);
         NamedParameterJdbcTemplate db = societyJdbc.current();
         String guest = GateRules.cleanName(request.guestName(), "Guest name");
         String kind = GateRules.cleanKind(request.kind() == null ? "GUEST" : request.kind());

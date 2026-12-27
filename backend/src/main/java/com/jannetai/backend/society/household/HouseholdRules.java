@@ -19,12 +19,26 @@ import java.util.Objects;
  *   the owners' family    yes        yes        no
  *   the tenant's family   no         no         yes
  * </pre>
- * Removing a tenant also removes the tenant's family. Only the Society Admin
+ * One household runs the flat (gate, entry codes, daily help, vehicles): the
+ * tenant's while the flat is rented out, the owners' otherwise. The owner and
+ * co-owner of a rented flat can look at the activity but change nothing.
+ *
+ * <p>Removing a tenant also removes the tenant's family. Only the Society Admin
  * removes an owner or a co-owner.
  */
 public final class HouseholdRules {
 
     private HouseholdRules() {
+    }
+
+    /**
+     * The household that runs the flat, from its approved residents: the
+     * tenant's when there is a tenant and no owner says that they live there.
+     */
+    public static HouseSide managing(Collection<SocietyMembership> residents) {
+        boolean tenant = residents.stream().anyMatch(m -> m.getRole() == SocietyRole.TENANT);
+        boolean ownerLivesThere = residents.stream().anyMatch(m -> m.getRole().isOwnerLike() && m.isLivesHere());
+        return tenant && !ownerLivesThere ? HouseSide.TENANT : HouseSide.OWNER;
     }
 
     /** May someone with this role in the flat decide about (approve, remove, set rights of) this resident? */

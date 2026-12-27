@@ -65,20 +65,20 @@ public class VehicleService {
 
     // ---- residents ----
 
-    /** Vehicles of my flats; the Society Admin sees every vehicle of the society. */
+    /** Vehicles of the flats my household runs; the Society Admin sees every vehicle of the society. */
     public List<VehicleResponse> list() {
         CurrentSociety society = SocietyContext.require();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         List<VehicleRow> rows = society.hasRole(SocietyRole.SOCIETY_ADMIN)
                 ? store.allVehicles(db, 5000)
-                : store.vehiclesForUnits(db, access.myUnitIds(society));
+                : store.vehiclesForUnits(db, access.myHomes(society).keySet());
         return rows.stream().map(VehicleService::toResponse).toList();
     }
 
     /** A resident adds a vehicle of their own flat. */
     public VehicleResponse add(String unitPublicId, String plate, String vehicleType, String note) {
         CurrentSociety society = SocietyContext.require();
-        SocietyMembership flat = access.requireMyFlat(society, unitPublicId, HomeRight.MANAGE_HELP);
+        SocietyMembership flat = access.requireMyHome(society, unitPublicId, HomeRight.MANAGE_HELP);
         String clean = GateRules.cleanPlate(plate);
         if (clean == null) {
             throw new IllegalArgumentException("Enter the vehicle number, for example UP32AB1234");
@@ -105,7 +105,7 @@ public class VehicleService {
         NamedParameterJdbcTemplate db = societyJdbc.current();
         VehicleRow v = store.findVehicle(db, vehiclePublicId)
                 .filter(row -> society.hasRole(SocietyRole.SOCIETY_ADMIN)
-                        || access.myUnitIds(society, HomeRight.MANAGE_HELP).contains(row.unitPublicId()))
+                        || access.myHomeIds(society, HomeRight.MANAGE_HELP).contains(row.unitPublicId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
         store.deleteVehicle(db, v.id());
     }
