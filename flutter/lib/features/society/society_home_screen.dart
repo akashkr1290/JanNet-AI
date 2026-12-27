@@ -20,6 +20,8 @@ import 'helpdesk/helpdesk_workers_screen.dart';
 import 'helpdesk/resident_helpdesk_screen.dart';
 import 'helpdesk/staff_categories_screen.dart';
 import 'helpdesk/worker_jobs_screen.dart';
+import 'household/my_flat_screen.dart';
+import 'household/resident_home.dart';
 import 'mode_picker_screen.dart';
 import 'mode_switch.dart';
 import 'society_api.dart';
@@ -35,10 +37,10 @@ import 'workforce/workers_live_screen.dart';
 /// everyone gets Home; the maintenance team and Society Admin get Queue (and
 /// the maintenance team Workers); workers get My jobs; other residents get
 /// Helpdesk (their complaints) and Visitors (visitors of their flats); guards get Gate (the Society Admin opens the
-/// gate desk from Home); the Society Admin also gets Flats and Members; an
-/// owner gets Requests (tenant and family requests for their flat); workers
-/// get Duty; residents get Community (the others open it from Home); everyone
-/// gets My flats.
+/// gate desk from Home); the Society Admin also gets Flats and Members; workers
+/// get Duty; residents get Community (the others open it from Home) and My flat
+/// (people, rights and requests); staff get My roles. A person who is only a
+/// resident sees ResidentHome, everyone else a list of what they can open.
 class SocietyHomeScreen extends StatefulWidget {
   const SocietyHomeScreen({super.key});
 
@@ -51,7 +53,9 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
 
   SocietySession get _session => SocietySession.instance;
 
-  bool get _resident => _session.roles.any(SocietyRole.residents.contains);
+  bool get _resident => _session.isResident;
+  /// Has no staff role: the home shows their flat.
+  bool get _onlyResident => _resident && _session.roles.every(SocietyRole.residents.contains);
   bool get _staff => _session.isAdmin || _session.hasRole(SocietyRole.maintenance);
 
   /// Opens the tab with this label, or does nothing when this person has no such tab.
@@ -79,8 +83,10 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
           label: 'Home',
           icon: Icons.home_outlined,
           selectedIcon: Icons.home_rounded,
-          heading: _session.societyName ?? 'My society',
-          builder: (_) => _SocietyOverview(onOpenTab: _openTab),
+          heading: _onlyResident ? null : _session.societyName ?? 'My society',
+          builder: (_) => _onlyResident
+              ? ResidentHome(onOpenTab: _openTab)
+              : _SocietyOverview(onOpenTab: _openTab),
         ),
         if (_staff)
           JanDestination(
@@ -161,21 +167,14 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             heading: 'Manage Resident Access',
             builder: (_) => const SocietyMembersScreen(embedded: true),
           ),
-        ] else if (_session.isOwner)
-          JanDestination(
-            label: 'Requests',
-            icon: Icons.how_to_reg_outlined,
-            selectedIcon: Icons.how_to_reg_rounded,
-            heading: 'Requests for my flat',
-            builder: (_) => const SocietyMembersScreen(embedded: true),
-          ),
+        ],
         // Always present, so the bottom navigation has at least two tabs.
         JanDestination(
-          label: 'My flats',
+          label: _resident ? 'My flat' : 'My roles',
           icon: Icons.person_outline_rounded,
           selectedIcon: Icons.person_rounded,
-          heading: 'My flats and roles',
-          builder: (_) => const _MyMemberships(),
+          heading: _resident ? 'My flat' : 'My roles',
+          builder: (_) => _resident ? const MyFlatScreen(embedded: true) : const _MyMemberships(),
         ),
       ];
 
@@ -185,8 +184,10 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
     return JanShell(
       roleLabel: _roleLabel,
       modeSwitch: const HomeModeSwitch(current: HomeMode.society),
-      identity: Text(_session.societyName ?? 'My society',
-          style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
+      identity: _onlyResident && _tab == 0
+          ? null // the flat and the society are at the top of the page
+          : Text(_session.societyName ?? 'My society',
+              style: const TextStyle(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
       currentIndex: _tab.clamp(0, destinations.length - 1),
       onDestinationSelected: (i) => setState(() => _tab = i),
       onLogout: _logout,
@@ -209,7 +210,7 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
 }
 
 class _SocietyOverview extends StatelessWidget {
-  /// Opens a tab by its label ('Flats', 'Members', 'Requests', 'Helpdesk', ...).
+  /// Opens a tab by its label ('Flats', 'Members', 'My flat', 'Helpdesk', ...).
   final ValueChanged<String> onOpenTab;
   const _SocietyOverview({required this.onOpenTab});
 
@@ -285,13 +286,7 @@ class _SocietyOverview extends StatelessWidget {
             subtitle: 'Who changed what, and when.',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocietyAuditScreen())),
           ),
-        ] else if (session.isOwner)
-          _Step(
-            icon: Icons.how_to_reg_outlined,
-            title: 'Tenant and family requests',
-            subtitle: 'Approve the people who live in your flat.',
-            onTap: () => onOpenTab('Requests'),
-          ),
+        ],
         if (session.isAdmin || session.hasRole(SocietyRole.guard)) ...[
           const JanSectionHeader(title: 'Gate'),
           _Step(
@@ -351,6 +346,13 @@ class _SocietyOverview extends StatelessWidget {
           ),
         ],
         if (resident) ...[
+          const JanSectionHeader(title: 'My flat'),
+          _Step(
+            icon: Icons.group_outlined,
+            title: 'People in my flat',
+            subtitle: 'Add or remove people and set what they may do.',
+            onTap: () => onOpenTab('My flat'),
+          ),
           const JanSectionHeader(title: 'Bills'),
           _Step(
             icon: Icons.receipt_long_outlined,
