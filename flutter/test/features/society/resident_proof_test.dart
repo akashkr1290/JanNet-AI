@@ -12,7 +12,13 @@ void main() {
     const added = RequestChecks(proofNeeded: true, proofAdded: true, proofType: ProofType.rentAgreement);
     const family = RequestChecks();
     expect((waiting.mayApprove, added.mayApprove, family.mayApprove), (false, true, true));
-    expect([for (final r in SocietyRole.residents) ProofType.neededFor(r)], [true, true, false]);
+    // A co-owner is invited by the owner, who vouches for them, and confirmed by the Society Admin.
+    expect({for (final r in SocietyRole.residents) r: ProofType.neededFor(r)}, {
+      SocietyRole.owner: true,
+      SocietyRole.coOwner: false,
+      SocietyRole.tenant: true,
+      SocietyRole.family: false,
+    });
   });
 
   test('checks are read from a waiting request and missing for an owner', () {
