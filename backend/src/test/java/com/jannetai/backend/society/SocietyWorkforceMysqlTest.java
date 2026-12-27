@@ -1,11 +1,20 @@
 package com.jannetai.backend.society;
 
+import com.jannetai.backend.entity.User;
 import com.jannetai.backend.society.audit.SocietyAuditService;
 import com.jannetai.backend.society.community.CommunityStore;
 import com.jannetai.backend.society.community.CommunityStore.CommentRow;
 import com.jannetai.backend.society.community.CommunityStore.PostRow;
+import com.jannetai.backend.society.entity.MembershipStatus;
+import com.jannetai.backend.society.entity.Society;
+import com.jannetai.backend.society.entity.SocietyMembership;
+import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.household.HouseholdMoves;
+import com.jannetai.backend.society.repository.SocietyInvitationRepository;
+import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import com.jannetai.backend.society.workforce.WorkforceStore;
 import com.jannetai.backend.society.workforce.WorkforceStore.DutyRow;
+import com.jannetai.backend.society.workforce.WorkforceStore.GatePassRow;
 import com.jannetai.backend.society.workforce.WorkforceStore.HelperRow;
 import com.jannetai.backend.society.workforce.WorkforceStore.LocationRow;
 import com.jannetai.backend.society.workforce.WorkforceSweep;
@@ -15,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -23,6 +33,9 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Section 5 and 7 SQL (society migrations V4 and V5) against a real society database, as the society's own
@@ -147,6 +160,71 @@ class SocietyWorkforceMysqlTest {
         assertThat(store.gateCodeInUse(db, "527318")).as("code freed").isFalse();
         store.reactivateHelper(db, id, "Sunita", "COOK", "111222");
         assertThat(store.helperByPhone(db, "9876543210").orElseThrow().kind()).isEqualTo("COOK");
+    }
+
+    @Test
+    void ratingsAndGatePasses() {
+        long id = store.insertHelper(db, new HelperRow(0, UUID.randomUUID().toString(), "Sunita Devi", "9876543210",
+                "MAID", "527318", "ACTIVE", 7L, null));
+        store.linkUnit(db, id, unit, "A-101", 7L);
+        store.rate(db, id, 7L, 5);
+        store.rate(db, id, 7L, 3);
+        store.rate(db, id, 8L, 4);
+        var rating = store.ratings(db, List.of(id), 7L).get(id);
+        assertThat(rating.average()).isEqualTo(3.5);
+        assertThat(rating.count()).isEqualTo(2);
+        assertThat(rating.mine()).isEqualTo(3);
+        assertThat(store.ratings(db, List.of(id), 9L).get(id).mine()).isNull();
+
+        LocalDate today = LocalDate.now();
+        for (LocalDate day : List.of(today, today, today.plusDays(1))) {
+            store.insertGatePass(db, new GatePassRow(0, UUID.randomUUID().toString(), id, unit, "A-101", "2 bags", day,
+                    "Asha"), 7L);
+        }
+        var open = store.openGatePasses(db, List.of(id), today);
+        assertThat(open).hasSize(3);
+        assertThat(store.cancelGatePass(db, open.get(0).publicId(), Set.of("other"))).isFalse();
+        assertThat(store.cancelGatePass(db, open.get(0).publicId(), Set.of(unit))).isTrue();
+        assertThat(store.useGatePasses(db, id, today, LocalDateTime.now(), "Gopal")).isEqualTo(1);
+        assertThat(store.openGatePasses(db, List.of(id), today)).extracting(GatePassRow::validOn)
+                .containsExactly(today.plusDays(1));
+    }
+
+    @Test
+    void whenATenantLeavesTheirCodesVehiclesAndDailyHelpGoToo() {
+        long shared = store.insertHelper(db, new HelperRow(0, UUID.randomUUID().toString(), "Sunita", "9876543210",
+                "MAID", "527318", "ACTIVE", 9L, null));
+        store.linkUnit(db, shared, unit, "A-101", 9L);
+        store.linkUnit(db, shared, UUID.randomUUID().toString(), "B-204", 8L);
+        long onlyHere = store.insertHelper(db, new HelperRow(0, UUID.randomUUID().toString(), "Ravi", "9876543211",
+                "DRIVER", "111111", "ACTIVE", 9L, null));
+        store.linkUnit(db, onlyHere, unit, "A-101", 9L);
+        store.insertGatePass(db, new GatePassRow(0, UUID.randomUUID().toString(), shared, unit, "A-101", "2 bags",
+                LocalDate.now(), "Dev"), 9L);
+        db.update("INSERT INTO visitor_passes (public_id, code, unit_public_id, unit_label, created_by_user_id, "
+                + "created_by_name, guest_name, valid_from, valid_until) VALUES (UUID(), '123456', :u, 'A-101', 9, 'Dev', "
+                + "'Guest', NOW(), DATE_ADD(NOW(), INTERVAL 5 HOUR))", new MapSqlParameterSource("u", unit));
+        db.update("INSERT INTO resident_vehicles (public_id, unit_public_id, unit_label, plate, vehicle_type, "
+                + "added_by_user_id) VALUES (UUID(), :u, 'A-101', 'UP32AB1234', 'CAR', 9)",
+                new MapSqlParameterSource("u", unit));
+
+        SocietyMembershipRepository memberships = mock(SocietyMembershipRepository.class);
+        when(memberships.findInSocietyForUnits(any(), any(), any())).thenReturn(List.of());
+        SocietyMembership tenant = SocietyMembership.builder().publicId("t").role(SocietyRole.TENANT)
+                .status(MembershipStatus.APPROVED).unitPublicId(unit).user(User.builder().userId(9L).build())
+                .society(Society.builder().societyId(1L).dbName(dbName).build()).build();
+        new HouseholdMoves(memberships, mock(SocietyInvitationRepository.class), jdbc).moveOut(tenant, null);
+
+        assertThat(count("visitor_passes WHERE status = 'CANCELLED'")).isEqualTo(1);
+        assertThat(count("gate_passes WHERE status = 'CANCELLED'")).isEqualTo(1);
+        assertThat(count("resident_vehicles")).isZero();
+        assertThat(store.activeHelperByCode(db, "527318")).as("still works in B-204").isPresent();
+        assertThat(store.activeHelperByCode(db, "111111")).isEmpty();
+        assertThat(store.helpersForUnits(db, Set.of(unit))).isEmpty();
+    }
+
+    private int count(String from) {
+        return db.queryForObject("SELECT COUNT(*) FROM " + from, new MapSqlParameterSource(), Integer.class);
     }
 
     @Test
