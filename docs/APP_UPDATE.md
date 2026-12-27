@@ -26,7 +26,14 @@ place. A release tag without these secrets fails in the "Android APK" workflow.
 1. Push the tag. "Android APK" builds the two APKs and the artifact `app-for-server` (the APKs and
    `latest.json` with build number, version and SHA-256). The build number is the run number of the
    workflow, so it always rises.
-2. Copy that artifact to the server and run `jannet-oracle.sh publish-app <folder>`. nginx gives the
-   files out under `/api/v1/public/app/`; `status` shows the published version.
+2. `make apk` waits for that build, downloads it to the laptop and asks once:
+   `Offer version ... to ALL phones as an update now? (y/n)`
+   - `y`: every phone that has the app with the Update button sees the update.
+   - `n` (or anything else): nobody sees it. The APK stays on the laptop; try it on your own phone and
+     then run `make apk-send` to offer it to everyone.
+
+Putting a release on the server (`jannet-oracle.sh deploy`) does not offer the app to anyone. Sending
+uses `jannet-oracle.sh publish-app`; nginx gives the files out under `/api/v1/public/app/`, and
+`status` shows the version phones see.
 
 The website has no banner: it is always the newest version. iPhones cannot install apps this way.
