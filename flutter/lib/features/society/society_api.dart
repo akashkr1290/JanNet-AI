@@ -12,10 +12,14 @@ class SocietyRole {
   static const worker = 'WORKER';
   static const guard = 'GUARD';
   static const owner = 'OWNER';
+  static const coOwner = 'CO_OWNER';
   static const tenant = 'TENANT';
   static const family = 'FAMILY';
 
-  static const residents = [owner, tenant, family];
+  static const residents = [owner, coOwner, tenant, family];
+
+  /// What a person can ask to join as; a co-owner is invited by the owner.
+  static const joinable = [owner, tenant, family];
   static const staff = [admin, maintenance, worker, guard];
 
   /// English label; the Text widget translates it.
@@ -25,6 +29,7 @@ class SocietyRole {
         worker => 'Worker',
         guard => 'Guard',
         owner => 'Owner',
+        coOwner => 'Co-owner',
         tenant => 'Tenant',
         family => 'Family member',
         _ => role,
@@ -328,7 +333,7 @@ class SocietySession {
 
   bool hasRole(String role) => roles.contains(role);
   bool get isAdmin => hasRole(SocietyRole.admin);
-  bool get isOwner => hasRole(SocietyRole.owner);
+  bool get isResident => roles.any(SocietyRole.residents.contains);
 
   Future<String?> get lastMode => _storage.read(key: _modeKey);
   Future<String?> get lastSocietyId => _storage.read(key: _societyKey);
@@ -394,8 +399,10 @@ class SocietyApi {
     return json.map((e) => UnitOption.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  Future<SocietyMembership> join(String societyId, String unitId, String role) async {
-    final json = await _api.post('/societies/$societyId/join', body: {'unitId': unitId, 'role': role});
+  /// [familyOf]: for a family member, 'OWNER' or 'TENANT'.
+  Future<SocietyMembership> join(String societyId, String unitId, String role, {String? familyOf}) async {
+    final json = await _api.post('/societies/$societyId/join',
+        body: {'unitId': unitId, 'role': role, if (familyOf != null) 'familyOf': familyOf});
     return SocietyMembership.fromJson(json as Map<String, dynamic>);
   }
 

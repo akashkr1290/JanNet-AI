@@ -200,6 +200,25 @@ class HelperFlat {
       unitId: json['unitId'] as String, unitLabel: json['unitLabel'] as String? ?? '', notify: json['notify'] != false);
 }
 
+/// Things a daily help may take out of the society on one day.
+class GatePass {
+  final String passId;
+  final String unitLabel;
+  final String items;
+  final DateTime? validOn;
+  const GatePass({required this.passId, required this.unitLabel, required this.items, this.validOn});
+
+  static List<GatePass> list(dynamic json) => (json as List<dynamic>? ?? const []).map((e) {
+        final m = e as Map<String, dynamic>;
+        return GatePass(
+          passId: m['passId'] as String? ?? '',
+          unitLabel: m['unitLabel'] as String? ?? '',
+          items: m['items'] as String? ?? '',
+          validOn: DateTime.tryParse(m['validOn'] as String? ?? ''),
+        );
+      }).toList();
+}
+
 /// For residents: their own flats only.
 class DailyHelper {
   final String helperId;
@@ -213,8 +232,15 @@ class DailyHelper {
   final DateTime? lastOutAt;
   final int daysThisMonth;
 
+  /// Average of all residents who rated (null without one), how many, and mine.
+  final double? rating;
+  final int ratingCount;
+  final int? myStars;
+  final List<GatePass> passes;
+
   const DailyHelper({required this.helperId, required this.name, required this.kind, this.phone, this.gateCode,
-      this.flats = const [], this.inside = false, this.insideSince, this.lastOutAt, this.daysThisMonth = 0});
+      this.flats = const [], this.inside = false, this.insideSince, this.lastOutAt, this.daysThisMonth = 0,
+      this.rating, this.ratingCount = 0, this.myStars, this.passes = const []});
 
   factory DailyHelper.fromJson(Map<String, dynamic> json) => DailyHelper(
         helperId: json['helperId'] as String,
@@ -229,6 +255,10 @@ class DailyHelper {
         insideSince: parseApiTimestamp(json['insideSince']),
         lastOutAt: parseApiTimestamp(json['lastOutAt']),
         daysThisMonth: _int(json['daysThisMonth']),
+        rating: (json['rating'] as num?)?.toDouble(),
+        ratingCount: _int(json['ratingCount']),
+        myStars: (json['myStars'] as num?)?.toInt(),
+        passes: GatePass.list(json['passes']),
       );
 
   /// "5 2 7 3 1 8"
@@ -244,9 +274,10 @@ class GateHelper {
   final bool inside;
   final DateTime? insideSince;
   final String? blockedReason;
+  final List<GatePass> passes;
 
   const GateHelper({required this.helperId, required this.name, required this.kind, this.flats = const [],
-      this.inside = false, this.insideSince, this.blockedReason});
+      this.inside = false, this.insideSince, this.blockedReason, this.passes = const []});
 
   factory GateHelper.fromJson(Map<String, dynamic> json) => GateHelper(
         helperId: json['helperId'] as String,
@@ -256,6 +287,7 @@ class GateHelper {
         inside: json['inside'] == true,
         insideSince: parseApiTimestamp(json['insideSince']),
         blockedReason: json['blockedReason'] as String?,
+        passes: GatePass.list(json['passes']),
       );
 }
 
@@ -376,6 +408,19 @@ class WorkforceApi {
   Future<DailyHelper> setNotify(String helperId, String unitId, bool notify) async => DailyHelper.fromJson(await _society
       .inSociety((t) => _api.put('/society/daily-help/$helperId/flats/$unitId/notify', bearer: t,
           body: {'notify': notify})) as Map<String, dynamic>);
+
+  /// 1 to 5 stars; a new rating replaces mine.
+  Future<DailyHelper> rate(String helperId, int stars) async => DailyHelper.fromJson(await _society.inSociety(
+      (t) => _api.put('/society/daily-help/$helperId/rating', bearer: t, body: {'stars': stars})) as Map<String, dynamic>);
+
+  Future<DailyHelper> addGatePass(String helperId, String unitId, String items, DateTime day) async =>
+      DailyHelper.fromJson(await _society.inSociety((t) => _api.post(
+          '/society/daily-help/$helperId/flats/$unitId/passes',
+          bearer: t,
+          body: {'items': items.trim(), 'validOn': day.toIso8601String().substring(0, 10)})) as Map<String, dynamic>);
+
+  Future<void> cancelGatePass(String passId) async =>
+      _society.inSociety((t) => _api.post('/society/daily-help/passes/$passId/cancel', bearer: t));
 
   Future<HelperAttendance> attendance(String helperId, {String? month}) async => HelperAttendance.fromJson(
       await _getMap('/society/daily-help/$helperId/attendance', query: {if (month != null) 'month': month}));

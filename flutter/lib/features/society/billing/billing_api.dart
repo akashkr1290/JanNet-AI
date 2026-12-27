@@ -134,12 +134,16 @@ class MyBill {
   final Bill bill;
   final String? upiId;
   final String? upiLink;
-  const MyBill({required this.bill, this.upiId, this.upiLink});
+
+  /// False when the owner or tenant did not allow me to pay.
+  final bool mayPay;
+  const MyBill({required this.bill, this.upiId, this.upiLink, this.mayPay = true});
 
   factory MyBill.fromJson(Map<String, dynamic> json) => MyBill(
         bill: Bill.fromJson(json['bill'] as Map<String, dynamic>),
         upiId: json['upiId'] as String?,
         upiLink: json['upiLink'] as String?,
+        mayPay: json['mayPay'] as bool? ?? true,
       );
 }
 

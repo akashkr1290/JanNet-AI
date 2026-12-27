@@ -27,12 +27,19 @@ class InvitationInfo {
   final String role;
   final String mobileLast4;
 
-  const InvitationInfo({required this.societyName, required this.role, required this.mobileLast4});
+  /// Only for an invitation to a flat.
+  final String? unitLabel;
+  final String? invitedBy;
+
+  const InvitationInfo(
+      {required this.societyName, required this.role, required this.mobileLast4, this.unitLabel, this.invitedBy});
 
   factory InvitationInfo.fromJson(Map<String, dynamic> json) => InvitationInfo(
         societyName: json['societyName'] as String? ?? '',
         role: json['role'] as String? ?? '',
         mobileLast4: json['mobileLast4'] as String? ?? '',
+        unitLabel: json['unitLabel'] as String?,
+        invitedBy: json['invitedBy'] as String?,
       );
 }
 
