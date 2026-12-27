@@ -68,8 +68,9 @@ public final class BillingDtos {
                                LocalDate paidOn, String receiptNo, String refuseReason, LocalDateTime remindedAt) {
     }
 
-    /** upiLink opens a UPI app with the amount filled in; both are missing while the society has no UPI ID. */
-    public record MyBillResponse(BillResponse bill, String upiId, String upiLink) {
+    /** upiLink opens a UPI app with the amount filled in; both are missing while the society has no UPI ID.
+     *  mayPay: false when the owner or the tenant did not allow this person to pay. */
+    public record MyBillResponse(BillResponse bill, boolean mayPay, String upiId, String upiLink) {
     }
 
     /** One month for the Society Admin. stillDue is without penalties. suggestedDueOn: for sending the drafts. */

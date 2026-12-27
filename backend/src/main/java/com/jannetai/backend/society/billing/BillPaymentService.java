@@ -14,6 +14,7 @@ import com.jannetai.backend.society.billing.dto.BillingDtos.LinkResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.MyBillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.PendingPaymentResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.RecordPaymentRequest;
+import com.jannetai.backend.society.entity.HomeRight;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.gate.GateAccess;
 import com.jannetai.backend.society.gate.GateRules;
@@ -27,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -75,13 +77,18 @@ public class BillPaymentService {
         NamedParameterJdbcTemplate db = societyJdbc.current();
         List<BillRow> rows = store.billsOfUnits(db, access.myUnitIds(society));
         String upiId = store.settings(db, false).upiId();
-        return views.of(society, db, rows).stream().map(b -> withUpi(society, b, upiId)).toList();
+        Set<String> payable = access.myUnitIds(society, HomeRight.PAY);
+        Set<String> payableBills = new HashSet<>();
+        rows.stream().filter(r -> payable.contains(r.unitPublicId())).forEach(r -> payableBills.add(r.publicId()));
+        return views.of(society, db, rows).stream()
+                .map(b -> withUpi(society, b, upiId, payableBills.contains(b.billId()))).toList();
     }
 
-    private static MyBillResponse withUpi(CurrentSociety society, BillResponse bill, String upiId) {
-        boolean payable = upiId != null && "DUE".equals(bill.status());
-        return new MyBillResponse(bill, payable ? upiId : null, payable ? BillingRules.upiLink(upiId, society.name(),
-                bill.total(), bill.unitLabel() + " " + BillingRules.monthName(bill.period())) : null);
+    private static MyBillResponse withUpi(CurrentSociety society, BillResponse bill, String upiId, boolean mayPay) {
+        boolean payable = mayPay && upiId != null && "DUE".equals(bill.status());
+        return new MyBillResponse(bill, mayPay, payable ? upiId : null, payable
+                ? BillingRules.upiLink(upiId, society.name(), bill.total(),
+                        bill.unitLabel() + " " + BillingRules.monthName(bill.period())) : null);
     }
 
     /** "I have paid": the UTR number waits for the Society Admin. */
@@ -89,13 +96,13 @@ public class BillPaymentService {
         CurrentSociety society = SocietyContext.require();
         String reference = BillingRules.cleanUtr(utr);
         LocalDate day = BillingRules.paidOn(paidOn, BillingRules.today());
-        Set<String> units = access.myUnitIds(society);
+        Set<String> units = access.myUnitIds(society, HomeRight.PAY);
         rateLimiter.check(SocietyRateLimiter.Action.BILL_PAYMENT);
         BillRow bill = enter(society, billId, "UPI", reference, day, "PENDING", units);
         alerts.alertRoles(society.societyId(), Set.of(SocietyRole.SOCIETY_ADMIN), society.userId(),
                 society.name() + ": payment to check", bill.unitLabel() + " paid the "
                         + BillingRules.monthName(bill.period()) + " bill. Check the UTR number and confirm it.");
-        return withUpi(society, views.one(society, societyJdbc.current(), bill), null);
+        return withUpi(society, views.one(society, societyJdbc.current(), bill), null, true);
     }
 
     // ----- Society Admin -----
