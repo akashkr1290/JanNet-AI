@@ -7,21 +7,31 @@ their family). The rules are in `HouseholdRules`, `GateAccess` and `HouseholdMov
 
 | | Owner | Co-owner | Tenant | Family |
 | --- | --- | --- | --- | --- |
-| Answer the gate, make entry codes, daily help, vehicles, gate pass | yes | yes | yes | yes, can be switched off |
+| Answer the gate, make entry codes, daily help, vehicles, gate pass | household that runs the flat | same | same | same, can be switched off |
 | Pay bills | yes | yes | yes, the owner can switch it off | off until allowed |
 | See bills, receipts and the ledger; helpdesk, community board, SOS | yes | yes | yes | yes |
 | Invite a co-owner (the Society Admin confirms) | yes | no | no | no |
 | Invite, approve, remove a tenant; last day of the agreement | yes | yes | no | no |
 | Invite, approve, remove family and set their rights | own | own | own | no |
-| Say whether the flat is rented out | yes | yes | no | no |
+| Say who lives here (runs the flat) | yes | yes | no | no |
+| See the activity of a rented flat, without changing it | yes | yes | no | no |
 
 Only the Society Admin removes an owner or a co-owner.
 
-## Rented flat
+## Who runs the flat
 
-- When a tenant joins, the flat counts as rented out: the gate asks the tenant's household, and the
-  owner's household does not see their visitors or daily help. "I live here" switches this back; the
-  tenant is told.
+"Who lives here?" on My flat (owner and co-owner) decides which household runs the flat: visitors,
+entry codes, daily help, gate passes and vehicles.
+
+- **Owner**: the owner's household. A tenant of such a flat keeps bills, helpdesk, community and SOS.
+- **Tenant**: the tenant's household. The owner and co-owner see the activity (visitors with vehicle
+  number, times and who decided; daily help; vehicles; up to 30 days) and can change nothing. They do
+  not get photos and phone numbers of visitors or gate codes. The owner's family does not see it.
+  The tenant is told this on the invitation page and on My flat.
+
+When a tenant joins, the flat switches to Tenant by itself. Without a tenant, choosing Tenant opens
+"Add a person".
+
 - Everybody sees visitors only from the day they moved in (`home_since`), never those of the people
   who lived there before.
 - A tenant leaves when somebody removes them or after the last day of the agreement (`StayEndJob`,
@@ -40,6 +50,7 @@ number of ratings, never the names. A gate pass says what the person may take ou
 | Method and path | Who |
 | --- | --- |
 | `GET /api/v1/society/household` | Residents: my flats, people, rights, open invitations |
+| `GET /api/v1/society/household/{unitId}/activity?days=7` | Owner, co-owner of a rented flat |
 | `PUT /api/v1/society/household/{unitId}/rented-out` `{"rentedOut"}` | Owner, co-owner |
 | `PUT /api/v1/society/household/members/{id}/rights` `{"admit","makeCodes","manageHelp","pay"}` | Who manages the person; for a tenant only `pay` changes |
 | `PUT /api/v1/society/household/members/{id}/stay` `{"stayUntil"}` | Owner, co-owner; null = no end |

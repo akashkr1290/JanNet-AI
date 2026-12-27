@@ -15261,6 +15261,45 @@
           "response": []
         },
         {
+          "name": "Activity of a rented flat",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/society/household/{{unitId}}/activity?days=7",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "society",
+                "household",
+                "{{unitId}}",
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "days",
+                  "value": "7"
+                }
+              ]
+            },
+            "description": "Owner or co-owner, to look at only. 1 to 30 days.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{societyToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Flat rented out",
           "request": {
             "method": "PUT",

@@ -412,4 +412,6 @@ approval of every post.
 - [x] New home for owner, co-owner, tenant and family member, and the page "My flat".
 - [x] Update button in the Android app, one signing key for all releases, app files on our own server.
   See docs/APP_UPDATE.md.
+- [x] "Who lives here?": the owner or the tenant runs the flat; the owner of a rented flat sees the
+  activity without changing it (visitors, daily help, vehicles).
 - [ ] Amenities booking (later).
