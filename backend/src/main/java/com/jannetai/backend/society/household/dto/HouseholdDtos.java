@@ -22,7 +22,7 @@ public final class HouseholdDtos {
     /**
      * One of my flats.
      *
-     * @param rentedOut  the flat has a tenant and the gate asks only the tenant's household
+     * @param rentedOut  the tenant's household runs the flat; the owner can only look at the activity
      * @param askedAtGate the gate asks me about visitors of this flat
      * @param mayRentOut I may change rentedOut
      * @param mayInvite  roles I may invite
@@ -51,6 +51,26 @@ public final class HouseholdDtos {
             @NotNull @Pattern(regexp = "^[6-9]\\d{9}$", message = "must be a valid 10-digit mobile number")
             String mobileNumber,
             LocalDate stayUntil) {
+    }
+
+    /**
+     * What happened in a rented flat, for its owner: to look at, not to change. Without photos and
+     * phone numbers of the visitors.
+     */
+    public record ActivityResponse(String unitId, String unitLabel, List<VisitorActivity> visitors,
+                                   List<HelperActivity> helpers, List<VehicleActivity> vehicles) {
+    }
+
+    public record VisitorActivity(String entryId, String kind, String visitorName, int guestCount, String company,
+                                  String vehicle, String status, String decidedByName, LocalDateTime createdAt,
+                                  LocalDateTime enteredAt, LocalDateTime exitedAt) {
+    }
+
+    public record HelperActivity(String name, String kind, boolean inside, LocalDateTime lastInAt,
+                                 LocalDateTime lastOutAt) {
+    }
+
+    public record VehicleActivity(String display, String vehicleType, String note, LocalDateTime createdAt) {
     }
 
     public record RentedOutRequest(@NotNull Boolean rentedOut) {

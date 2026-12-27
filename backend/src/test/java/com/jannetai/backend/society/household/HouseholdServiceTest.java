@@ -5,6 +5,7 @@ import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.service.AuditService;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.SocietyJdbc;
 import com.jannetai.backend.society.SocietyNotifier;
 import com.jannetai.backend.society.entity.HomeRight;
 import com.jannetai.backend.society.entity.HouseSide;
@@ -13,11 +14,18 @@ import com.jannetai.backend.society.entity.Society;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.gate.GateAccess;
+import com.jannetai.backend.society.gate.GateStatus;
+import com.jannetai.backend.society.gate.GateStore;
+import com.jannetai.backend.society.gate.GateStore.EntryRow;
+import com.jannetai.backend.society.household.dto.HouseholdDtos.ActivityResponse;
 import com.jannetai.backend.society.household.dto.HouseholdDtos.HomeResponse;
 import com.jannetai.backend.society.household.dto.HouseholdDtos.PersonResponse;
 import com.jannetai.backend.society.household.dto.HouseholdDtos.Rights;
 import com.jannetai.backend.society.repository.SocietyInvitationRepository;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
+import com.jannetai.backend.society.workforce.WorkforceStore;
+import com.jannetai.backend.society.workforce.WorkforceStore.HelperRow;
+import com.jannetai.backend.society.workforce.WorkforceStore.VisitRow;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,8 +45,10 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -118,7 +128,10 @@ class HouseholdServiceTest {
         assertThat(access.askedAtGate(current, UNIT)).containsExactly(tenant);
 
         List.of(owner, coOwner, son).forEach(m -> m.setLivesHere(true));
-        assertThat(access.askedAtGate(current, UNIT)).containsExactly(owner, coOwner, son, tenant);
+        assertThat(access.askedAtGate(current, UNIT)).containsExactly(owner, coOwner, son);
+        assertThat(access.myHomes(enterAs(tenant))).as("the owner lives there and runs the flat").isEmpty();
+        assertThatThrownBy(() -> access.requireMyHome(enterAs(tenant), UNIT, HomeRight.MANAGE_HELP))
+                .hasMessageContaining("owner lives here");
         LocalDateTime since = LocalDateTime.now();
         owner.setHomeSince(since);
         assertThat(access.myHomes(enterAs(owner))).containsEntry(UNIT, since);
@@ -132,6 +145,45 @@ class HouseholdServiceTest {
         assertThat(access.myHomes(enterAs(owner))).containsKey(UNIT);
         assertThat(homeOf(owner).rentedOut()).isFalse();
         assertThatThrownBy(() -> service.setRentedOut(UNIT, true)).isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void theOwnerOfARentedFlatLooksAtTheActivityButNobodyElseDoes() {
+        SocietyJdbc societyJdbc = mock(SocietyJdbc.class);
+        GateStore gateStore = mock(GateStore.class);
+        WorkforceStore workforceStore = mock(WorkforceStore.class);
+        LocalDateTime at = LocalDateTime.now().minusHours(2);
+        when(gateStore.entriesForUnits(any(), eq(Set.of(UNIT)), any(), any(), anyInt())).thenReturn(List.of(
+                new EntryRow(1, "e1", "GUEST", "Ravi", "9876500000", 2, "UP32AB1234", "CAR", null, UNIT, "A-101",
+                        GateStatus.INSIDE, "APP", null, "photo", 7L, "Gopal", 4L, "Dev", at, null, at, null, null, at)));
+        when(workforceStore.helpersForUnits(any(), eq(Set.of(UNIT)))).thenReturn(List.of(
+                new HelperRow(4, "h", "Sunita", "9876543210", "MAID", "527318", "ACTIVE", 4L, at)));
+        when(workforceStore.visitsBetween(any(), any(), any(), any())).thenReturn(List.of(
+                new VisitRow(1, 4, at, "Gopal", at.plusHours(1), "Gopal")));
+        when(workforceStore.openVisit(any(), eq(4L))).thenReturn(Optional.empty());
+        HouseholdActivityService activity = new HouseholdActivityService(societyJdbc, access, gateStore, workforceStore);
+
+        for (SocietyMembership m : List.of(owner, coOwner)) {
+            enterAs(m);
+            ActivityResponse seen = activity.of(UNIT, null);
+            assertThat(seen.visitors()).singleElement().satisfies(v -> {
+                assertThat(v.visitorName()).isEqualTo("Ravi");
+                assertThat(v.vehicle()).contains("1234");
+                assertThat(v.decidedByName()).isEqualTo("Dev");
+            });
+            assertThat(seen.helpers()).singleElement().satisfies(h -> assertThat(h.lastOutAt()).isNotNull());
+            assertThat(seen.toString()).as("no phone numbers and gate codes").doesNotContain("9876", "527318", "photo");
+        }
+        assertThatThrownBy(() -> activity.of(UNIT, 31)).isInstanceOf(IllegalArgumentException.class);
+        for (SocietyMembership m : List.of(son, tenant, wife)) {
+            enterAs(m);
+            assertThatThrownBy(() -> activity.of(UNIT, 7)).isInstanceOf(ResponseStatusException.class);
+        }
+        enterAs(owner);
+        assertThatThrownBy(() -> activity.of("other", 7)).isInstanceOf(ResponseStatusException.class);
+        List.of(owner, coOwner, son).forEach(m -> m.setLivesHere(true));
+        assertThatThrownBy(() -> activity.of(UNIT, 7)).as("then it is under Visitors")
+                .isInstanceOf(ResponseStatusException.class);
     }
 
     @Test

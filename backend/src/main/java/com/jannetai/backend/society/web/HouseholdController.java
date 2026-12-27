@@ -2,7 +2,9 @@ package com.jannetai.backend.society.web;
 
 import com.jannetai.backend.society.SocietyInvitationService;
 import com.jannetai.backend.society.dto.InvitationResponse;
+import com.jannetai.backend.society.household.HouseholdActivityService;
 import com.jannetai.backend.society.household.HouseholdService;
+import com.jannetai.backend.society.household.dto.HouseholdDtos.ActivityResponse;
 import com.jannetai.backend.society.household.dto.HouseholdDtos.HomeResponse;
 import com.jannetai.backend.society.household.dto.HouseholdDtos.InviteHomeRequest;
 import com.jannetai.backend.society.household.dto.HouseholdDtos.RentedOutRequest;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,10 +34,13 @@ public class HouseholdController {
 
     private final HouseholdService householdService;
     private final SocietyInvitationService invitationService;
+    private final HouseholdActivityService activityService;
 
-    public HouseholdController(HouseholdService householdService, SocietyInvitationService invitationService) {
+    public HouseholdController(HouseholdService householdService, SocietyInvitationService invitationService,
+                               HouseholdActivityService activityService) {
         this.householdService = householdService;
         this.invitationService = invitationService;
+        this.activityService = activityService;
     }
 
     @Operation(summary = "My flats with their people, rights and open invitations")
@@ -43,7 +49,13 @@ public class HouseholdController {
         return householdService.mine();
     }
 
-    @Operation(summary = "Owner or co-owner: the flat is rented out (the gate asks only the tenant) or not")
+    @Operation(summary = "Owner or co-owner of a rented flat: visitors, daily help and vehicles, to look at only")
+    @GetMapping("/{unitId}/activity")
+    public ActivityResponse activity(@PathVariable String unitId, @RequestParam(required = false) Integer days) {
+        return activityService.of(unitId, days);
+    }
+
+    @Operation(summary = "Owner or co-owner: who lives here and runs the flat, the tenant (true) or the owner (false)")
     @PutMapping("/{unitId}/rented-out")
     public List<HomeResponse> rentedOut(@PathVariable String unitId, @Valid @RequestBody RentedOutRequest request) {
         return householdService.setRentedOut(unitId, request.rentedOut());
