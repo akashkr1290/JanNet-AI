@@ -17,7 +17,10 @@ class AddPersonScreen extends StatefulWidget {
   final Home home;
   final Future<StaffInvitation> Function(
       {required String unitId, required String role, required String mobileNumber, DateTime? stayUntil})? onInvite;
-  const AddPersonScreen({super.key, required this.home, this.onInvite});
+
+  /// Selected first; otherwise family.
+  final String? role;
+  const AddPersonScreen({super.key, required this.home, this.onInvite, this.role});
 
   @override
   State<AddPersonScreen> createState() => _AddPersonScreenState();
@@ -25,9 +28,8 @@ class AddPersonScreen extends StatefulWidget {
 
 class _AddPersonScreenState extends State<AddPersonScreen> {
   final _mobile = TextEditingController();
-  late String _role = widget.home.mayInvite.contains(SocietyRole.family)
-      ? SocietyRole.family
-      : widget.home.mayInvite.first;
+  late String _role = widget.role ??
+      (widget.home.mayInvite.contains(SocietyRole.family) ? SocietyRole.family : widget.home.mayInvite.first);
   bool _hasEnd = true;
   DateTime _until = DateTime(todayDate().year, todayDate().month + 11, todayDate().day);
   bool _saving = false;
@@ -44,7 +46,7 @@ class _AddPersonScreenState extends State<AddPersonScreen> {
   static String _explain(String role) => switch (role) {
         SocietyRole.coOwner => 'Same rights as you. The Society Admin confirms a co-owner before they get in.',
         SocietyRole.tenant =>
-          'The gate asks the tenant about visitors from then on, not you. You can change this in My flat.',
+          'The tenant decides about visitors, entry codes, daily help and vehicles from then on. You can see the activity.',
         _ => 'Can answer the gate, make entry codes and add daily help. Paying bills is off until you allow it.',
       };
 

@@ -1,5 +1,6 @@
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_time.dart';
+import '../gate/gate_api.dart';
 import '../invitation_api.dart';
 import '../society_api.dart';
 
@@ -91,7 +92,7 @@ class Home {
   final String? familyOf;
   final bool hasTenant;
 
-  /// The flat has a tenant and the gate asks only the tenant and their family.
+  /// The tenant and their family run the flat; the owner can only look at the activity.
   final bool rentedOut;
   final bool askedAtGate;
   final HomeRights rights;
@@ -119,8 +120,11 @@ class Home {
 
   bool get tenantSide => role == SocietyRole.tenant || familyOf == 'TENANT';
 
-  /// False for the owners while the flat is rented out.
-  bool get atHome => tenantSide || !rentedOut;
+  /// My household runs the flat: the tenant's while it is rented out, the owners' otherwise.
+  bool get atHome => tenantSide == rentedOut;
+
+  /// Owner or co-owner of a rented flat: may look at the activity.
+  bool get mayWatch => rentedOut && (role == SocietyRole.owner || role == SocietyRole.coOwner);
 
   factory Home.fromJson(Map<String, dynamic> json) => Home(
         unitId: json['unitId'] as String? ?? '',
@@ -143,6 +147,43 @@ class Home {
       );
 }
 
+/// What happened in a rented flat, for its owner to look at.
+class FlatActivity {
+  /// Without photo and phone number.
+  final List<GateEntry> visitors;
+  final List<({String name, String kind, bool inside, DateTime? lastInAt, DateTime? lastOutAt})> helpers;
+  final List<({String display, String vehicleType, String? note})> vehicles;
+  const FlatActivity({this.visitors = const [], this.helpers = const [], this.vehicles = const []});
+
+  factory FlatActivity.fromJson(Map<String, dynamic> json) {
+    List<Map<String, dynamic>> list(String key) =>
+        (json[key] as List<dynamic>? ?? const []).cast<Map<String, dynamic>>();
+    return FlatActivity(
+      visitors: [
+        for (final v in list('visitors')) GateEntry.fromJson({...v, 'vehiclePlate': v['vehicle']}),
+      ],
+      helpers: [
+        for (final h in list('helpers'))
+          (
+            name: h['name'] as String? ?? '',
+            kind: h['kind'] as String? ?? '',
+            inside: h['inside'] == true,
+            lastInAt: parseApiTimestamp(h['lastInAt']),
+            lastOutAt: parseApiTimestamp(h['lastOutAt']),
+          ),
+      ],
+      vehicles: [
+        for (final v in list('vehicles'))
+          (
+            display: v['display'] as String? ?? '',
+            vehicleType: v['vehicleType'] as String? ?? '',
+            note: v['note'] as String?,
+          ),
+      ],
+    );
+  }
+}
+
 /// "My flat": who lives there and what each person may do.
 class HouseholdApi {
   HouseholdApi._();
@@ -161,6 +202,10 @@ class HouseholdApi {
 
   Future<List<Home>> setRentedOut(String unitId, bool rentedOut) async => _homes(await _society
       .inSociety((t) => _api.put('$_base/$unitId/rented-out', body: {'rentedOut': rentedOut}, bearer: t)));
+
+  Future<FlatActivity> activity(String unitId, int days) async => FlatActivity.fromJson(
+      await _society.inSociety((t) => _api.get('$_base/$unitId/activity?days=$days', bearer: t))
+          as Map<String, dynamic>);
 
   Future<List<Home>> setRights(String membershipId, HomeRights rights) async => _homes(await _society
       .inSociety((t) => _api.put('$_base/members/$membershipId/rights', body: rights.toJson(), bearer: t)));

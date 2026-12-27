@@ -34,14 +34,18 @@ class InitialsTile extends StatelessWidget {
 
 /// Small label with the role.
 class RoleChip extends StatelessWidget {
-  final String role;
-  const RoleChip(this.role, {super.key});
+  final String? role;
+  final String? text;
+  const RoleChip(String this.role, {super.key}) : text = null;
+
+  /// Any other short label in the same look.
+  const RoleChip.text(String this.text, {super.key}) : role = null;
 
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(color: JanColors.primaryLight, borderRadius: BorderRadius.circular(8)),
-        child: Text(SocietyRole.label(role),
+        child: Text(text ?? SocietyRole.label(role!),
             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: JanColors.primary)),
       );
 }

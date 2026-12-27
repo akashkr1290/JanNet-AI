@@ -10,12 +10,13 @@ import '../billing/billing_api.dart';
 import '../gate/my_vehicles_screen.dart';
 import '../society_api.dart';
 import 'add_person_screen.dart';
+import 'flat_activity_screen.dart';
 import 'household_api.dart';
 import 'household_widgets.dart';
 import 'person_screen.dart';
 
 /// My flat: the people living there, requests that wait for me, open
-/// invitations, and (owners) whether the flat is rented out.
+/// invitations, and (owners) who lives here and so runs the flat.
 class MyFlatScreen extends StatefulWidget {
   final bool embedded;
   const MyFlatScreen({super.key, this.embedded = false});
@@ -113,32 +114,54 @@ class _MyFlatScreenState extends State<MyFlatScreen> {
         ),
       );
 
-  Widget _rented(Home home) => JanCard(
+  Future<void> _setLivesHere(Home home, bool tenant) async {
+    if (tenant && !home.hasTenant) {
+      await _open(AddPersonScreen(home: home, role: SocietyRole.tenant));
+      return;
+    }
+    await _run(() => HouseholdApi.instance.setRentedOut(home.unitId, tenant), 'Saved');
+  }
+
+  Widget _whoLivesHere(Home home) => JanCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SegmentedButton<bool>(
               segments: const [
-                ButtonSegment(value: false, label: Text('I live here')),
-                ButtonSegment(value: true, label: Text('Rented out')),
+                ButtonSegment(value: false, icon: Icon(Icons.home_outlined), label: Text('Owner')),
+                ButtonSegment(value: true, icon: Icon(Icons.vpn_key_outlined), label: Text('Tenant')),
               ],
               selected: {home.rentedOut},
-              onSelectionChanged: _busy
-                  ? null
-                  : (s) => _run(() => HouseholdApi.instance.setRentedOut(home.unitId, s.first), 'Saved'),
+              onSelectionChanged: _busy ? null : (s) => _setLivesHere(home, s.first),
             ),
             const SizedBox(height: JanSpace.xs),
             Text(
                 home.rentedOut
-                    ? 'The gate asks your tenant, and you do not see their visitors. You keep the bills, the ledger and the notices.'
-                    : 'The gate asks you and your tenant about visitors.',
+                    ? 'The tenant decides about visitors, entry codes, daily help and vehicles. You can see the activity but not change it.'
+                    : 'You decide about visitors, entry codes, daily help and vehicles.',
                 style: TextStyle(color: JanColors.muted)),
+            if (home.mayWatch)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => _open(FlatActivityScreen(home: home)),
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: const Text('See the activity'),
+                ),
+              ),
           ],
         ),
       );
 
   List<Widget> _home(Home home, bool several) => [
         if (several) JanPageHeading(title: home.unitLabel),
+        if (home.mayRentOut) ...[const JanSectionHeader(title: 'Who lives here?'), _whoLivesHere(home)],
+        if (home.tenantSide) ...[
+          JanBanner(
+              message: home.rentedOut
+                  ? 'You decide about visitors, daily help and vehicles. The owner can see who came and left, the daily help and the vehicles, but cannot change anything.'
+                  : 'The owner lives in this flat and decides about visitors, daily help and vehicles.'),
+        ],
         JanSectionHeader(title: several ? 'People' : home.unitLabel),
         JanCard(
           child: Column(
@@ -180,7 +203,6 @@ class _MyFlatScreenState extends State<MyFlatScreen> {
             ),
           ),
         ],
-        if (home.mayRentOut) ...[const JanSectionHeader(title: 'Is the flat rented out?'), _rented(home)],
         if (home.stayUntil != null) ...[
           const JanSectionHeader(title: 'My stay'),
           JanCard(
@@ -209,8 +231,8 @@ class _MyFlatScreenState extends State<MyFlatScreen> {
                 for (final m in requests) _request(m),
               ],
               for (final h in homes) ..._home(h, homes.length > 1),
-              const JanSectionHeader(title: 'Vehicles'),
-              JanCard(
+              if (homes.any((h) => h.atHome)) const JanSectionHeader(title: 'Vehicles'),
+              if (homes.any((h) => h.atHome)) JanCard(
                 onTap: () => _open(const MyVehiclesScreen()),
                 child: Row(
                   children: [

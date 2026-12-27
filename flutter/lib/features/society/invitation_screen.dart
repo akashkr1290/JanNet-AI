@@ -151,6 +151,11 @@ class _InvitationScreenState extends State<InvitationScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InvitationHeader(info: info),
+              if (info.role == SocietyRole.tenant && !_waits) ...[
+                const JanBanner(
+                    message: 'You will decide about visitors, daily help and vehicles of the flat. The owner can see who came and left, the daily help and the vehicles.'),
+                const SizedBox(height: JanSpace.md),
+              ],
               if (_waits) ...[
                 const JanBanner(
                     tone: JanBannerTone.success,
