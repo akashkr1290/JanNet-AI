@@ -139,6 +139,10 @@ class _StaffGateScreenState extends State<StaffGateScreen> {
                         ].join('  |  '),
                         style: TextStyle(fontSize: 12.5, color: JanColors.muted),
                       ),
+                      for (final p in h.passes)
+                        Text(
+                            trs('May take out: {0}').replaceAll('{0}', '${p.items} (${p.unitLabel})'),
+                            style: TextStyle(fontSize: 13, color: JanColors.teal, fontWeight: FontWeight.w700)),
                       if (blocked)
                         Text(trs('Blocked by the Society Admin: {0}').replaceAll('{0}', h.blockedReason!),
                             style: TextStyle(fontSize: 12.5, color: JanColors.error, fontWeight: FontWeight.w600)),

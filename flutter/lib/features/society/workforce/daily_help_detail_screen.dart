@@ -6,7 +6,9 @@ import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
+import '../billing/billing_api.dart';
 import '../gate/gate_widgets.dart';
+import 'gate_pass_sheet.dart';
 import 'workforce_api.dart';
 
 /// Resident: one daily help's month (Figma "Resident: Daily help attendance"):
@@ -43,6 +45,80 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
       if (mounted) setState(() => _error = e.message);
     }
   }
+
+  Future<void> _change(Future<DailyHelper> Function() action) async {
+    try {
+      final updated = await action();
+      if (mounted) setState(() => _helper = updated);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  Future<DailyHelper> _reloaded() async => (await WorkforceApi.instance.myDailyHelp())
+      .firstWhere((h) => h.helperId == _helper.helperId, orElse: () => _helper);
+
+  Future<void> _addPass() async {
+    if (await GatePassSheet.open(context, [_helper])) await _change(_reloaded);
+  }
+
+  Future<void> _cancelPass(GatePass pass) => _change(() async {
+        await WorkforceApi.instance.cancelGatePass(pass.passId);
+        return _reloaded();
+      });
+
+  Widget _rating() {
+    final h = _helper;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const GateLabel('RATING'),
+        Text(
+            h.rating == null
+                ? trs('Nobody rated yet.')
+                : trs('{0} of 5, from {1} residents')
+                    .replaceAll('{0}', h.rating!.toStringAsFixed(1))
+                    .replaceAll('{1}', '${h.ratingCount}'),
+            style: TextStyle(color: JanColors.muted)),
+        Row(
+          children: [
+            for (var s = 1; s <= 5; s++)
+              IconButton(
+                tooltip: trs('{0} of 5 stars').replaceAll('{0}', '$s'),
+                onPressed: () => _change(() => WorkforceApi.instance.rate(h.helperId, s)),
+                icon: Icon(s <= (h.myStars ?? 0) ? Icons.star_rounded : Icons.star_outline_rounded,
+                    color: JanColors.amberDark),
+              ),
+          ],
+        ),
+        Text('Other residents see only the average, not your name.',
+            style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
+      ],
+    );
+  }
+
+  Widget _passes() => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const GateLabel('GATE PASS'),
+          for (final p in _helper.passes)
+            Row(
+              children: [
+                Expanded(child: Text('${p.items}  |  ${p.unitLabel}  |  ${dayLabel(p.validOn)}')),
+                IconButton(
+                  tooltip: trs('Cancel pass'),
+                  onPressed: () => _cancelPass(p),
+                  icon: Icon(Icons.close_rounded, color: JanColors.muted),
+                ),
+              ],
+            ),
+          TextButton.icon(
+            onPressed: _addPass,
+            icon: const Icon(Icons.shopping_bag_outlined),
+            label: const Text('Allow to take something out'),
+          ),
+        ],
+      );
 
   Future<void> _remove(HelperFlat flat) async {
     final ok = await showDialog<bool>(
@@ -183,6 +259,8 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
               );
             },
           ),
+          _rating(),
+          _passes(),
           const GateLabel('MY FLATS'),
           for (final f in h.flats) ...[
             SwitchListTile(
