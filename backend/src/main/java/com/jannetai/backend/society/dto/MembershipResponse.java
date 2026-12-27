@@ -1,5 +1,6 @@
 package com.jannetai.backend.society.dto;
 
+import com.jannetai.backend.society.entity.HouseSide;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.ProofType;
 import com.jannetai.backend.society.entity.Society;
@@ -24,11 +25,12 @@ public record MembershipResponse(
         String unitId,
         ProofType proofType,
         boolean proofAdded,
-        boolean proofRequested) {
+        boolean proofRequested,
+        HouseSide familyOf) {
 
     public static MembershipResponse of(SocietyMembership m, Society society) {
         return new MembershipResponse(m.getPublicId(), society.getPublicId(), society.getName(), society.getStatus(),
                 m.getRole(), m.getStatus(), m.getUnitLabel(), m.getUnitPublicId(), m.getProofType(),
-                m.getProofKey() != null, m.getProofRequestedAt() != null);
+                m.getProofKey() != null, m.getProofRequestedAt() != null, m.getFamilyOf());
     }
 }

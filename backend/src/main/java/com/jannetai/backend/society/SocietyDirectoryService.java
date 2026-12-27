@@ -7,9 +7,11 @@ import com.jannetai.backend.society.dto.JoinSocietyRequest;
 import com.jannetai.backend.society.dto.MembershipResponse;
 import com.jannetai.backend.society.dto.SocietySearchResult;
 import com.jannetai.backend.society.dto.UnitOption;
+import com.jannetai.backend.society.entity.HouseSide;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.Society;
 import com.jannetai.backend.society.entity.SocietyMembership;
+import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.entity.SocietyStatus;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import com.jannetai.backend.society.repository.SocietyRepository;
@@ -103,6 +105,9 @@ public class SocietyDirectoryService {
         if (request.role() == null || !request.role().isResident()) {
             throw new IllegalArgumentException("Choose Owner, Tenant or Family member");
         }
+        if (request.role() == SocietyRole.CO_OWNER) {
+            throw new IllegalArgumentException("A co-owner is invited by the owner of the flat");
+        }
         Society society = activeSociety(societyPublicId);
         String unitLabel = unitLabel(society, request.unitId())
                 .orElseThrow(() -> new IllegalArgumentException("This flat or villa is not in the society"));
@@ -119,6 +124,8 @@ public class SocietyDirectoryService {
                 .status(MembershipStatus.PENDING)
                 .unitPublicId(request.unitId())
                 .unitLabel(unitLabel)
+                .familyOf(request.role() != SocietyRole.FAMILY ? null
+                        : request.familyOf() == null ? HouseSide.OWNER : request.familyOf())
                 .build());
         auditService.record(user, "SOCIETY_JOIN_REQUESTED", "SOCIETY", society.getSocietyId(),
                 AuditJson.of("society_id", society.getPublicId(), "membership_id", membership.getPublicId(),

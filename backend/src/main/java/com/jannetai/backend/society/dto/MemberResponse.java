@@ -1,5 +1,6 @@
 package com.jannetai.backend.society.dto;
 
+import com.jannetai.backend.society.entity.HouseSide;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.ProofType;
 import com.jannetai.backend.society.entity.SocietyMembership;
@@ -21,6 +22,7 @@ public record MemberResponse(
         MembershipStatus status,
         String unitLabel,
         LocalDateTime requestedAt,
+        HouseSide familyOf,
         Checks checks) {
 
     /**
@@ -42,6 +44,6 @@ public record MemberResponse(
         String mobile = m.getUser().getMobileNumber();
         String last4 = mobile == null || mobile.length() < 4 ? null : mobile.substring(mobile.length() - 4);
         return new MemberResponse(m.getPublicId(), m.getUser().getUserId(), m.getUser().getFullName(), last4,
-                m.getRole(), m.getStatus(), m.getUnitLabel(), m.getCreatedAt(), checks);
+                m.getRole(), m.getStatus(), m.getUnitLabel(), m.getCreatedAt(), m.getFamilyOf(), checks);
     }
 }

@@ -10,6 +10,8 @@ import com.jannetai.backend.society.dto.MemberResponse;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.household.HouseholdMoves;
+import com.jannetai.backend.society.household.HouseholdRules;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import com.jannetai.backend.society.repository.SocietyRepository;
 import org.springframework.http.HttpStatus;
@@ -21,15 +23,14 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
  * Join requests and members of the current society.
  *
  * <p>The Society Admin sees and decides every request and may remove members.
- * An approved OWNER of a flat sees and decides TENANT and FAMILY requests for
- * that flat only. Owner requests always need the Society Admin.
+ * The people of a flat decide and remove as {@link HouseholdRules} says; owner
+ * and co-owner requests always need the Society Admin.
  *
  * <p>The Society Admin approves an owner or a tenant only with a proof
  * ({@link SocietyProofService}). A flat's owner vouches for the tenant and
@@ -38,24 +39,25 @@ import java.util.UUID;
 @Service
 public class SocietyMemberService {
 
-    private static final Set<SocietyRole> OWNER_MAY_DECIDE = Set.of(SocietyRole.TENANT, SocietyRole.FAMILY);
-
     private final SocietyMembershipRepository membershipRepository;
     private final SocietyRepository societyRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final SocietyProofService proofService;
+    private final HouseholdMoves moves;
 
     public SocietyMemberService(SocietyMembershipRepository membershipRepository,
                                 SocietyRepository societyRepository,
                                 UserRepository userRepository,
                                 AuditService auditService,
-                                SocietyProofService proofService) {
+                                SocietyProofService proofService,
+                                HouseholdMoves moves) {
         this.membershipRepository = membershipRepository;
         this.societyRepository = societyRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.proofService = proofService;
+        this.moves = moves;
     }
 
     @Transactional(readOnly = true)
@@ -70,16 +72,17 @@ public class SocietyMemberService {
             Map<String, String> owners = flatOwners(society);
             return found.stream().map(m -> MemberResponse.of(m, checks(m, owners))).toList();
         }
-        if (society.hasRole(SocietyRole.OWNER)) {
-            List<String> myUnits = ownedUnits(society);
-            if (myUnits.isEmpty()) {
+        if (society.hasAnyRole(SocietyRole.OWNER, SocietyRole.CO_OWNER, SocietyRole.TENANT)) {
+            List<SocietyMembership> mine = myFlats(society);
+            if (mine.isEmpty()) {
                 return List.of();
             }
-            return membershipRepository.findInSocietyForUnits(society.societyId(), wanted, myUnits).stream()
-                    .filter(m -> OWNER_MAY_DECIDE.contains(m.getRole()))
+            return membershipRepository.findInSocietyForUnits(society.societyId(), wanted,
+                            mine.stream().map(SocietyMembership::getUnitPublicId).distinct().toList()).stream()
+                    .filter(m -> HouseholdRules.manages(mine, m))
                     .map(MemberResponse::of).toList();
         }
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Society Admin or a flat's owner can see requests");
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Society Admin or the owner and tenant of a flat can see requests");
     }
 
     @Transactional
@@ -92,11 +95,17 @@ public class SocietyMemberService {
         return decide(membershipPublicId, MembershipStatus.REJECTED, "SOCIETY_MEMBER_REJECTED");
     }
 
-    /** Society Admin removes a member or a request. An admin cannot remove their own admin role. */
+    /**
+     * The Society Admin removes a member or a request; an owner or a tenant
+     * removes the people they manage. Nobody removes their own admin role.
+     */
     @Transactional
     public MemberResponse remove(String membershipPublicId) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyContext.require();
         SocietyMembership membership = inThisSociety(society, membershipPublicId);
+        if (!mayDecide(society, membership)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot remove this person");
+        }
         if (membership.getRole() == SocietyRole.SOCIETY_ADMIN
                 && membership.getUser().getUserId().equals(society.userId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot remove your own admin role");
@@ -104,12 +113,10 @@ public class SocietyMemberService {
         if (membership.getStatus() == MembershipStatus.REMOVED) {
             return MemberResponse.of(membership);
         }
-        membership.setStatus(MembershipStatus.REMOVED);
         proofService.discard(membership);
-        membership.setDecidedBy(actor(society));
-        membership.setDecidedAt(LocalDateTime.now());
         audit(society, membership, "SOCIETY_MEMBER_REMOVED");
-        return MemberResponse.of(membershipRepository.save(membership));
+        moves.moveOut(membership, actor(society));
+        return MemberResponse.of(membership);
     }
 
     /**
@@ -161,7 +168,7 @@ public class SocietyMemberService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This request is already decided");
         }
         if (decision == MembershipStatus.APPROVED && proofNeeded(membership) && membership.getProofKey() == null
-                && !decidesAsOwner(society, membership)) {
+                && !decidesForFlat(society, membership)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No proof added yet. Ask for a proof first");
         }
         membership.setStatus(decision);
@@ -169,14 +176,15 @@ public class SocietyMemberService {
         membership.setDecidedBy(actor(society));
         membership.setDecidedAt(LocalDateTime.now());
         audit(society, membership, auditAction);
-        return MemberResponse.of(membershipRepository.save(membership));
+        return MemberResponse.of(decision == MembershipStatus.APPROVED ? moves.moveIn(membership)
+                : membershipRepository.save(membership));
     }
 
     private boolean mayDecide(CurrentSociety society, SocietyMembership membership) {
         if (society.hasRole(SocietyRole.SOCIETY_ADMIN)) {
             return true;
         }
-        return decidesAsOwner(society, membership);
+        return decidesForFlat(society, membership);
     }
 
     private static boolean proofNeeded(SocietyMembership membership) {
@@ -194,25 +202,21 @@ public class SocietyMemberService {
     private Map<String, String> flatOwners(CurrentSociety society) {
         Map<String, String> owners = new HashMap<>();
         for (SocietyMembership m : membershipRepository.findInSociety(society.societyId(), MembershipStatus.APPROVED)) {
-            if (m.getRole() == SocietyRole.OWNER) {
+            if (m.getRole().isOwnerLike()) {
                 owners.put(m.getUnitPublicId(), m.getUser().getFullName());
             }
         }
         return owners;
     }
 
-    private boolean decidesAsOwner(CurrentSociety society, SocietyMembership membership) {
-        return society.hasRole(SocietyRole.OWNER)
-                && OWNER_MAY_DECIDE.contains(membership.getRole())
-                && membership.getUnitPublicId() != null
-                && ownedUnits(society).contains(membership.getUnitPublicId());
+    private boolean decidesForFlat(CurrentSociety society, SocietyMembership membership) {
+        return HouseholdRules.manages(myFlats(society), membership);
     }
 
-    private List<String> ownedUnits(CurrentSociety society) {
+    private List<SocietyMembership> myFlats(CurrentSociety society) {
         return membershipRepository.findForUserInSociety(society.userId(), society.societyId(),
                         MembershipStatus.APPROVED).stream()
-                .filter(m -> m.getRole() == SocietyRole.OWNER && m.getUnitPublicId() != null)
-                .map(SocietyMembership::getUnitPublicId)
+                .filter(m -> m.getUnitPublicId() != null)
                 .toList();
     }
 
