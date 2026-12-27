@@ -16,6 +16,7 @@
 #   jannet-oracle.sh config [aws.env]      create /opt/jannet-ai/config/jannet.env (secrets made here;
 #                                          with aws.env, the AWS pilot's values are kept)
 #   jannet-oracle.sh deploy <tag>          pull the release images and start everything, then HTTPS
+#   jannet-oracle.sh publish-app <folder>  give the Android app in this folder to installed apps (Update button)
 #   jannet-oracle.sh status                containers, health, certificate
 #   jannet-oracle.sh backup                dump both MySQL servers and the photos, encrypted, kept 14 days
 #   jannet-oracle.sh install-backup-timer  nightly backup at 02:30 India time (and upload if configured)
@@ -38,6 +39,7 @@ IMAGE_PREFIX="${JANNET_IMAGE_PREFIX:-ghcr.io/akashkr1290/jannet-ai}"
 CERT_NAME=jannet-oracle
 CERT_DIR="/etc/letsencrypt/live/$CERT_NAME"
 NGINX_CONF=/etc/nginx/conf.d/jannet.conf
+APP_FILES=/var/www/jannet-app
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
@@ -290,6 +292,13 @@ write_nginx() {
         proxy_pass http://127.0.0.1:8080/actuator/health;
         proxy_set_header X-Real-IP $remote_addr;
     }
+    # Android app and latest.json (publish-app); plain files, no backend.
+    location /api/v1/public/app/ {
+        alias /var/www/jannet-app/;
+        types { application/json json; application/vnd.android.package-archive apk; }
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
     location /api/v1/ {
         proxy_pass http://127.0.0.1:8080/api/v1/;
         proxy_set_header Host $host;
@@ -404,6 +413,32 @@ UNIT
   fi
 }
 
+# ---------------------------------------------------------- publish-app ----
+# <folder> holds latest.json and the two APKs of one release build (the
+# "app-for-server" artifact of the Android APK workflow). latest.json goes last,
+# so an app never hears of a file that is not there yet.
+cmd_publish_app() {
+  local from="${1:?Usage: jannet-oracle.sh publish-app <folder>}" name sum
+  [ -f "$from/latest.json" ] || die "$from/latest.json not found"
+  sudo install -d -m 755 "$APP_FILES"
+  while read -r name sum; do
+    [[ "$name" =~ ^app-[0-9]+-[a-z0-9-]+\.apk$ ]] || die "unexpected file name in latest.json"
+    echo "$sum  $from/$name" | sha256sum --check --quiet || die "$name is damaged"
+    sudo install -m 644 "$from/$name" "$APP_FILES/$name"
+  done < <(jq -r '.files[] | "\(.name) \(.sha256)"' "$from/latest.json")
+  # One address that always gives the newest app, for people who do not have it yet.
+  sudo install -m 644 "$from/$(jq -r '.files["arm64-v8a"].name' "$from/latest.json")" "$APP_FILES/NagrikConnect.apk.new"
+  sudo mv "$APP_FILES/NagrikConnect.apk.new" "$APP_FILES/NagrikConnect.apk"
+  sudo install -m 644 "$from/latest.json" "$APP_FILES/latest.json.new"
+  sudo mv "$APP_FILES/latest.json.new" "$APP_FILES/latest.json"
+  # Phones may still be downloading the build before this one: keep two builds.
+  sudo find "$APP_FILES" -name 'app-*.apk' -printf '%T@ %p\n' | sort -rn | tail -n +5 | cut -d' ' -f2- | sudo xargs -r rm -f
+  write_nginx 1
+  curl -fsS --resolve "$(origin_host):443:127.0.0.1" "https://$(origin_host)/api/v1/public/app/latest.json" \
+    | jq -e --argjson b "$(jq .build "$from/latest.json")" '.build == $b' > /dev/null || die "nginx does not give out the app"
+  say "Android app $(jq -r '.version' "$from/latest.json") (build $(jq .build "$from/latest.json")) is out"
+}
+
 # --------------------------------------------------------------- status ----
 cmd_status() {
   sudo docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
@@ -418,6 +453,7 @@ cmd_status() {
   else
     echo "No TLS certificate for $host yet"
   fi
+  echo "Android app: $(jq -r '"\(.version) (build \(.build))"' "$APP_FILES/latest.json" 2> /dev/null || echo "none published")"
   echo "Disk: $(df -h / | awk 'NR==2 { print $3 " used of " $2 }')"
   echo "Memory: $(free -m | awk '/^Mem:/ { print $3 " MB used of " $2 }'), swap $(free -m | awk '/^Swap:/ { print $3 " MB used of " $2 }')"
   echo "Server size: $(env_get JANNET_HOST_PROFILE)"
@@ -565,6 +601,7 @@ case "${1:-}" in
   setup) cmd_setup ;;
   config) cmd_config "${2:-}" ;;
   deploy) cmd_deploy "${2:-}" ;;
+  publish-app) cmd_publish_app "${2:-}" ;;
   status) cmd_status ;;
   backup) cmd_backup ;;
   install-backup-timer) cmd_install_backup_timer ;;
@@ -572,5 +609,5 @@ case "${1:-}" in
   restore-platform) cmd_restore_platform "${2:-}" ;;
   restore-societies) cmd_restore_societies "${2:-}" ;;
   restore-storage) cmd_restore_storage "${2:-}" ;;
-  *) sed -n '2,29p' "$0"; exit 1 ;;
+  *) sed -n '2,30p' "$0"; exit 1 ;;
 esac
