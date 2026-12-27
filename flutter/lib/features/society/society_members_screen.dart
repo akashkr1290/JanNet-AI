@@ -12,7 +12,7 @@ import 'society_api.dart';
 /// JanNet Society: join requests and members.
 /// Society Admin: sees every request and member, approves or rejects, and
 /// removes members. Staff are invited on SocietyStaffScreen.
-/// Owner: sees and decides the tenant and family requests for their own flat.
+/// The people of a flat decide on MyFlatScreen.
 class SocietyMembersScreen extends StatefulWidget {
   final bool embedded;
   const SocietyMembersScreen({super.key, this.embedded = false});
