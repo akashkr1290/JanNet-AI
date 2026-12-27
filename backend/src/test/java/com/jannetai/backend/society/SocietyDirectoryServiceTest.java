@@ -96,7 +96,7 @@ class SocietyDirectoryServiceTest {
         when(societyDb.queryForList(anyString(), anyMap(), eq(String.class))).thenReturn(List.of("A-101"));
         when(membershipRepository.save(any(SocietyMembership.class))).thenAnswer(i -> i.getArgument(0));
 
-        var response = service.join(user(), SOCIETY, new JoinSocietyRequest(UNIT, SocietyRole.TENANT));
+        var response = service.join(user(), SOCIETY, new JoinSocietyRequest(UNIT, SocietyRole.TENANT, null));
 
         ArgumentCaptor<SocietyMembership> saved = ArgumentCaptor.forClass(SocietyMembership.class);
         verify(membershipRepository).save(saved.capture());
@@ -108,7 +108,7 @@ class SocietyDirectoryServiceTest {
 
     @Test
     void staffRolesCannotBeRequested() {
-        assertThatThrownBy(() -> service.join(user(), SOCIETY, new JoinSocietyRequest(UNIT, SocietyRole.GUARD)))
+        assertThatThrownBy(() -> service.join(user(), SOCIETY, new JoinSocietyRequest(UNIT, SocietyRole.GUARD, null)))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(membershipRepository, never()).save(any());
     }
@@ -119,7 +119,7 @@ class SocietyDirectoryServiceTest {
         when(societyJdbc.forDatabase("jn_soc_demo_greens")).thenReturn(societyDb);
         when(societyDb.queryForList(anyString(), anyMap(), eq(String.class))).thenReturn(List.of());
 
-        assertThatThrownBy(() -> service.join(user(), SOCIETY, new JoinSocietyRequest(UNIT, SocietyRole.OWNER)))
+        assertThatThrownBy(() -> service.join(user(), SOCIETY, new JoinSocietyRequest(UNIT, SocietyRole.OWNER, null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -131,7 +131,7 @@ class SocietyDirectoryServiceTest {
         when(membershipRepository.existsBySociety_SocietyIdAndUser_UserIdAndRoleAndUnitPublicIdAndStatusIn(
                 eq(5L), eq(7L), eq(SocietyRole.OWNER), eq(UNIT), anyCollection())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.join(user(), SOCIETY, new JoinSocietyRequest(UNIT, SocietyRole.OWNER)))
+        assertThatThrownBy(() -> service.join(user(), SOCIETY, new JoinSocietyRequest(UNIT, SocietyRole.OWNER, null)))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
     }

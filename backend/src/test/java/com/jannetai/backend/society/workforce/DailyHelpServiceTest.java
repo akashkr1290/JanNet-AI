@@ -30,6 +30,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -162,6 +163,22 @@ class DailyHelpServiceTest {
 
         when(store.openVisit(db, 4L)).thenReturn(Optional.of(new VisitRow(9L, 4L, LocalDateTime.now(), "Gopal", null, null)));
         assertThatThrownBy(() -> service.markIn("h-1")).hasMessageContaining("already inside");
+    }
+
+    @Test
+    void starsAndGatePassesAreForThePeopleOfTheFlat() {
+        enterAs(OWNER, SocietyRole.OWNER);
+        service.rate("h-1", 4);
+        verify(store).rate(db, 4L, OWNER, 4);
+        assertThatThrownBy(() -> service.rate("h-1", 6)).isInstanceOf(IllegalArgumentException.class);
+        service.addPass("h-1", UNIT, "2 bags of old clothes", null);
+        verify(store).insertGatePass(eq(db), any(), eq(OWNER));
+        assertThatThrownBy(() -> service.addPass("h-1", UNIT, "TV", LocalDate.now().plusDays(20)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        enterAs(OTHER, SocietyRole.OWNER);
+        assertThatThrownBy(() -> service.rate("h-1", 1)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.addPass("h-1", OTHER_UNIT, "TV", null)).isInstanceOf(ResponseStatusException.class);
     }
 
     @Test

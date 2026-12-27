@@ -14,6 +14,9 @@ import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.entity.SocietyStatus;
 import com.jannetai.backend.society.repository.SocietyInvitationRepository;
+import com.jannetai.backend.society.entity.HouseSide;
+import com.jannetai.backend.society.household.HouseholdMoves;
+import com.jannetai.backend.society.household.dto.HouseholdDtos.InviteHomeRequest;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import com.jannetai.backend.society.repository.SocietyRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -58,6 +62,7 @@ class SocietyInvitationServiceTest {
     @Mock private SocietyNotifier notifier;
     @Mock private SocietyRateLimiter rateLimiter;
     @Mock private AuditService auditService;
+    @Mock private SocietyJdbc societyJdbc;
 
     private final Society society = Society.builder().societyId(SOCIETY_ID).publicId("s").name("Demo Greens")
             .status(SocietyStatus.ACTIVE).build();
@@ -72,6 +77,14 @@ class SocietyInvitationServiceTest {
         lenient().when(memberships.save(any(SocietyMembership.class))).thenAnswer(i -> i.getArgument(0));
     }
 
+    private void iLiveIn(SocietyRole role, HouseSide familyOf) {
+        enterAs(role);
+        when(memberships.findForUserInSociety(ADMIN, SOCIETY_ID, MembershipStatus.APPROVED)).thenReturn(List.of(
+                SocietyMembership.builder().publicId("me").society(society).user(user(ADMIN, "9000000001")).role(role)
+                        .familyOf(familyOf).status(MembershipStatus.APPROVED).unitPublicId("u1").unitLabel("A-101")
+                        .build()));
+    }
+
     @AfterEach
     void clear() {
         SocietyContext.clear();
@@ -79,7 +92,7 @@ class SocietyInvitationServiceTest {
 
     private SocietyInvitationService service(String webBaseUrl, String origins) {
         return new SocietyInvitationService(invitations, memberships, societies, users, notifier, rateLimiter,
-                auditService, webBaseUrl, origins);
+                auditService, new HouseholdMoves(memberships, invitations, societyJdbc), webBaseUrl, origins);
     }
 
     private static User user(long id, String mobile) {
@@ -114,7 +127,7 @@ class SocietyInvitationServiceTest {
         assertThat(saved.getValue().getCodeHash()).isEqualTo(InvitationCode.hash(made.code())).hasSize(64);
         assertThat(saved.getValue().getExpiresAt()).isBetween(LocalDateTime.now().plusHours(47),
                 LocalDateTime.now().plusHours(48).plusMinutes(1));
-        verify(invitations).cancelEarlier(eq(SOCIETY_ID), eq(MOBILE), eq(SocietyRole.GUARD), any());
+        verify(invitations).cancelEarlier(eq(SOCIETY_ID), eq(MOBILE), eq(SocietyRole.GUARD), eq(""), any());
     }
 
     @Test
@@ -163,6 +176,48 @@ class SocietyInvitationServiceTest {
                 contains("joined as worker"));
 
         assertStatus(() -> service.accept(user(9L, MOBILE), CODE), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void eachRoleInvitesOnlyWhatTheTableAllows() {
+        iLiveIn(SocietyRole.TENANT, null);
+        for (SocietyRole role : List.of(SocietyRole.CO_OWNER, SocietyRole.TENANT, SocietyRole.OWNER, SocietyRole.GUARD)) {
+            assertStatus(() -> service.inviteHome(new InviteHomeRequest("u1", role, MOBILE, null)), HttpStatus.FORBIDDEN);
+        }
+        assertStatus(() -> service.inviteHome(new InviteHomeRequest("u2", SocietyRole.FAMILY, MOBILE, null)),
+                HttpStatus.FORBIDDEN);
+        service.inviteHome(new InviteHomeRequest("u1", SocietyRole.FAMILY, MOBILE, null));
+        ArgumentCaptor<SocietyInvitation> saved = ArgumentCaptor.forClass(SocietyInvitation.class);
+        verify(invitations).save(saved.capture());
+        assertThat(saved.getValue().getFamilyOf()).isEqualTo(HouseSide.TENANT);
+        assertThat(saved.getValue().getUnitLabel()).isEqualTo("A-101");
+
+        iLiveIn(SocietyRole.CO_OWNER, null);
+        assertStatus(() -> service.inviteHome(new InviteHomeRequest("u1", SocietyRole.CO_OWNER, MOBILE, null)),
+                HttpStatus.FORBIDDEN);
+        assertThatThrownBy(() -> service.inviteHome(new InviteHomeRequest("u1", SocietyRole.TENANT, MOBILE,
+                LocalDate.now().minusDays(3)))).isInstanceOf(IllegalArgumentException.class);
+        iLiveIn(SocietyRole.FAMILY, HouseSide.OWNER);
+        assertStatus(() -> service.inviteHome(new InviteHomeRequest("u1", SocietyRole.FAMILY, MOBILE, null)),
+                HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void aCoOwnerWaitsForTheAdminAndATenantIsInAtOnce() {
+        when(memberships.saveAndFlush(any(SocietyMembership.class))).thenAnswer(i -> i.getArgument(0));
+        when(invitations.accept(eq(3L), any(User.class), any())).thenReturn(1);
+        SocietyInvitation invitation = invitation();
+        invitation.setUnitPublicId("u1");
+        invitation.setUnitLabel("A-101");
+        invitation.setRole(SocietyRole.CO_OWNER);
+        when(invitations.findByCodeHash(anyString())).thenReturn(Optional.of(invitation));
+        assertThat(service.accept(user(9L, MOBILE), CODE).status()).isEqualTo(MembershipStatus.PENDING);
+        verify(notifier).notifyRoles(eq(SOCIETY_ID), eq(Set.of(SocietyRole.SOCIETY_ADMIN)), eq(9L),
+                contains("co-owner of A-101"));
+
+        invitation.setRole(SocietyRole.TENANT);
+        assertThat(service.accept(user(9L, MOBILE), CODE).status()).isEqualTo(MembershipStatus.APPROVED);
+        verify(memberships).setOwnersHome(eq(SOCIETY_ID), eq("u1"), eq(false), any());
     }
 
     @Test

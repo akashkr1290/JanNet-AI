@@ -12,6 +12,9 @@ import com.jannetai.backend.society.entity.Society;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.dto.AddStaffRequest;
+import com.jannetai.backend.society.entity.HouseSide;
+import com.jannetai.backend.society.household.HouseholdMoves;
+import com.jannetai.backend.society.repository.SocietyInvitationRepository;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import com.jannetai.backend.society.repository.SocietyRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -31,6 +34,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -47,13 +51,17 @@ class SocietyMemberServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private AuditService auditService;
     @Mock private SocietyProofService proofService;
+    @Mock private SocietyInvitationRepository invitationRepository;
+    @Mock private SocietyJdbc societyJdbc;
 
     private SocietyMemberService service;
 
     @BeforeEach
     void setUp() {
         service = new SocietyMemberService(membershipRepository, societyRepository, userRepository, auditService,
-                proofService);
+                proofService, new HouseholdMoves(membershipRepository, invitationRepository, societyJdbc));
+        lenient().when(membershipRepository.saveAndFlush(any(SocietyMembership.class)))
+                .thenAnswer(i -> i.getArgument(0));
         lenient().when(userRepository.findById(ME)).thenReturn(Optional.of(user(ME)));
         lenient().when(membershipRepository.save(any(SocietyMembership.class))).thenAnswer(i -> i.getArgument(0));
     }
@@ -205,6 +213,47 @@ class SocietyMemberServiceTest {
                         request("o2", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.PENDING, 10L)));
 
         assertThat(service.list(null)).extracting(m -> m.membershipId()).containsExactly("t1");
+    }
+
+    @Test
+    void removingATenantRemovesTheirFamilyAndTheGateAsksTheOwnerAgain() {
+        enterAs(SocietyRole.CO_OWNER);
+        SocietyMembership tenant = request("t1", SOCIETY_ID, SocietyRole.TENANT, "u1", MembershipStatus.APPROVED, 9L);
+        SocietyMembership tenantsFamily = request("f1", SOCIETY_ID, SocietyRole.FAMILY, "u1",
+                MembershipStatus.APPROVED, 8L);
+        tenantsFamily.setFamilyOf(HouseSide.TENANT);
+        SocietyMembership me = request("mine", SOCIETY_ID, SocietyRole.CO_OWNER, "u1", MembershipStatus.APPROVED, ME);
+        when(membershipRepository.findForUserInSociety(ME, SOCIETY_ID, MembershipStatus.APPROVED))
+                .thenReturn(List.of(me));
+        when(membershipRepository.findInSocietyForUnits(SOCIETY_ID, MembershipStatus.APPROVED, Set.of("u1")))
+                .thenReturn(List.of(me, tenant, tenantsFamily));
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("t1")).thenReturn(Optional.of(tenant));
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("f1")).thenReturn(Optional.of(tenantsFamily));
+
+        assertThatThrownBy(() -> service.remove("f1")).as("the tenant's family is the tenant's business")
+                .isInstanceOf(ResponseStatusException.class);
+        service.remove("t1");
+
+        assertThat(tenant.getStatus()).isEqualTo(MembershipStatus.REMOVED);
+        assertThat(tenantsFamily.getStatus()).isEqualTo(MembershipStatus.REMOVED);
+        assertThat(me.getStatus()).isEqualTo(MembershipStatus.APPROVED);
+        verify(membershipRepository).setOwnersHome(eq(SOCIETY_ID), eq("u1"), eq(true), any());
+        verify(invitationRepository).cancelSentBy(eq(SOCIETY_ID), eq("u1"), eq(9L), any());
+        verify(societyJdbc).inTransaction(any(), any());
+    }
+
+    @Test
+    void anApprovedTenantMakesTheFlatRentedOut() {
+        enterAs(SocietyRole.OWNER);
+        when(membershipRepository.findForUserInSociety(ME, SOCIETY_ID, MembershipStatus.APPROVED))
+                .thenReturn(List.of(request("mine", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.APPROVED, ME)));
+        SocietyMembership tenant = request("t1", SOCIETY_ID, SocietyRole.TENANT, "u1", MembershipStatus.PENDING, 9L);
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("t1")).thenReturn(Optional.of(tenant));
+
+        service.approve("t1");
+
+        assertThat(tenant.getHomeSince()).isNotNull();
+        verify(membershipRepository).setOwnersHome(eq(SOCIETY_ID), eq("u1"), eq(false), any());
     }
 
     @Test
