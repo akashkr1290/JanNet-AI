@@ -1,0 +1,32 @@
+# Update button of the Android app
+
+People update from inside the app: when the server has a newer build, the sign-in page, the first page
+and every home show "A new version is ready" with an **Update** button. The app downloads the file for
+the phone's processor from our server, checks its SHA-256 and gives it to Android.
+
+What Android asks for:
+
+- The first time, the person allows NagrikConnect to install apps (its settings page opens) and
+  confirms the installation. This cannot be skipped.
+- From Android 12 on, later updates may install without asking. Older versions ask each time.
+- The new app must be signed with the **same key** as the installed one, otherwise Android refuses it.
+
+Builds before v0.11.0 have no Update button and were signed with a different key each time. Everyone
+uninstalls that app **once** and installs v0.11.0 from
+`https://<API address>/api/v1/public/app/NagrikConnect.apk`. The data is on the server; people sign in again.
+
+## Once: the signing key
+
+`deployment/scripts/android-key.sh` makes the key in `~/.nagrikconnect` and stores it in the GitHub
+secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. Keep a copy of the folder in a safe
+place. A release tag without these secrets fails in the "Android APK" workflow.
+
+## Every release
+
+1. Push the tag. "Android APK" builds the two APKs and the artifact `app-for-server` (the APKs and
+   `latest.json` with build number, version and SHA-256). The build number is the run number of the
+   workflow, so it always rises.
+2. Copy that artifact to the server and run `jannet-oracle.sh publish-app <folder>`. nginx gives the
+   files out under `/api/v1/public/app/`; `status` shows the published version.
+
+The website has no banner: it is always the newest version. iPhones cannot install apps this way.

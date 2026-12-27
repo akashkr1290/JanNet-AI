@@ -401,3 +401,15 @@ approval of every post.
   sends, late penalty, UPI straight to the society with a UTR number the admin confirms, cash, cheque
   and bank transfer, receipts as PDF, expenses, and a ledger for all residents that never shows who has
   not paid. No payment gateway. Society migration V7.
+
+## Round 5: people of a flat and app update (27 Dec 2026)
+
+- [x] Co-owner role (invited by the owner, confirmed by the Society Admin), whose family a family member
+  is, rights per person (gate, entry codes, daily help and vehicles, paying bills), flat rented out or
+  not, last day of the rent agreement, removal by the owner or tenant, invitation links for a flat.
+  Migration V44. See docs/SOCIETY_HOUSEHOLD.md.
+- [x] Rating of daily help and gate passes. Society migration V8.
+- [x] New home for owner, co-owner, tenant and family member, and the page "My flat".
+- [x] Update button in the Android app, one signing key for all releases, app files on our own server.
+  See docs/APP_UPDATE.md.
+- [ ] Amenities booking (later).

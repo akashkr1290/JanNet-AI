@@ -56,9 +56,11 @@ the flat owner) approves them. Builds on [SOCIETY_FOUNDATION.md](SOCIETY_FOUNDAT
 
 | Role in the society | Tabs |
 | --- | --- |
-| Society Admin | Home, Flats, Members, My flats |
-| Owner | Home, Requests (tenant and family for own flat), My flats |
-| Tenant, family, guard, worker, maintenance | Home, My flats (their own tabs come in Sections 3 to 5) |
+| Society Admin | Home, Queue, Flats, Members, My roles |
+| Owner, co-owner, tenant, family | Home, Helpdesk, Visitors, Community, My flat (people, rights, requests: `SOCIETY_HOUSEHOLD.md`) |
+| Guard, worker, maintenance | Home, their own tabs, My roles |
+
+Somebody with a staff role who also lives in the society gets My flat in place of My roles.
 
 The tabs only decide what is shown. Every endpoint checks the role again on
 the server.
@@ -72,7 +74,7 @@ Calls under `/api/v1/society/**` need the **society token** from
 | --- | --- | --- |
 | `GET /api/v1/societies/search?q=` | Any logged-in person | Find ACTIVE societies by name or PIN code (2+ characters, at most 20 results) |
 | `GET /api/v1/societies/{societyId}/units?q=` | Any logged-in person | Flats of that society to pick from |
-| `POST /api/v1/societies/{societyId}/join` | Any logged-in person | `{"unitId", "role": OWNER/TENANT/FAMILY}`; creates a PENDING request |
+| `POST /api/v1/societies/{societyId}/join` | Any logged-in person | `{"unitId", "role": OWNER/TENANT/FAMILY, "familyOf": OWNER/TENANT}` (familyOf only for FAMILY); creates a PENDING request |
 | `POST /api/v1/societies/memberships/{id}/cancel` | Requester | Cancel own PENDING request |
 | `GET /api/v1/society/blocks` | Any member of the society | Blocks with flat counts |
 | `POST /api/v1/society/blocks` | Society Admin | `{"name", "kind": TOWER/PHASE/LANE/OTHER}` |
@@ -84,10 +86,10 @@ Calls under `/api/v1/society/**` need the **society token** from
 | `POST /api/v1/society/units` | Society Admin | One unit |
 | `POST /api/v1/society/units/generate` | Society Admin | FLOORS or SERIES generator |
 | `POST /api/v1/society/units/import` | Society Admin | `{"csv": "..."}` |
-| `GET /api/v1/society/members?status=` | Society Admin, owner | Requests (default PENDING) or members (APPROVED) |
-| `POST /api/v1/society/members/{id}/approve` | Society Admin, owner (tenant/family of own flat) | Approve |
+| `GET /api/v1/society/members?status=` | Society Admin, owner, co-owner, tenant | Requests (default PENDING) or members (APPROVED) |
+| `POST /api/v1/society/members/{id}/approve` | Society Admin, or who manages the person (`SOCIETY_HOUSEHOLD.md`) | Approve |
 | `POST /api/v1/society/members/{id}/reject` | Same | Reject |
-| `POST /api/v1/society/members/{id}/remove` | Society Admin | Remove; an admin cannot remove their own admin role |
+| `POST /api/v1/society/members/{id}/remove` | Same | Remove; an admin cannot remove their own admin role |
 | `POST /api/v1/society/members/staff` | Society Admin | `{"mobileNumber", "role"}` for an existing account, added at once |
 
 Postman: folder **21. JanNet Society (Sections 1-2)** in
@@ -145,7 +147,7 @@ Postman: folder **21. JanNet Society (Sections 1-2)** in
   name and PIN code). No new tables.
 - Society databases: none. Blocks and units already exist from
   `database/society-migrations/V1__society_core.sql`.
-- The pending Sahayak insights patch must now use **V44** or later (V43 is taken).
+- The pending Sahayak insights patch must now use **V45** or later (V44 is taken).
 
 ## Privacy
 
