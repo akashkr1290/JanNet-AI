@@ -19,8 +19,8 @@ import 'invitation_api.dart';
 import 'society_api.dart';
 import 'society_home_screen.dart';
 
-/// JanNet Society: a guard, worker or maintenance person opened the link of the
-/// Society Admin. Signed in: one button joins the society. Not signed in: a
+/// JanNet Society: somebody opened an invitation link: staff from the Society
+/// Admin, or a co-owner, tenant or family member from the people of a flat. Signed in: one button joins the society. Not signed in: a
 /// short registration, or sign-in; the invitation waits on this device and
 /// comes back after sign-in.
 class InvitationScreen extends StatefulWidget {
@@ -39,6 +39,9 @@ class _InvitationScreenState extends State<InvitationScreen> {
   /// Set once the invitation is used up, so a retry only enters the society.
   String? _joinedSociety;
 
+  /// A co-owner is in after the Society Admin confirms.
+  bool _waits = false;
+
   Future<(InvitationInfo, bool)> _load() async =>
       (await InvitationApi.instance.info(widget.code), await AuthApi.instance.isLoggedIn);
 
@@ -49,8 +52,16 @@ class _InvitationScreenState extends State<InvitationScreen> {
       _error = null;
     });
     try {
-      final society = _joinedSociety ??= (await InvitationApi.instance.accept(widget.code)).societyId;
-      await SocietySession.instance.forgetInvitation();
+      var society = _joinedSociety;
+      if (society == null) {
+        final joined = await InvitationApi.instance.accept(widget.code);
+        await SocietySession.instance.forgetInvitation();
+        if (!joined.isApproved) {
+          if (mounted) setState(() => _waits = true);
+          return;
+        }
+        society = _joinedSociety = joined.societyId;
+      }
       await SocietyApi.instance.enter(society);
       if (navigator.mounted) openAsOnlyPage(navigator, const SocietyHomeScreen());
     } on ApiException catch (e) {
@@ -140,7 +151,13 @@ class _InvitationScreenState extends State<InvitationScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               InvitationHeader(info: info),
-              if (signedIn) _signedIn() else InvitationForm(info: info, onRegister: _register, onSignIn: _signIn),
+              if (_waits) ...[
+                const JanBanner(
+                    tone: JanBannerTone.success,
+                    message: 'Done. You can enter after the Society Admin confirms you as co-owner.'),
+                const SizedBox(height: JanSpace.sm),
+                FilledButton(onPressed: _leave, child: const Text('Open NagrikConnect')),
+              ] else if (signedIn) _signedIn() else InvitationForm(info: info, onRegister: _register, onSignIn: _signIn),
             ],
           );
         },
@@ -157,8 +174,11 @@ class InvitationHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: JanSpace.lg),
         child: JanPageHeading(
-          title: trs('Join {0}').replaceAll('{0}', info.societyName),
-          subtitle: trs('The Society Admin invited you. Your role: {0}.')
+          title: trs('Join {0}')
+              .replaceAll('{0}', [if (info.unitLabel != null) info.unitLabel!, info.societyName].join(', ')),
+          subtitle: (info.invitedBy == null
+                  ? trs('The Society Admin invited you. Your role: {0}.')
+                  : trs('{1} invited you. Your role: {0}.').replaceAll('{1}', info.invitedBy!))
               .replaceAll('{0}', trs(SocietyRole.label(info.role))),
         ),
       );
@@ -355,7 +375,7 @@ class _InvitationCodeDialogState extends State<InvitationCodeDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Staff invitation'),
+        title: const Text('Invitation'),
         content: TextField(
           controller: _code,
           autofocus: true,

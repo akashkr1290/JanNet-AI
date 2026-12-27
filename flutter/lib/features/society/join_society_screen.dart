@@ -32,6 +32,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
   List<UnitOption> _units = const [];
   UnitOption? _unit;
   String _role = SocietyRole.owner;
+  String _familyOf = 'OWNER';
   ProofDraft _proof = const ProofDraft();
 
   bool _searching = false;
@@ -127,7 +128,8 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
       _error = null;
     });
     try {
-      final request = await SocietyApi.instance.join(society.societyId, unit.unitId, _role);
+      final request = await SocietyApi.instance.join(society.societyId, unit.unitId, _role,
+          familyOf: _role == SocietyRole.family ? _familyOf : null);
       var proofSent = true;
       final photo = ProofType.neededFor(_role) ? _proof.photo : null;
       if (photo != null) {
@@ -237,8 +239,8 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: () => InvitationCodeDialog.open(context),
-              icon: const Icon(Icons.badge_outlined),
-              label: const Text('I am staff and have an invitation'),
+              icon: const Icon(Icons.link_rounded),
+              label: const Text('I have an invitation'),
             ),
           ),
           const JanSectionHeader(title: '1. Find your society'),
@@ -314,17 +316,31 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
             const JanSectionHeader(title: '3. You are'),
             SegmentedButton<String>(
               segments: [
-                for (final r in SocietyRole.residents)
+                for (final r in SocietyRole.joinable)
                   ButtonSegment(value: r, label: Text(SocietyRole.label(r))),
               ],
               selected: {_role},
               onSelectionChanged: (s) => setState(() => _role = s.first),
             ),
             const SizedBox(height: JanSpace.xs),
+            if (_role == SocietyRole.family)
+              Wrap(
+                spacing: JanSpace.xs,
+                children: [
+                  for (final (side, label) in const [('OWNER', 'Family of the owner'), ('TENANT', 'Family of the tenant')])
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _familyOf == side,
+                      onSelected: (_) => setState(() => _familyOf = side),
+                    ),
+                ],
+              ),
             Text(
               _role == SocietyRole.owner
                   ? 'The Society Admin checks owner requests.'
-                  : 'The flat owner or the Society Admin checks this request.',
+                  : _role == SocietyRole.family && _familyOf == 'TENANT'
+                      ? 'The tenant or the Society Admin checks this request.'
+                      : 'The flat owner or the Society Admin checks this request.',
               style: TextStyle(color: JanColors.muted),
             ),
             if (ProofType.neededFor(_role)) ...[

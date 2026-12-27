@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/l10n/tr_text.dart';
@@ -8,8 +7,8 @@ import '../../core/theme/jan_tokens.dart';
 import '../../core/widgets/error_text.dart';
 import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
-import 'gate/gate_widgets.dart';
 import 'invitation_api.dart';
+import 'invitation_link.dart';
 import 'society_api.dart';
 
 /// JanNet Society, Society Admin: invite guards, workers and maintenance staff
@@ -236,49 +235,6 @@ class _StaffInviteFormState extends State<StaffInviteForm> {
     }
   }
 
-  Future<void> _copy(StaffInvitation made) async {
-    await Clipboard.setData(ClipboardData(text: made.link ?? ''));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Link copied')));
-  }
-
-  Future<void> _whatsApp(StaffInvitation made) async {
-    final text = Uri.encodeComponent(made.shareText ?? made.link ?? '');
-    if (!await openExternal(Uri.parse('https://wa.me/91$_madeFor?text=$text'))) await _copy(made);
-  }
-
-  Widget _link(StaffInvitation made) => Padding(
-        padding: const EdgeInsets.only(top: JanSpace.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(trs('Link ready for {0}').replaceAll('{0}', '******${made.mobileLast4}'),
-                style: TextStyle(color: JanColors.teal, fontWeight: FontWeight.w800)),
-            const SizedBox(height: JanSpace.xs),
-            SelectableText(made.link ?? '', style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: JanSpace.sm),
-            Wrap(
-              spacing: JanSpace.xs,
-              runSpacing: JanSpace.xs,
-              children: [
-                FilledButton.icon(
-                  onPressed: () => _whatsApp(made),
-                  icon: const Icon(Icons.chat_outlined),
-                  label: const Text('WhatsApp'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _copy(made),
-                  icon: const Icon(Icons.copy_rounded),
-                  label: const Text('Copy link'),
-                ),
-              ],
-            ),
-            const SizedBox(height: JanSpace.xs),
-            Text('Send it now: the link is shown only once. If it gets lost, create a new one.',
-                style: TextStyle(color: JanColors.muted)),
-          ],
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final made = _made;
@@ -317,7 +273,7 @@ class _StaffInviteFormState extends State<StaffInviteForm> {
             label: Text(_saving ? 'Saving...' : 'Create invitation link'),
           ),
           if (_error != null) ...[const SizedBox(height: JanSpace.sm), ErrorText(_error!)],
-          if (made != null) _link(made),
+          if (made != null) InvitationLink(invitation: made, mobileNumber: _madeFor),
         ],
       ),
     );
