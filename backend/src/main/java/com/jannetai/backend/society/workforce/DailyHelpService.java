@@ -6,15 +6,19 @@ import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
 import com.jannetai.backend.society.audit.SocietyAudit;
 import com.jannetai.backend.society.audit.SocietyRateLimiter;
+import com.jannetai.backend.society.entity.HomeRight;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.gate.GateAccess;
 import com.jannetai.backend.society.gate.GateRules;
 import com.jannetai.backend.society.gate.GateStore;
+import com.jannetai.backend.society.workforce.WorkforceStore.GatePassRow;
 import com.jannetai.backend.society.workforce.WorkforceStore.HelperRow;
 import com.jannetai.backend.society.workforce.WorkforceStore.HelperUnitRow;
+import com.jannetai.backend.society.workforce.WorkforceStore.RatingRow;
 import com.jannetai.backend.society.workforce.WorkforceStore.VisitRow;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.AttendanceResponse;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.GateHelperResponse;
+import com.jannetai.backend.society.workforce.dto.WorkforceDtos.GatePassResponse;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.HelperFlat;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.HelperResponse;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.VisitResponse;
@@ -74,15 +78,15 @@ public class DailyHelpService {
 
     public List<HelperResponse> mine() {
         CurrentSociety society = SocietyContext.require();
-        Set<String> myUnits = access.myUnitIds(society);
+        Set<String> myUnits = access.myHomes(society).keySet();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         List<HelperRow> helpers = store.helpersForUnits(db, myUnits);
-        return toResidentResponses(db, helpers, myUnits);
+        return toResidentResponses(society, db, helpers, myUnits);
     }
 
     public HelperResponse add(String unitId, String name, String phone, String kind) {
         CurrentSociety society = SocietyContext.require();
-        SocietyMembership flat = access.requireMyFlat(society, unitId);
+        SocietyMembership flat = access.requireMyHome(society, unitId, HomeRight.MANAGE_HELP);
         String cleanName = GateRules.cleanName(name, "Name");
         String cleanPhone = GateRules.cleanPhone(phone);
         if (cleanPhone == null) {
@@ -116,13 +120,13 @@ public class DailyHelpService {
             store.linkUnit(db, helperId, unitId, flat.getUnitLabel(), society.userId());
         }
         HelperRow saved = store.helpersByIds(db, List.of(helperId)).get(0);
-        return toResidentResponses(db, List.of(saved), access.myUnitIds(society)).get(0);
+        return toResidentResponses(society, db, List.of(saved), access.myHomes(society).keySet()).get(0);
     }
 
     /** The person no longer works in this flat; when no flat is left they are removed and the code stops working. */
     public void removeFromFlat(String helperPublicId, String unitId) {
         CurrentSociety society = SocietyContext.require();
-        SocietyMembership flat = access.requireMyFlat(society, unitId);
+        SocietyMembership flat = access.requireMyHome(society, unitId, HomeRight.MANAGE_HELP);
         NamedParameterJdbcTemplate db = societyJdbc.current();
         HelperRow h = store.helper(db, helperPublicId).orElseThrow(DailyHelpService::notFound);
         if (!store.unlinkUnit(db, h.id(), unitId)) {
@@ -137,13 +141,70 @@ public class DailyHelpService {
 
     public HelperResponse setNotify(String helperPublicId, String unitId, Boolean notify) {
         CurrentSociety society = SocietyContext.require();
-        access.requireMyFlat(society, unitId);
+        access.requireMyHome(society, unitId, HomeRight.MANAGE_HELP);
         NamedParameterJdbcTemplate db = societyJdbc.current();
         HelperRow h = store.helper(db, helperPublicId).orElseThrow(DailyHelpService::notFound);
         if (!store.setNotify(db, h.id(), unitId, notify == null || notify)) {
             throw notFound();
         }
-        return toResidentResponses(db, List.of(h), access.myUnitIds(society)).get(0);
+        return toResidentResponses(society, db, List.of(h), access.myHomes(society).keySet()).get(0);
+    }
+
+    /** 1 to 5 stars from a resident of a flat the person works in; a new rating replaces the old one. */
+    public HelperResponse rate(String helperPublicId, Integer stars) {
+        if (stars == null || stars < 1 || stars > 5) {
+            throw new IllegalArgumentException("Give 1 to 5 stars");
+        }
+        CurrentSociety society = SocietyContext.require();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        Set<String> homes = access.myHomes(society).keySet();
+        HelperRow h = store.helper(db, helperPublicId).filter(x -> worksInOneOf(db, x, homes))
+                .orElseThrow(DailyHelpService::notFound);
+        store.rate(db, h.id(), society.userId(), stars);
+        return toResidentResponses(society, db, List.of(h), homes).get(0);
+    }
+
+    /** What the person may take out of the society on one day (today to 7 days ahead); the guard sees it. */
+    public HelperResponse addPass(String helperPublicId, String unitId, String items, LocalDate validOn) {
+        CurrentSociety society = SocietyContext.require();
+        SocietyMembership flat = access.requireMyHome(society, unitId, HomeRight.MANAGE_HELP);
+        String cleanItems = GateRules.optional(items, 200, "Items");
+        if (cleanItems == null) {
+            throw new IllegalArgumentException("Write what may be taken out");
+        }
+        LocalDate today = GateRules.indianDate(LocalDateTime.now());
+        LocalDate day = validOn == null ? today : validOn;
+        if (day.isBefore(today) || day.isAfter(today.plusDays(7))) {
+            throw new IllegalArgumentException("Pick a day within the next 7 days");
+        }
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        HelperRow h = store.helper(db, helperPublicId).filter(x -> worksInOneOf(db, x, Set.of(unitId)))
+                .orElseThrow(DailyHelpService::notFound);
+        long open = store.openGatePasses(db, List.of(h.id()), today).stream()
+                .filter(p -> p.unitId().equals(unitId)).count();
+        if (open >= 10) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "10 passes are open already. Cancel one first");
+        }
+        store.insertGatePass(db, new GatePassRow(0, UUID.randomUUID().toString(), h.id(), unitId, flat.getUnitLabel(),
+                cleanItems, day, access.personName(society.userId())), society.userId());
+        return toResidentResponses(society, db, List.of(h), access.myHomes(society).keySet()).get(0);
+    }
+
+    public void cancelPass(String passPublicId) {
+        CurrentSociety society = SocietyContext.require();
+        if (!store.cancelGatePass(societyJdbc.current(), passPublicId,
+                access.myUnitIds(society, HomeRight.MANAGE_HELP))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pass not found");
+        }
+    }
+
+    private boolean worksInOneOf(NamedParameterJdbcTemplate db, HelperRow h, Set<String> units) {
+        return "ACTIVE".equals(h.status()) && store.helperUnits(db, List.of(h.id())).getOrDefault(h.id(), List.of())
+                .stream().anyMatch(u -> units.contains(u.unitId()));
+    }
+
+    private static GatePassResponse passResponse(GatePassRow p) {
+        return new GatePassResponse(p.publicId(), p.unitId(), p.unitLabel(), p.items(), p.validOn(), p.createdByName());
     }
 
     /** One month of attendance (Indian dates). Residents of a linked flat, guards and the Society Admin. */
@@ -152,7 +213,7 @@ public class DailyHelpService {
         NamedParameterJdbcTemplate db = societyJdbc.current();
         HelperRow h = store.helper(db, helperPublicId).orElseThrow(DailyHelpService::notFound);
         if (!GateRules.isDesk(society.roles())) {
-            Set<String> mine = access.myUnitIds(society);
+            Set<String> mine = access.myHomes(society).keySet();
             boolean linked = store.helperUnits(db, List.of(h.id())).getOrDefault(h.id(), List.of()).stream()
                     .anyMatch(u -> mine.contains(u.unitId()));
             if (!linked) {
@@ -223,7 +284,9 @@ public class DailyHelpService {
         VisitRow open = store.openVisit(db, h.id())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, h.name() + " is not inside"));
         LocalDateTime now = LocalDateTime.now();
-        if (store.closeVisit(db, open.id(), now, access.personName(society.userId()))) {
+        String guard = access.personName(society.userId());
+        if (store.closeVisit(db, open.id(), now, guard)) {
+            store.useGatePasses(db, h.id(), GateRules.indianDate(now), now, guard);
             audit.record("DAILY_HELP_OUT", "DAILY_HELP", h.publicId(), h.name() + " marked out");
             tellFlats(society, db, h, WorkforceRules.helperKindLabel(h.kind()) + " " + h.name() + " left at "
                     + WorkforceRules.clock(now) + ".");
@@ -249,13 +312,15 @@ public class DailyHelpService {
         }
     }
 
-    private List<HelperResponse> toResidentResponses(NamedParameterJdbcTemplate db, List<HelperRow> helpers,
+    private List<HelperResponse> toResidentResponses(CurrentSociety society, NamedParameterJdbcTemplate db, List<HelperRow> helpers,
                                                      Set<String> myUnits) {
         Collection<Long> ids = helpers.stream().map(HelperRow::id).toList();
         Map<Long, List<HelperUnitRow>> units = store.helperUnits(db, ids);
         LocalDate today = GateRules.indianDate(LocalDateTime.now());
         LocalDateTime monthStart = GateRules.dayInUtc(today.withDayOfMonth(1))[0];
         List<VisitRow> visits = store.visitsBetween(db, ids, monthStart, LocalDateTime.now().plusMinutes(1));
+        Map<Long, RatingRow> ratings = store.ratings(db, ids, society.userId());
+        List<GatePassRow> passes = store.openGatePasses(db, ids, today);
         List<HelperResponse> out = new ArrayList<>();
         for (HelperRow h : helpers) {
             List<HelperFlat> flats = units.getOrDefault(h.id(), List.of()).stream()
@@ -268,20 +333,30 @@ public class DailyHelpService {
                     .max(LocalDateTime::compareTo).orElse(null);
             Set<LocalDate> days = new TreeSet<>();
             mine.forEach(v -> days.add(GateRules.indianDate(v.inAt())));
+            RatingRow rating = ratings.get(h.id());
             out.add(new HelperResponse(h.publicId(), h.name(), h.phone(), h.kind(), h.gateCode(), flats,
-                    inside.isPresent(), inside.map(VisitRow::inAt).orElse(null), lastOut, days.size()));
+                    inside.isPresent(), inside.map(VisitRow::inAt).orElse(null), lastOut, days.size(),
+                    rating == null ? null : Math.round(rating.average() * 10) / 10.0,
+                    rating == null ? 0 : rating.count(), rating == null ? null : rating.mine(),
+                    passes.stream().filter(p -> p.helperId() == h.id() && myUnits.contains(p.unitId()))
+                            .map(DailyHelpService::passResponse).toList()));
         }
         return out;
     }
 
     private List<GateHelperResponse> toGateResponses(NamedParameterJdbcTemplate db, List<HelperRow> helpers) {
-        Map<Long, List<HelperUnitRow>> units = store.helperUnits(db, helpers.stream().map(HelperRow::id).toList());
+        List<Long> ids = helpers.stream().map(HelperRow::id).toList();
+        Map<Long, List<HelperUnitRow>> units = store.helperUnits(db, ids);
+        LocalDate today = GateRules.indianDate(LocalDateTime.now());
+        List<GatePassRow> passes = store.openGatePasses(db, ids, today).stream()
+                .filter(p -> p.validOn().equals(today)).toList();
         return helpers.stream().map(h -> {
             Optional<VisitRow> inside = store.openVisit(db, h.id());
             String blocked = gateStore.matchingBlock(db, h.phone(), null).map(GateStore.BlockRow::reason).orElse(null);
             return new GateHelperResponse(h.publicId(), h.name(), h.kind(),
                     units.getOrDefault(h.id(), List.of()).stream().map(HelperUnitRow::unitLabel).toList(),
-                    inside.isPresent(), inside.map(VisitRow::inAt).orElse(null), blocked);
+                    inside.isPresent(), inside.map(VisitRow::inAt).orElse(null), blocked,
+                    passes.stream().filter(p -> p.helperId() == h.id()).map(DailyHelpService::passResponse).toList());
         }).toList();
     }
 

@@ -4,8 +4,10 @@ import com.jannetai.backend.society.workforce.DailyHelpService;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.AddHelperRequest;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.AttendanceResponse;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.GateHelperResponse;
+import com.jannetai.backend.society.workforce.dto.WorkforceDtos.GatePassRequest;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.HelperResponse;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.NotifyRequest;
+import com.jannetai.backend.society.workforce.dto.WorkforceDtos.StarsRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
@@ -59,6 +61,26 @@ public class DailyHelpController {
     public HelperResponse notify(@PathVariable String helperId, @PathVariable String unitId,
                                  @RequestBody NotifyRequest request) {
         return dailyHelpService.setNotify(helperId, unitId, request.alertsOn());
+    }
+
+    @Operation(summary = "Resident: give 1 to 5 stars")
+    @PutMapping("/{helperId}/rating")
+    public HelperResponse rate(@PathVariable String helperId, @RequestBody StarsRequest request) {
+        return dailyHelpService.rate(helperId, request.stars());
+    }
+
+    @Operation(summary = "Resident: gate pass for things this person may take out on one day")
+    @PostMapping("/{helperId}/flats/{unitId}/passes")
+    @ResponseStatus(HttpStatus.CREATED)
+    public HelperResponse addPass(@PathVariable String helperId, @PathVariable String unitId,
+                                  @RequestBody GatePassRequest request) {
+        return dailyHelpService.addPass(helperId, unitId, request.items(), request.validOn());
+    }
+
+    @PostMapping("/passes/{passId}/cancel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelPass(@PathVariable String passId) {
+        dailyHelpService.cancelPass(passId);
     }
 
     @Operation(summary = "Days present in one month (month=2026-12, default this month)")

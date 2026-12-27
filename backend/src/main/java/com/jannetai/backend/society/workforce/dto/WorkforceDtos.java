@@ -55,15 +55,30 @@ public final class WorkforceDtos {
     public record HelperFlat(String unitId, String unitLabel, @JsonProperty("notify") boolean alertsOn) {
     }
 
-    /** For residents: their own flats only, the gate code and this month's days. */
-    public record HelperResponse(String helperId, String name, String phone, String kind, String gateCode,
-                                 List<HelperFlat> flats, boolean inside, LocalDateTime insideSince,
-                                 LocalDateTime lastOutAt, int daysThisMonth) {
+    public record StarsRequest(Integer stars) {
     }
 
-    /** For guards: every flat the person works in, whether they are inside, and a block reason. */
+    public record GatePassRequest(String items, LocalDate validOn) {
+    }
+
+    /** Things a daily help may take out on one day. */
+    public record GatePassResponse(String passId, String unitId, String unitLabel, String items, LocalDate validOn,
+                                   String createdByName) {
+    }
+
+    /**
+     * For residents: their own flats only, the gate code and this month's days. rating is the average of
+     * every resident who rated (null without one), myStars mine; passes are the open ones of my flats.
+     */
+    public record HelperResponse(String helperId, String name, String phone, String kind, String gateCode,
+                                 List<HelperFlat> flats, boolean inside, LocalDateTime insideSince,
+                                 LocalDateTime lastOutAt, int daysThisMonth, Double rating, int ratingCount,
+                                 Integer myStars, List<GatePassResponse> passes) {
+    }
+
+    /** For guards: every flat the person works in, whether they are inside, a block reason, and today's passes. */
     public record GateHelperResponse(String helperId, String name, String kind, List<String> flats, boolean inside,
-                                     LocalDateTime insideSince, String blockedReason) {
+                                     LocalDateTime insideSince, String blockedReason, List<GatePassResponse> passes) {
     }
 
     public record VisitResponse(LocalDateTime inAt, String inByName, LocalDateTime outAt, String outByName) {

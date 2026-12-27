@@ -10,9 +10,11 @@ import org.springframework.stereotype.Component;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +65,72 @@ public class WorkforceStore {
             ts(rs, "in_at"), rs.getString("in_by_name"), ts(rs, "out_at"), rs.getString("out_by_name"));
     private static final String VISIT_SELECT = "SELECT visit_id, helper_id, in_at, in_by_name, out_at, out_by_name "
             + "FROM daily_helper_visits ";
+
+    // ----- ratings and gate passes (V8) -----
+
+    public record RatingRow(double average, int count, Integer mine) {
+    }
+
+    public record GatePassRow(long id, String publicId, long helperId, String unitId, String unitLabel, String items,
+                              LocalDate validOn, String createdByName) {
+    }
+
+    public void rate(NamedParameterJdbcTemplate db, long helperId, long userId, int stars) {
+        db.update("INSERT INTO helper_ratings (helper_id, user_id, stars) VALUES (:h, :u, :s) "
+                        + "ON DUPLICATE KEY UPDATE stars = VALUES(stars)",
+                new MapSqlParameterSource("h", helperId).addValue("u", userId).addValue("s", stars));
+    }
+
+    public Map<Long, RatingRow> ratings(NamedParameterJdbcTemplate db, Collection<Long> helperIds, long userId) {
+        Map<Long, RatingRow> out = new HashMap<>();
+        if (!helperIds.isEmpty()) {
+            db.query("SELECT helper_id, AVG(stars) AS average, COUNT(*) AS votes, "
+                            + "MAX(CASE WHEN user_id = :u THEN stars END) AS mine FROM helper_ratings "
+                            + "WHERE helper_id IN (:ids) GROUP BY helper_id",
+                    new MapSqlParameterSource("ids", helperIds).addValue("u", userId),
+                    (ResultSet rs) -> {
+                        out.put(rs.getLong("helper_id"), new RatingRow(rs.getDouble("average"), rs.getInt("votes"),
+                                rs.getObject("mine", Integer.class)));
+                    });
+        }
+        return out;
+    }
+
+    public void insertGatePass(NamedParameterJdbcTemplate db, GatePassRow p, long userId) {
+        db.update("INSERT INTO gate_passes (public_id, helper_id, unit_public_id, unit_label, items, valid_on, "
+                        + "created_by_user_id, created_by_name) VALUES (:p, :h, :unit, :label, :items, :day, :u, :n)",
+                new MapSqlParameterSource("p", p.publicId()).addValue("h", p.helperId()).addValue("unit", p.unitId())
+                        .addValue("label", p.unitLabel()).addValue("items", p.items()).addValue("day", p.validOn())
+                        .addValue("u", userId).addValue("n", p.createdByName()));
+    }
+
+    /** Open passes of these helpers from the given day on, soonest first. */
+    public List<GatePassRow> openGatePasses(NamedParameterJdbcTemplate db, Collection<Long> helperIds, LocalDate from) {
+        if (helperIds.isEmpty()) {
+            return List.of();
+        }
+        return db.query("SELECT pass_id, public_id, helper_id, unit_public_id, unit_label, items, valid_on, created_by_name "
+                        + "FROM gate_passes WHERE helper_id IN (:ids) AND status = 'OPEN' AND valid_on >= :from "
+                        + "ORDER BY valid_on, pass_id",
+                new MapSqlParameterSource("ids", helperIds).addValue("from", from),
+                (rs, i) -> new GatePassRow(rs.getLong("pass_id"), rs.getString("public_id"), rs.getLong("helper_id"),
+                        rs.getString("unit_public_id"), rs.getString("unit_label"), rs.getString("items"),
+                        rs.getObject("valid_on", LocalDate.class), rs.getString("created_by_name")));
+    }
+
+    /** False when it is not an open pass of these units. */
+    public boolean cancelGatePass(NamedParameterJdbcTemplate db, String publicId, Collection<String> units) {
+        return !units.isEmpty() && db.update("UPDATE gate_passes SET status = 'CANCELLED' "
+                        + "WHERE public_id = :p AND unit_public_id IN (:units) AND status = 'OPEN'",
+                new MapSqlParameterSource("p", publicId).addValue("units", units)) == 1;
+    }
+
+    /** The helper left: the passes of that day are used up. */
+    public int useGatePasses(NamedParameterJdbcTemplate db, long helperId, LocalDate day, LocalDateTime at, String guard) {
+        return db.update("UPDATE gate_passes SET status = 'USED', used_at = :at, used_by_name = :g "
+                        + "WHERE helper_id = :h AND valid_on = :day AND status = 'OPEN'",
+                new MapSqlParameterSource("h", helperId).addValue("day", day).addValue("at", at).addValue("g", guard));
+    }
 
     // ----- settings -----
 
