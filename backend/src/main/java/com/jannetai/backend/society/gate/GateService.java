@@ -4,6 +4,7 @@ import com.jannetai.backend.society.SocietyAlerts;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.entity.HomeRight;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.gate.GateStore.EntryRow;
 import com.jannetai.backend.society.gate.GateStore.NewEntry;
@@ -25,6 +26,7 @@ import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -79,7 +81,7 @@ public class GateService {
         List<EntryRow> latest = store.entriesBetween(db, today[0], today[1], REGISTER_LIMIT);
         return new GateDeskResponse(
                 open.stream().filter(e -> e.status() == GateStatus.WAITING)
-                        .map(e -> toResponse(v, e, access.residentsOf(society, e.unitPublicId()).isEmpty()))
+                        .map(e -> toResponse(v, e, access.askedAtGate(society, e.unitPublicId()).isEmpty()))
                         .toList(),
                 open.stream().filter(e -> e.status() == GateStatus.INSIDE).map(e -> toResponse(v, e)).toList(),
                 open.stream().filter(e -> e.status() == GateStatus.PARCEL_AT_GATE).map(e -> toResponse(v, e)).toList(),
@@ -115,7 +117,7 @@ public class GateService {
                 unit.publicId(), unit.label(), GateStatus.WAITING, null, null, photoKey, society.userId(),
                 access.personName(society.userId()), null, now));
 
-        List<SocietyMembership> residents = access.residentsOf(society, unit.publicId());
+        List<SocietyMembership> residents = access.askedAtGate(society, unit.publicId());
         alerts.alertUsers(residents.stream().map(m -> m.getUser().getUserId()).distinct().toList(),
                 society.name() + ": visitor at the gate",
                 name + " (" + kindLabel(cleanKind) + (cleanCompany == null ? "" : ", " + cleanCompany)
@@ -150,9 +152,10 @@ public class GateService {
         CurrentSociety society = SocietyContext.require();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         EntryRow e = store.findEntry(db, entryPublicId).orElseThrow(GateService::notFound);
-        if (!access.myUnitIds(society).contains(e.unitPublicId())) {
+        if (!isMine(access.myHomes(society), e)) {
             throw notFound();
         }
+        access.requireMyFlat(society, e.unitPublicId(), HomeRight.ADMIT);
         GateRules.requireStatus(e.status(), EnumSet.of(GateStatus.WAITING), "answer");
         String name = access.personName(society.userId());
         LocalDateTime now = LocalDateTime.now();
@@ -226,7 +229,7 @@ public class GateService {
         CurrentSociety society = access.requireDesk();
         EntryRow e = store.findEntry(societyJdbc.current(), entryPublicId).orElseThrow(GateService::notFound);
         GateRules.requireStatus(e.status(), EnumSet.of(GateStatus.WAITING), "call the flat for");
-        return access.residentsOf(society, e.unitPublicId()).stream()
+        return access.askedAtGate(society, e.unitPublicId()).stream()
                 .map(m -> new FlatContact(m.getUser().getFullName(), m.getRole().name(), m.getUser().getMobileNumber()))
                 .toList();
     }
@@ -271,9 +274,9 @@ public class GateService {
     /** Visitors waiting at the gate for any of my flats (the app checks this every few seconds). */
     public List<GateEntryResponse> waitingForMe() {
         View v = view(SocietyContext.require());
-        return store.entriesForUnits(societyJdbc.current(), v.myUnits(), EnumSet.of(GateStatus.WAITING),
+        return store.entriesForUnits(societyJdbc.current(), v.homes().keySet(), EnumSet.of(GateStatus.WAITING),
                         v.now().minusDays(1), 50)
-                .stream().map(e -> toResponse(v, e)).toList();
+                .stream().filter(e -> isMine(v.homes(), e)).map(e -> toResponse(v, e)).toList();
     }
 
     /** Everyone who came to my flats in the last {@code days} days (1 to 30, default 7). */
@@ -284,8 +287,8 @@ public class GateService {
             throw new IllegalArgumentException("days must be 1 to 30");
         }
         View v = view(society);
-        return store.entriesForUnits(societyJdbc.current(), v.myUnits(), null, v.now().minusDays(span), 500)
-                .stream().map(e -> toResponse(v, e)).toList();
+        return store.entriesForUnits(societyJdbc.current(), v.homes().keySet(), null, v.now().minusDays(span), 500)
+                .stream().filter(e -> isMine(v.homes(), e)).map(e -> toResponse(v, e)).toList();
     }
 
     // ---- helpers ----
@@ -305,18 +308,26 @@ public class GateService {
 
     EntryRow visible(CurrentSociety society, NamedParameterJdbcTemplate db, String entryPublicId) {
         EntryRow e = store.findEntry(db, entryPublicId).orElseThrow(GateService::notFound);
-        if (!GateRules.isDesk(society.roles()) && !access.myUnitIds(society).contains(e.unitPublicId())) {
+        if (!GateRules.isDesk(society.roles()) && !isMine(access.myHomes(society), e)) {
             throw notFound();
         }
         return e;
     }
 
+    /** Came to a flat where I am at home, after I moved in. */
+    private static boolean isMine(Map<String, LocalDateTime> homes, EntryRow e) {
+        LocalDateTime since = e.unitPublicId() == null ? null : homes.get(e.unitPublicId());
+        return since != null && !e.createdAt().isBefore(since);
+    }
+
     /** What the viewer is allowed to see, worked out once per request. */
-    record View(CurrentSociety society, boolean desk, Set<String> myUnits, LocalDateTime now) {
+    record View(CurrentSociety society, boolean desk, Map<String, LocalDateTime> homes, Set<String> mayAdmit,
+                LocalDateTime now) {
     }
 
     View view(CurrentSociety society) {
-        return new View(society, GateRules.isDesk(society.roles()), access.myUnitIds(society), LocalDateTime.now());
+        return new View(society, GateRules.isDesk(society.roles()), access.myHomes(society),
+                access.myUnitIds(society, HomeRight.ADMIT), LocalDateTime.now());
     }
 
     GateEntryResponse toResponse(View v, EntryRow e) {
@@ -325,7 +336,7 @@ public class GateService {
 
     GateEntryResponse toResponse(View v, EntryRow e, boolean noResidentInApp) {
         boolean desk = v.desk();
-        boolean ofMyFlat = e.unitPublicId() != null && v.myUnits().contains(e.unitPublicId());
+        boolean ofMyFlat = isMine(v.homes(), e);
         long waiting = e.status() == GateStatus.WAITING
                 ? Math.max(0, Duration.between(e.createdAt(), v.now()).getSeconds()) : 0;
         return new GateEntryResponse(e.publicId(), GateRules.number(e.id()), e.kind(), e.visitorName(),
@@ -333,7 +344,8 @@ public class GateService {
                 e.unitPublicId(), e.unitLabel(), e.status().name(), e.approvedVia(), e.decidedByName(), e.guardName(),
                 desk || ofMyFlat ? e.guardNote() : null, media.url(e.photoKey()), e.createdAt(), e.enteredAt(),
                 e.exitedAt(), e.collectedAt(), waiting, noResidentInApp,
-                GateRules.actionsFor(e.status(), e.kind(), ofMyFlat, desk, waiting));
+                GateRules.actionsFor(e.status(), e.kind(),
+                        ofMyFlat && v.mayAdmit().contains(e.unitPublicId()), desk, waiting));
     }
 
     static String kindLabel(String kind) {

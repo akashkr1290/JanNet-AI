@@ -7,6 +7,7 @@ import com.jannetai.backend.config.AiServiceProperties;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
+import com.jannetai.backend.society.entity.HomeRight;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.gate.GateStore.EntryRow;
@@ -77,7 +78,7 @@ public class VehicleService {
     /** A resident adds a vehicle of their own flat. */
     public VehicleResponse add(String unitPublicId, String plate, String vehicleType, String note) {
         CurrentSociety society = SocietyContext.require();
-        SocietyMembership flat = access.requireMyFlat(society, unitPublicId);
+        SocietyMembership flat = access.requireMyFlat(society, unitPublicId, HomeRight.MANAGE_HELP);
         String clean = GateRules.cleanPlate(plate);
         if (clean == null) {
             throw new IllegalArgumentException("Enter the vehicle number, for example UP32AB1234");
@@ -104,7 +105,7 @@ public class VehicleService {
         NamedParameterJdbcTemplate db = societyJdbc.current();
         VehicleRow v = store.findVehicle(db, vehiclePublicId)
                 .filter(row -> society.hasRole(SocietyRole.SOCIETY_ADMIN)
-                        || access.myUnitIds(society).contains(row.unitPublicId()))
+                        || access.myUnitIds(society, HomeRight.MANAGE_HELP).contains(row.unitPublicId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found"));
         store.deleteVehicle(db, v.id());
     }

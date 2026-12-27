@@ -5,6 +5,7 @@ import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.SocietyJdbc;
 import com.jannetai.backend.society.audit.SocietyRateLimiter;
+import com.jannetai.backend.society.entity.HomeRight;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.gate.GateStore.NewEntry;
 import com.jannetai.backend.society.gate.GateStore.PassRow;
@@ -61,7 +62,7 @@ public class VisitorPassService {
     /** A resident pre-approves a guest for one of their own flats. */
     public PassResponse create(CreatePassRequest request) {
         CurrentSociety society = SocietyContext.require();
-        SocietyMembership flat = access.requireMyFlat(society, request.unitId());
+        SocietyMembership flat = access.requireMyFlat(society, request.unitId(), HomeRight.MAKE_CODES);
         NamedParameterJdbcTemplate db = societyJdbc.current();
         String guest = GateRules.cleanName(request.guestName(), "Guest name");
         String kind = GateRules.cleanKind(request.kind() == null ? "GUEST" : request.kind());

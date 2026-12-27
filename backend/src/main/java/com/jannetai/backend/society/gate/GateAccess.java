@@ -4,6 +4,8 @@ import com.jannetai.backend.entity.User;
 import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.society.SocietyContext;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.entity.HomeRight;
+import com.jannetai.backend.society.entity.HouseSide;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
@@ -12,11 +14,20 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-/** Who may do what at the gate, inside the current society. */
+/**
+ * Who may do what for a flat, inside the current society.
+ *
+ * <p>A flat can have two households: the owners and the tenant, each with
+ * their family. While the flat is rented out, only the tenant's household is
+ * "at home": the gate asks them, and the owners do not see their visitors.
+ */
 @Component
 public class GateAccess {
 
@@ -46,7 +57,7 @@ public class GateAccess {
         return society;
     }
 
-    /** My approved resident memberships (owner, tenant, family) in this society. */
+    /** My approved resident memberships (owner, co-owner, tenant, family) in this society. */
     public List<SocietyMembership> myFlats(CurrentSociety society) {
         return membershipRepository.findForUserInSociety(society.userId(), society.societyId(), MembershipStatus.APPROVED)
                 .stream()
@@ -60,6 +71,54 @@ public class GateAccess {
         return units;
     }
 
+    /** Units where I hold this right. */
+    public Set<String> myUnitIds(CurrentSociety society, HomeRight right) {
+        Set<String> units = new LinkedHashSet<>();
+        myFlats(society).stream().filter(m -> m.may(right)).forEach(m -> units.add(m.getUnitPublicId()));
+        return units;
+    }
+
+    /** Units where I am at home, and from when I may see their visitors. */
+    public Map<String, LocalDateTime> myHomes(CurrentSociety society) {
+        Map<String, LocalDateTime> homes = new HashMap<>();
+        for (SocietyMembership m : myFlats(society)) {
+            if (atHome(society, m)) {
+                LocalDateTime since = m.getHomeSince() == null ? LocalDateTime.MIN : m.getHomeSince();
+                homes.merge(m.getUnitPublicId(), since, (a, b) -> a.isBefore(b) ? a : b);
+            }
+        }
+        return homes;
+    }
+
+    /** False only for the owners' household of a flat that is rented out and has a tenant. */
+    public boolean atHome(CurrentSociety society, SocietyMembership m) {
+        return m.side() == HouseSide.TENANT || m.isLivesHere()
+                || allResidentsOf(society, m.getUnitPublicId()).stream()
+                        .noneMatch(r -> r.getRole() == SocietyRole.TENANT);
+    }
+
+    /** My flat, only when I hold this right there; HTTP 403 otherwise. */
+    public SocietyMembership requireMyFlat(CurrentSociety society, String unitPublicId, HomeRight right) {
+        SocietyMembership any = requireMyFlat(society, unitPublicId);
+        return any.may(right) ? any : myFlats(society).stream()
+                .filter(m -> unitPublicId.equals(m.getUnitPublicId()) && m.may(right)).findFirst()
+                .orElseThrow(GateAccess::notAllowed);
+    }
+
+    /** Same, and I must be at home there: nobody changes the daily help of the people who rent the flat. */
+    public SocietyMembership requireMyHome(CurrentSociety society, String unitPublicId, HomeRight right) {
+        SocietyMembership flat = requireMyFlat(society, unitPublicId, right);
+        if (!myHomes(society).containsKey(unitPublicId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The flat is rented out. The tenant decides this");
+        }
+        return flat;
+    }
+
+    static ResponseStatusException notAllowed() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "You are not allowed to do this for the flat. Ask the owner or the tenant to allow it.");
+    }
+
     /** My approved membership for this flat; HTTP 403 when it is not my flat. */
     public SocietyMembership requireMyFlat(CurrentSociety society, String unitPublicId) {
         if (unitPublicId == null || unitPublicId.isBlank()) {
@@ -71,8 +130,20 @@ public class GateAccess {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "This is not your approved flat"));
     }
 
-    /** Approved residents (owner, tenant, family) of one flat. */
+    /** The people at home in one flat who may answer the guard. */
+    public List<SocietyMembership> askedAtGate(CurrentSociety society, String unitPublicId) {
+        return residentsOf(society, unitPublicId).stream().filter(m -> m.may(HomeRight.ADMIT)).toList();
+    }
+
+    /** The people at home in one flat: without the owners' household while it is rented out. */
     public List<SocietyMembership> residentsOf(CurrentSociety society, String unitPublicId) {
+        List<SocietyMembership> all = allResidentsOf(society, unitPublicId);
+        boolean tenant = all.stream().anyMatch(m -> m.getRole() == SocietyRole.TENANT);
+        return tenant ? all.stream().filter(m -> m.side() == HouseSide.TENANT || m.isLivesHere()).toList() : all;
+    }
+
+    /** Every approved resident of one flat, both households. */
+    public List<SocietyMembership> allResidentsOf(CurrentSociety society, String unitPublicId) {
         if (unitPublicId == null) {
             return List.of();
         }
