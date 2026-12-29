@@ -21,7 +21,9 @@ class JanBackdrop extends StatelessWidget {
       decoration: BoxDecoration(color: JanColors.background),
       child: CustomPaint(
         painter: _BackdropPainter(skyline: skyline),
-        child: child,
+        // The tap effect of a row is drawn on the nearest Material. Without
+        // this one it would be drawn under the page colour, so never seen.
+        child: Material(type: MaterialType.transparency, child: child),
       ),
     );
   }
