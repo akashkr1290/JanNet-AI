@@ -417,3 +417,15 @@ approval of every post.
 - [x] Civic side "Coming soon" with a passcode, opened for everyone by an administrator in Setup.
   See docs/CIVIC_ACCESS.md. No migration.
 - [ ] Amenities booking (later).
+
+## Name and logo: the app is called MyNivjan (29 Dec 2026)
+
+- New name **MyNivjan** (nivas = home, jan = people) in every visible text: app, all seven languages,
+  website, Android label, OTP, e-mail, notifications, PDFs, assistant and API documentation.
+- New logo "Ribbon": two neighbours, blue and orange, whose joined arms make the N. Drawn in
+  `jan_logo.dart`; the same mark is in `web/icons`, the first page of the website and the Android icon.
+- Android 8 and later get a layered icon (`drawable-anydpi-v26`), so the phone cuts the shape itself.
+- Not changed, so that installed apps can update: package id, signing key, `~/.nagrikconnect`,
+  server and database names, web address, complaint numbers (`JN-...`).
+- The newest app is also at `.../public/app/MyNivjan.apk`; the old `NagrikConnect.apk` address works too.
+- No migration.

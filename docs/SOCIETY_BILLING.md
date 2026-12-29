@@ -1,7 +1,7 @@
 # JanNet Society: Accounting and Billing
 
 Maintenance bills, payments, expenses and the ledger of one society. The money never passes through
-NagrikConnect: residents pay the society's own UPI ID (or cash, cheque, bank transfer) and the Society
+MyNivjan: residents pay the society's own UPI ID (or cash, cheque, bank transfer) and the Society
 Admin confirms that it arrived.
 
 ## Flow

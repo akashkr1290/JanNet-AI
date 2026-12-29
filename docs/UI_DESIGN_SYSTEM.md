@@ -1,4 +1,4 @@
-# NagrikConnect: Flutter UI design system
+# MyNivjan: Flutter UI design system
 
 This describes the Flutter UI redesign (patch `jannet-ai-complete-ui-redesign.patch`).
 It restyles every existing screen to match the reference designs in `UI Photo.zip`.
@@ -70,7 +70,7 @@ colour is never the only signal.
   - Expanded is at 1024 px.
   - Content is capped at 1180 px and forms at 560 px.
 - **Home shells** (`JanShell`):
-  - Phones and tablets get the NagrikConnect top bar and a floating rounded bottom navigation.
+  - Phones and tablets get the MyNivjan top bar and a floating rounded bottom navigation.
   - At 1024 px and wider there is a navy side rail (logo, role, destinations, sign out), a slim top bar, and centred content.
 - **Auth screens**:
   - Phones get a single column form.
