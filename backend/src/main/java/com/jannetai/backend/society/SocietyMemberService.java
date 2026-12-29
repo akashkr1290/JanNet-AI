@@ -45,19 +45,22 @@ public class SocietyMemberService {
     private final AuditService auditService;
     private final SocietyProofService proofService;
     private final HouseholdMoves moves;
+    private final SocietyAlerts alerts;
 
     public SocietyMemberService(SocietyMembershipRepository membershipRepository,
                                 SocietyRepository societyRepository,
                                 UserRepository userRepository,
                                 AuditService auditService,
                                 SocietyProofService proofService,
-                                HouseholdMoves moves) {
+                                HouseholdMoves moves,
+                                SocietyAlerts alerts) {
         this.membershipRepository = membershipRepository;
         this.societyRepository = societyRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.proofService = proofService;
         this.moves = moves;
+        this.alerts = alerts;
     }
 
     @Transactional(readOnly = true)
@@ -115,8 +118,60 @@ public class SocietyMemberService {
         }
         proofService.discard(membership);
         audit(society, membership, "SOCIETY_MEMBER_REMOVED");
-        moves.moveOut(membership, actor(society));
+        boolean wasIn = membership.getStatus() == MembershipStatus.APPROVED;
+        List<SocietyMembership> gone = moves.moveOut(membership, actor(society));
+        if (wasIn) {
+            tell(gone, society.userId(), society.name() + ": access ended", "Your access as ");
+        }
         return MemberResponse.of(membership);
+    }
+
+    /**
+     * A co-owner, tenant or family member leaves the flat. With the last tenant
+     * their family leaves too. An owner asks the Society Admin.
+     */
+    @Transactional
+    public void leave(String membershipPublicId) {
+        CurrentSociety society = SocietyContext.require();
+        SocietyMembership me = inThisSociety(society, membershipPublicId);
+        if (!me.getUser().getUserId().equals(society.userId()) || me.getStatus() != MembershipStatus.APPROVED
+                || !me.getRole().isResident()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found");
+        }
+        if (me.getRole() == SocietyRole.OWNER) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ask the Society Admin to remove an owner");
+        }
+        audit(society, me, "SOCIETY_MEMBER_LEFT");
+        List<SocietyMembership> gone = moves.moveOut(me, actor(society));
+        tell(gone, society.userId(), society.name() + ": access ended", "Your access as ");
+        List<Long> managers = membershipRepository.findInSocietyForUnits(society.societyId(), MembershipStatus.APPROVED,
+                        List.of(me.getUnitPublicId())).stream()
+                .filter(m -> me.getRole() == SocietyRole.CO_OWNER ? m.getRole() == SocietyRole.OWNER
+                        : HouseholdRules.manages(List.of(m), me))
+                .map(m -> m.getUser().getUserId()).filter(id -> !id.equals(society.userId())).distinct().toList();
+        alerts.alertUsers(managers, society.name() + ": " + me.getUnitLabel(),
+                me.getUser().getFullName() + " (" + label(me.getRole()) + ") left " + me.getUnitLabel() + ".");
+    }
+
+    /** "Your access as tenant of A-101 has ended." to everyone except the one who did it. */
+    private void tell(List<SocietyMembership> people, Long except, String title, String start) {
+        for (SocietyMembership m : people) {
+            if (!m.getUser().getUserId().equals(except)) {
+                alerts.alertUser(m.getUser().getUserId(), title, start + label(m.getRole())
+                        + (m.getUnitLabel() == null ? "" : " of " + m.getUnitLabel()) + " has ended.");
+            }
+        }
+    }
+
+    /** "co-owner", "family member". */
+    static String label(SocietyRole role) {
+        return switch (role) {
+            case SOCIETY_ADMIN -> "Society Admin";
+            case MAINTENANCE -> "maintenance team";
+            case CO_OWNER -> "co-owner";
+            case FAMILY -> "family member";
+            default -> role.name().toLowerCase(java.util.Locale.ROOT);
+        };
     }
 
     /**
@@ -176,8 +231,13 @@ public class SocietyMemberService {
         membership.setDecidedBy(actor(society));
         membership.setDecidedAt(LocalDateTime.now());
         audit(society, membership, auditAction);
-        return MemberResponse.of(decision == MembershipStatus.APPROVED ? moves.moveIn(membership)
-                : membershipRepository.save(membership));
+        boolean approved = decision == MembershipStatus.APPROVED;
+        SocietyMembership saved = approved ? moves.moveIn(membership) : membershipRepository.save(membership);
+        String who = label(membership.getRole()) + (membership.getUnitLabel() == null ? "" : " of " + membership.getUnitLabel());
+        alerts.alertUser(membership.getUser().getUserId(), society.name() + (approved ? ": you are in" : ": request not approved"),
+                approved ? "You were approved as " + who + " in " + society.name() + ". Open MyNivjan to start."
+                        : "Your request to join " + society.name() + " as " + who + " was not approved.");
+        return MemberResponse.of(saved);
     }
 
     private boolean mayDecide(CurrentSociety society, SocietyMembership membership) {

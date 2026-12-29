@@ -53,13 +53,14 @@ class SocietyMemberServiceTest {
     @Mock private SocietyProofService proofService;
     @Mock private SocietyInvitationRepository invitationRepository;
     @Mock private SocietyJdbc societyJdbc;
+    @Mock private SocietyAlerts alerts;
 
     private SocietyMemberService service;
 
     @BeforeEach
     void setUp() {
         service = new SocietyMemberService(membershipRepository, societyRepository, userRepository, auditService,
-                proofService, new HouseholdMoves(membershipRepository, invitationRepository, societyJdbc));
+                proofService, new HouseholdMoves(membershipRepository, invitationRepository, societyJdbc), alerts);
         lenient().when(membershipRepository.saveAndFlush(any(SocietyMembership.class)))
                 .thenAnswer(i -> i.getArgument(0));
         lenient().when(userRepository.findById(ME)).thenReturn(Optional.of(user(ME)));
@@ -105,6 +106,8 @@ class SocietyMemberServiceTest {
         verify(proofService).discard(request);
         assertThat(result.status()).isEqualTo(MembershipStatus.APPROVED);
         assertThat(result.mobileLast4()).hasSize(4);
+        verify(alerts).alertUser(9L, "Demo Greens: you are in",
+                "You were approved as owner of A-101 in Demo Greens. Open MyNivjan to start.");
     }
 
     @Test
@@ -213,6 +216,31 @@ class SocietyMemberServiceTest {
                         request("o2", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.PENDING, 10L)));
 
         assertThat(service.list(null)).extracting(m -> m.membershipId()).containsExactly("t1");
+    }
+
+    @Test
+    void aTenantLeavesWithTheFamilyAndAnOwnerCannot() {
+        enterAs(SocietyRole.TENANT);
+        SocietyMembership tenant = request("t1", SOCIETY_ID, SocietyRole.TENANT, "u1", MembershipStatus.APPROVED, ME);
+        SocietyMembership wife = request("f1", SOCIETY_ID, SocietyRole.FAMILY, "u1", MembershipStatus.APPROVED, 8L);
+        wife.setFamilyOf(HouseSide.TENANT);
+        SocietyMembership owner = request("o1", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.APPROVED, 9L);
+        lenient().when(membershipRepository.findInSocietyForUnits(eq(SOCIETY_ID), eq(MembershipStatus.APPROVED), any()))
+                .thenReturn(List.of(owner, tenant, wife));
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("t1")).thenReturn(Optional.of(tenant));
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("f1")).thenReturn(Optional.of(wife));
+
+        assertThatThrownBy(() -> service.leave("f1")).as("only my own").isInstanceOf(ResponseStatusException.class);
+        service.leave("t1");
+
+        assertThat(tenant.getStatus()).isEqualTo(MembershipStatus.REMOVED);
+        assertThat(wife.getStatus()).isEqualTo(MembershipStatus.REMOVED);
+        verify(alerts).alertUser(8L, "Demo Greens: access ended", "Your access as family member of A-101 has ended.");
+        verify(alerts).alertUsers(List.of(9L), "Demo Greens: A-101", "Person 7 (tenant) left A-101.");
+
+        SocietyMembership mine = request("o2", SOCIETY_ID, SocietyRole.OWNER, "u1", MembershipStatus.APPROVED, ME);
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("o2")).thenReturn(Optional.of(mine));
+        assertThatThrownBy(() -> service.leave("o2")).hasMessageContaining("Society Admin");
     }
 
     @Test

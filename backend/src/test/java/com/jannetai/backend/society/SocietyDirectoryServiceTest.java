@@ -48,6 +48,7 @@ class SocietyDirectoryServiceTest {
     @Mock private NamedParameterJdbcTemplate societyDb;
     @Mock private AuditService auditService;
     @Mock private SocietyProofService proofService;
+    @Mock private SocietyAlerts alerts;
 
     private SocietyDirectoryService service;
 
@@ -57,7 +58,7 @@ class SocietyDirectoryServiceTest {
         properties.setProvisionerUsername("root");
         properties.setCredentialSecret("test-only-society-credential-secret-32-bytes-plus");
         service = new SocietyDirectoryService(societyRepository, membershipRepository, societyJdbc, properties,
-                auditService, proofService);
+                auditService, proofService, alerts);
     }
 
     private static Society society(SocietyStatus status) {
@@ -104,6 +105,8 @@ class SocietyDirectoryServiceTest {
         assertThat(saved.getValue().getUnitLabel()).isEqualTo("A-101");
         assertThat(response.status()).isEqualTo(MembershipStatus.PENDING);
         assertThat(response.unitLabel()).isEqualTo("A-101");
+        verify(alerts).alertRoles(eq(5L), eq(java.util.Set.of(SocietyRole.SOCIETY_ADMIN)), eq(7L), anyString(),
+                org.mockito.ArgumentMatchers.contains("wants to join as tenant of A-101"));
     }
 
     @Test

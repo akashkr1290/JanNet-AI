@@ -8,6 +8,7 @@ import com.jannetai.backend.society.dto.ProofResponse;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -66,6 +67,13 @@ public class SocietyMemberController {
     @ResponseStatus(HttpStatus.CREATED)
     public MemberResponse addStaff(@Valid @RequestBody AddStaffRequest request) {
         return memberService.addStaff(request);
+    }
+
+    @Operation(summary = "Co-owner, tenant or family member leaves the flat themselves")
+    @PostMapping("/{membershipId}/leave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void leave(@PathVariable String membershipId) {
+        memberService.leave(membershipId);
     }
 
     @PostMapping("/{membershipId}/remove")

@@ -12,6 +12,7 @@ import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.Society;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.household.HouseholdRules;
 import com.jannetai.backend.society.entity.SocietyStatus;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import com.jannetai.backend.society.repository.SocietyRepository;
@@ -51,19 +52,22 @@ public class SocietyDirectoryService {
     private final SocietyProperties properties;
     private final AuditService auditService;
     private final SocietyProofService proofService;
+    private final SocietyAlerts alerts;
 
     public SocietyDirectoryService(SocietyRepository societyRepository,
                                    SocietyMembershipRepository membershipRepository,
                                    SocietyJdbc societyJdbc,
                                    SocietyProperties properties,
                                    AuditService auditService,
-                                   SocietyProofService proofService) {
+                                   SocietyProofService proofService,
+                                   SocietyAlerts alerts) {
         this.societyRepository = societyRepository;
         this.membershipRepository = membershipRepository;
         this.societyJdbc = societyJdbc;
         this.properties = properties;
         this.auditService = auditService;
         this.proofService = proofService;
+        this.alerts = alerts;
     }
 
     /** ACTIVE societies matching a name, city or 6-digit PIN code (at least 2 characters). */
@@ -130,7 +134,22 @@ public class SocietyDirectoryService {
         auditService.record(user, "SOCIETY_JOIN_REQUESTED", "SOCIETY", society.getSocietyId(),
                 AuditJson.of("society_id", society.getPublicId(), "membership_id", membership.getPublicId(),
                         "role", request.role().name()));
+        tellDeciders(society, membership);
         return MembershipResponse.of(membership, society);
+    }
+
+    /** The Society Admin, and the people of the flat who may decide about this person. */
+    private void tellDeciders(Society society, SocietyMembership request) {
+        String title = society.getName() + ": somebody wants to join";
+        String message = request.getUser().getFullName() + " wants to join as " + SocietyMemberService.label(request.getRole())
+                + " of " + request.getUnitLabel() + ". Open MyNivjan to decide.";
+        Long asker = request.getUser().getUserId();
+        alerts.alertRoles(society.getSocietyId(), Set.of(SocietyRole.SOCIETY_ADMIN), asker, title, message);
+        List<Long> people = membershipRepository.findInSocietyForUnits(society.getSocietyId(), MembershipStatus.APPROVED,
+                        List.of(request.getUnitPublicId())).stream()
+                .filter(m -> HouseholdRules.manages(List.of(m), request))
+                .map(m -> m.getUser().getUserId()).filter(id -> !id.equals(asker)).distinct().toList();
+        alerts.alertUsers(people, title, message);
     }
 
     /** The person withdraws their own PENDING request. */

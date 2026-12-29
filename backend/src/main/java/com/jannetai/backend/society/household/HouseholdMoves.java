@@ -7,6 +7,7 @@ import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.Society;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.gate.GateRules;
 import com.jannetai.backend.society.repository.SocietyInvitationRepository;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -126,6 +127,11 @@ public class HouseholdMoves {
                     + "WHERE unit_public_id = :unit AND created_by_user_id IN (:people) AND status = 'ACTIVE'", p);
             db.update("UPDATE gate_passes SET status = 'CANCELLED' "
                     + "WHERE unit_public_id = :unit AND created_by_user_id IN (:people) AND status = 'OPEN'", p);
+            db.update("UPDATE expected_deliveries SET status = 'CANCELLED' "
+                    + "WHERE unit_public_id = :unit AND created_by_user_id IN (:people) AND status = 'OPEN'", p);
+            p.addValue("today", GateRules.indianDate(now));
+            db.update("UPDATE amenity_bookings SET status = 'CANCELLED' WHERE unit_public_id = :unit "
+                    + "AND created_by_user_id IN (:people) AND status = 'BOOKED' AND booked_on > :today", p);
             if (household) {
                 db.update("DELETE FROM resident_vehicles WHERE unit_public_id = :unit AND added_by_user_id IN (:people)", p);
                 List<Long> helpers = db.queryForList("SELECT helper_id FROM daily_helper_units "
