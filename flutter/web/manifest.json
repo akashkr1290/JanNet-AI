@@ -1,16 +1,16 @@
 {
-    "name": "NagrikConnect",
-    "short_name": "NagrikConnect",
+    "name": "MyNivjan",
+    "short_name": "MyNivjan",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#EAF1FF",
     "theme_color": "#0F4FD8",
-    "description": "NagrikConnect: report and track civic problems, and manage your housing society.",
+    "description": "MyNivjan: report and track civic problems, and manage your housing society.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
-            "src": "icons/nagrikconnect-logo.svg",
+            "src": "icons/mynivjan-logo.svg",
             "sizes": "any",
             "type": "image/svg+xml",
             "purpose": "any"
