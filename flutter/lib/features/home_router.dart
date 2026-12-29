@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_preferences.dart';
 import '../core/auth/session.dart';
 import 'admin/screens/admin_home_screen.dart';
+import 'civic_access/civic_access.dart';
 import 'complaints/screens/complaint_home_screen.dart';
 import 'complaints/screens/department_head_home_screen.dart';
 import 'complaints/screens/officer_home_screen.dart';
@@ -66,11 +67,14 @@ Future<Widget> resolveHomeScreen() async {
 /// device (Public, or the same society). With no choice yet, a person who
 /// belongs to a society sees the Public/Society picker; everyone else goes
 /// straight to Public. Any failure falls back to Public.
+/// While Public is closed for this person (CivicAccess) the picker takes its
+/// place; its Civic choice shows "Coming soon".
 Future<Widget> _citizenHome() async {
   final session = SocietySession.instance;
+  final open = await CivicAccess.instance.isOpen();
   try {
     final mode = await session.lastMode;
-    if (mode == SocietySession.modePublic) return const ComplaintHomeScreen();
+    if (open && mode == SocietySession.modePublic) return const ComplaintHomeScreen();
     if (mode == SocietySession.modeSociety) {
       try {
         if (await enterMySociety()) return const SocietyHomeScreen();
@@ -79,12 +83,13 @@ Future<Widget> _citizenHome() async {
       }
       return const ModePickerScreen();
     }
+    if (!open) return const ModePickerScreen();
     final mine = await SocietyApi.instance.mine();
     if (mine.isNotEmpty) return const ModePickerScreen();
   } catch (_) {
     // Society features off (503) or offline: Public still works.
   }
-  return const ComplaintHomeScreen();
+  return open ? const ComplaintHomeScreen() : const ModePickerScreen();
 }
 
 /// Gap-backlog Patches 46/47: apply the signed-in user's saved high-contrast

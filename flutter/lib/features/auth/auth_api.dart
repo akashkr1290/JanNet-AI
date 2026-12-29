@@ -1,5 +1,6 @@
 import '../../core/api/api_client.dart';
 import '../../core/auth/token_storage.dart';
+import '../civic_access/civic_access.dart';
 import '../complaints/complaint_draft_service.dart';
 import '../society/society_api.dart';
 
@@ -207,5 +208,6 @@ class AuthApi {
     await ComplaintDraftService.instance.clearUnlessSavedForLater();
     await _tokens.clear();
     await SocietySession.instance.forget();
+    await CivicAccess.instance.forget();
   }
 }

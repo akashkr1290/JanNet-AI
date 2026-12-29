@@ -5,6 +5,7 @@ import '../../../core/platform_status.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
+import '../../civic_access/civic_access_admin_tab.dart';
 import '../admin_api.dart';
 import '../models/admin_configuration.dart';
 import '../models/admin_user.dart';
@@ -20,14 +21,15 @@ import '../../../core/l10n/tr_text.dart';
 ///    pasted as GeoJSON exported from a GIS tool;
 ///  * Zones - schools / hospitals / high-traffic roads for priority weighting (audit GAP-033);
 ///  * Jurisdiction - complaints located outside the configured boundary (audit GAP-031);
-///  * Maintenance - maintenance mode and the announcement banner (audit GAP-037).
+///  * Maintenance - maintenance mode and the announcement banner (audit GAP-037);
+///  * Civic side - "Coming soon" and its passcode, or open for everyone.
 class AdminConfigurationScreen extends StatelessWidget {
   const AdminConfigurationScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -40,6 +42,7 @@ class AdminConfigurationScreen extends StatelessWidget {
               Tab(text: trs('Sensitive zones')),
               Tab(text: trs('Jurisdiction review')),
               Tab(text: trs('Maintenance')),
+              Tab(text: trs('Civic side')),
             ],
           ),
           Expanded(
@@ -49,6 +52,7 @@ class AdminConfigurationScreen extends StatelessWidget {
               _ZonesTab(),
               _JurisdictionTab(),
               _MaintenanceTab(),
+              const CivicAccessAdminTab(),
             ]),
           ),
         ],

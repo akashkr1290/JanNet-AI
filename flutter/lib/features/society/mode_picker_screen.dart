@@ -7,7 +7,7 @@ import '../../core/widgets/error_text.dart';
 import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
 import '../auth/auth_navigation.dart';
-import '../complaints/screens/complaint_home_screen.dart';
+import '../civic_access/civic_access.dart';
 import 'join_society_screen.dart';
 import 'society_api.dart';
 import 'society_home_screen.dart';
@@ -24,6 +24,8 @@ class ModePickerScreen extends StatefulWidget {
 
 class _ModePickerScreenState extends State<ModePickerScreen> {
   late Future<List<SocietyMembership>> _future;
+  bool _civicOpen = false;
+  bool _openingCivic = false;
   String? _entering;
   String? _error;
 
@@ -31,14 +33,17 @@ class _ModePickerScreenState extends State<ModePickerScreen> {
   void initState() {
     super.initState();
     _future = SocietyApi.instance.mine();
+    CivicAccess.instance.isOpen().then((open) {
+      if (mounted) setState(() => _civicOpen = open);
+    });
   }
 
   void _reload() => setState(() => _future = SocietyApi.instance.mine());
 
   Future<void> _public() async {
-    await SocietySession.instance.rememberPublic();
-    if (!mounted) return;
-    openAsOnlyPage(Navigator.of(context), const ComplaintHomeScreen());
+    setState(() => _openingCivic = true);
+    await openCivic(Navigator.of(context));
+    if (mounted) setState(() => _openingCivic = false);
   }
 
   Future<void> _society(EnterableSociety society) async {
@@ -123,12 +128,15 @@ class _ModePickerScreenState extends State<ModePickerScreen> {
                 icon: Icons.account_balance_rounded,
                 color: JanColors.primary,
                 title: 'Civic',
-                subtitle: 'Report road, water, garbage and other civic issues to the government.',
-                onTap: _entering == null ? _public : null,
+                subtitle: _civicOpen
+                    ? 'Report road, water, garbage and other civic issues to the government.'
+                    : 'Coming soon',
+                onTap: _entering == null && !_openingCivic ? _public : null,
+                busy: _openingCivic,
               ),
               const JanSectionHeader(title: 'My society'),
               if (snapshot.hasError)
-                ErrorText(trs('Could not load your societies. You can still use Civic.')),
+                ErrorText(trs('Could not load your societies. Check the internet and try again.')),
               for (final s in societies)
                 _choice(
                   icon: Icons.apartment_rounded,

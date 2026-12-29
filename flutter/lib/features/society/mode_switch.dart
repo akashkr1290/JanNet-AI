@@ -3,7 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../../core/api/api_exception.dart';
 import '../../core/l10n/tr_text.dart';
 import '../auth/auth_navigation.dart';
-import '../complaints/screens/complaint_home_screen.dart';
+import '../civic_access/civic_access.dart';
 import 'mode_picker_screen.dart';
 import 'society_api.dart';
 import 'society_home_screen.dart';
@@ -19,7 +19,8 @@ enum HomeMode {
 
 /// Civic / Society switch at the top of both homes. Society opens the society
 /// used last (or the only one); with several, or none yet, it opens the list
-/// where one can be chosen or joined, and Back returns here.
+/// where one can be chosen or joined, and Back returns here. Civic shows
+/// "Coming soon" while it is closed (civic_access).
 class HomeModeSwitch extends StatefulWidget {
   final HomeMode current;
   const HomeModeSwitch({super.key, required this.current});
@@ -38,8 +39,7 @@ class _HomeModeSwitchState extends State<HomeModeSwitch> {
     setState(() => _busy = true);
     try {
       if (mode == HomeMode.civic) {
-        await SocietySession.instance.rememberPublic();
-        if (navigator.mounted) openAsOnlyPage(navigator, const ComplaintHomeScreen());
+        await openCivic(navigator);
         return;
       }
       final entered = await enterMySociety();
