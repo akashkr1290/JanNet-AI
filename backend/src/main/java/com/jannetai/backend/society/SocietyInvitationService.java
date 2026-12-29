@@ -179,7 +179,7 @@ public class SocietyInvitationService {
     private InvitationResponse created(SocietyInvitation invitation, String code, String sentence) {
         String link = webBaseUrl + "/#/join/" + code;
         String mobile = invitation.getMobileNumber();
-        return InvitationResponse.created(invitation, code, link, sentence + " on NagrikConnect. Open " + link
+        return InvitationResponse.created(invitation, code, link, sentence + " on MyNivjan. Open " + link
                 + " and use your mobile number ending " + mobile.substring(mobile.length() - 4)
                 + ". The link works once, for " + VALID_HOURS + " hours.");
     }

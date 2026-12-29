@@ -121,7 +121,7 @@ public class GateService {
         alerts.alertUsers(residents.stream().map(m -> m.getUser().getUserId()).distinct().toList(),
                 society.name() + ": visitor at the gate",
                 name + " (" + kindLabel(cleanKind) + (cleanCompany == null ? "" : ", " + cleanCompany)
-                        + ") is at the gate for " + unit.label() + ". Open NagrikConnect to let them in or not.");
+                        + ") is at the gate for " + unit.label() + ". Open MyNivjan to let them in or not.");
         EntryRow saved = store.findEntry(db, publicId).orElseThrow();
         return toResponse(view(society), saved, residents.isEmpty());
     }

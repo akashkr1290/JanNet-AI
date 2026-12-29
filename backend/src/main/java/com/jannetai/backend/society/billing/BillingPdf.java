@@ -43,8 +43,8 @@ public class BillingPdf {
             row(table, "Paid on", BillingRules.day(b.paidOn()), BODY);
             row(table, "Paid by", method(b.method()) + (b.reference() == null ? "" : ", " + printable(b.reference(), "(note in the app)")), BODY);
             doc.add(table);
-            doc.add(new Paragraph("Confirmed by the Society Admin in NagrikConnect. The money went straight to the "
-                    + "society; NagrikConnect did not receive it.", MUTED));
+            doc.add(new Paragraph("Confirmed by the Society Admin in MyNivjan. The money went straight to the "
+                    + "society; MyNivjan did not receive it.", MUTED));
         });
     }
 
@@ -65,7 +65,7 @@ public class BillingPdf {
             row(table, "Left this month", BillingRules.rupees(l.left()), BOLD);
             doc.add(table);
             doc.add(new Paragraph("Bills of this month: " + l.billsPaid() + " of " + l.billsSent() + " paid.", BODY));
-            doc.add(new Paragraph("Entered by the Society Admin in NagrikConnect. It does not show which unit has not "
+            doc.add(new Paragraph("Entered by the Society Admin in MyNivjan. It does not show which unit has not "
                     + "paid.", MUTED));
         });
     }

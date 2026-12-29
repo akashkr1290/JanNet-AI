@@ -131,7 +131,7 @@ public class SocietyMemberService {
         }
         User person = userRepository.findByMobileNumber(request.mobileNumber())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "No NagrikConnect account uses this mobile number. Ask the person to register in the app first."));
+                        "No MyNivjan account uses this mobile number. Ask the person to register in the app first."));
         List<SocietyMembership> existing = membershipRepository.findForUserInSociety(person.getUserId(),
                 society.societyId(), MembershipStatus.APPROVED);
         for (SocietyMembership m : existing) {
