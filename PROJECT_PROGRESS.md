@@ -414,4 +414,6 @@ approval of every post.
   See docs/APP_UPDATE.md.
 - [x] "Who lives here?": the owner or the tenant runs the flat; the owner of a rented flat sees the
   activity without changing it (visitors, daily help, vehicles).
+- [x] Civic side "Coming soon" with a passcode, opened for everyone by an administrator in Setup.
+  See docs/CIVIC_ACCESS.md. No migration.
 - [ ] Amenities booking (later).

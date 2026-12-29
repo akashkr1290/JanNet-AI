@@ -8550,6 +8550,130 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Civic side: may I open it",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/me/civic-access",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me",
+                "civic-access"
+              ]
+            },
+            "description": "Any signed-in person."
+          },
+          "response": []
+        },
+        {
+          "name": "Civic side: enter the passcode",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/me/civic-access",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me",
+                "civic-access"
+              ]
+            },
+            "description": "400 for a wrong passcode, 429 after 5 wrong tries.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"passcode\": \"{{civicPasscode}}\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Civic side: admin view",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/civic-access",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "civic-access"
+              ]
+            },
+            "description": "Admin, Super Admin.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Civic side: set passcode or open for everyone",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/civic-access",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "civic-access"
+              ]
+            },
+            "description": "An empty newPasscode keeps the old one.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"openForEveryone\": false,\n  \"newPasscode\": \"{{civicPasscode}}\"\n}"
+            }
+          },
+          "response": []
         }
       ]
     },
