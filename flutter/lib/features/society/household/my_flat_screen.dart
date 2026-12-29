@@ -8,7 +8,11 @@ import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../billing/billing_api.dart';
 import '../gate/my_vehicles_screen.dart';
+import '../living/living_widgets.dart';
+import '../living/moves_screen.dart';
+import '../mode_picker_screen.dart';
 import '../society_api.dart';
+import '../society_home_screen.dart';
 import 'add_person_screen.dart';
 import 'flat_activity_screen.dart';
 import 'household_api.dart';
@@ -122,6 +126,37 @@ class _MyFlatScreenState extends State<MyFlatScreen> {
     await _run(() => HouseholdApi.instance.setRentedOut(home.unitId, tenant), 'Saved');
   }
 
+  Future<void> _leave(Home home) async {
+    final me = home.people.where((p) => p.me).firstOrNull;
+    if (me == null) return;
+    final alone = home.role == SocietyRole.tenant && home.people.where((p) => p.role == SocietyRole.tenant).length == 1;
+    final yes = await confirmAction(context,
+        title: trs('Leave {0}?').replaceAll('{0}', home.unitLabel),
+        message: alone
+            ? 'Your access ends now, and that of your family too. Your entry codes, vehicles and daily help of this flat are removed.'
+            : 'Your access to this flat ends now and your entry codes stop working.',
+        action: 'Leave');
+    if (!yes || !mounted) return;
+    final navigator = Navigator.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await HouseholdApi.instance.leave(me.membershipId);
+      // My roles changed: enter again, or choose when this was the only flat.
+      final still = (await SocietyApi.instance.mine())
+          .any((m) => m.societyId == SocietySession.instance.societyId && m.isApproved);
+      if (still) await SocietyApi.instance.enter(SocietySession.instance.societyId!);
+      navigator.pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => still ? const SocietyHomeScreen() : const ModePickerScreen()), (_) => false);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Widget _whoLivesHere(Home home) => JanCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -159,7 +194,7 @@ class _MyFlatScreenState extends State<MyFlatScreen> {
         if (home.tenantSide) ...[
           JanBanner(
               message: home.rentedOut
-                  ? 'You decide about visitors, daily help and vehicles. The owner can see who came and left, the daily help and the vehicles, but cannot change anything.'
+                  ? 'You decide about visitors, daily help and vehicles. The owner can see who came and left, the daily help, the vehicles and repairs in the flat, but cannot change anything.'
                   : 'The owner lives in this flat and decides about visitors, daily help and vehicles.'),
         ],
         JanSectionHeader(title: several ? 'People' : home.unitLabel),
@@ -210,6 +245,26 @@ class _MyFlatScreenState extends State<MyFlatScreen> {
                 .replaceAll('{0}', dayLabel(home.stayUntil))),
           ),
         ],
+        if (home.role != SocietyRole.family) ...[
+          const JanSectionHeader(title: 'Moving in or out'),
+          LivingRow(
+            icon: Icons.local_shipping_outlined,
+            title: 'Ask for a day',
+            lines: const ['The Society Admin approves it and the guard lets the vehicle in.'],
+            onTap: () => _open(const MovesScreen()),
+            trailing: Icon(Icons.chevron_right_rounded, color: JanColors.muted),
+          ),
+        ],
+        if (home.role != SocietyRole.owner)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: JanColors.error),
+              onPressed: _busy ? null : () => _leave(home),
+              icon: const Icon(Icons.logout_rounded),
+              label: const Text('Leave this flat'),
+            ),
+          ),
       ];
 
   @override

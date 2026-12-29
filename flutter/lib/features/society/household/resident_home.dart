@@ -15,6 +15,9 @@ import '../gate/my_vehicles_screen.dart';
 import '../gate/pre_approve_screen.dart';
 import '../gate/resident_visitors_screen.dart';
 import '../gate/sos_screen.dart';
+import '../living/amenities_screen.dart';
+import '../living/contacts_screen.dart';
+import '../living/expected_delivery_screen.dart';
 import '../society_api.dart';
 import '../workforce/gate_pass_sheet.dart';
 import '../workforce/my_daily_help_screen.dart';
@@ -138,6 +141,8 @@ class _ResidentHomeState extends State<ResidentHome> {
       _Actions([
         if (atHome && may((r) => r.makeCodes))
           (Icons.vpn_key_outlined, 'Let in a guest', () => _open(const PreApproveScreen())),
+        if (atHome && may((r) => r.makeCodes))
+          (Icons.inventory_2_outlined, 'Expected delivery', () => _open(const ExpectedDeliveryScreen())),
         if (atHome) (Icons.cleaning_services_outlined, 'Daily help', () => _open(const MyDailyHelpScreen())),
         (Icons.handyman_outlined, 'Helpdesk', () => widget.onOpenTab('Helpdesk')),
         (Icons.currency_rupee_rounded, mayPay ? 'Pay bill' : 'See bills', () => _open(const MyBillsScreen())),
@@ -147,6 +152,8 @@ class _ResidentHomeState extends State<ResidentHome> {
           (Icons.visibility_outlined, 'Flat activity', () => _open(FlatActivityScreen(home: watched.first))),
         if (atHome && may((r) => r.manageHelp))
           (Icons.shopping_bag_outlined, 'Gate pass', () => _gatePass(helpers)),
+        if (atHome) (Icons.event_available_outlined, 'Amenities', () => _open(const AmenitiesScreen())),
+        (Icons.phone_outlined, 'Contacts', () => _open(const ContactsScreen())),
         (Icons.menu_book_outlined, 'Ledger', () => _open(const LedgerScreen())),
       ]),
       const SizedBox(height: JanSpace.sm),

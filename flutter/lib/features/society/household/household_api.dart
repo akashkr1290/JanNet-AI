@@ -147,6 +147,10 @@ class Home {
       );
 }
 
+/// My flats where my household decides and I hold this right.
+Future<List<Home>> homesWhere(bool Function(HomeRights r) right) async =>
+    (await HouseholdApi.instance.mine()).where((h) => h.atHome && right(h.rights)).toList();
+
 /// What happened in a rented flat, for its owner to look at.
 class FlatActivity {
   /// Without photo and phone number.
@@ -223,6 +227,10 @@ class HouseholdApi {
         }));
     return StaffInvitation.fromJson(json as Map<String, dynamic>);
   }
+
+  /// Co-owner, tenant or family member leaves the flat.
+  Future<void> leave(String membershipId) =>
+      _society.inSociety((t) => _api.post('/society/members/$membershipId/leave', bearer: t));
 
   Future<void> cancelInvitation(String invitationId) =>
       _society.inSociety((t) => _api.post('$_base/invitations/$invitationId/cancel', bearer: t));

@@ -351,6 +351,10 @@ class HelpdeskApi {
   Future<List<ComplaintSummary>> mine(String group) async =>
       _summaries(await _society.inSociety((t) => _api.get('$_base/complaints/mine', query: {'group': group}, bearer: t)));
 
+  /// Owner or co-owner: repairs inside their flat, also those the tenant filed.
+  Future<List<ComplaintSummary>> ofFlat(String unitId) async => _summaries(
+      await _society.inSociety((t) => _api.get('$_base/complaints/of-flat', query: {'unitId': unitId}, bearer: t)));
+
   Future<ComplaintDetail> detail(String id) async =>
       _detail(await _society.inSociety((t) => _api.get('$_base/complaints/$id', bearer: t)));
 

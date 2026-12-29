@@ -8,6 +8,9 @@ import '../billing/billing_api.dart';
 import '../gate/gate_api.dart';
 import '../gate/gate_widgets.dart';
 import '../gate/resident_visitors_screen.dart';
+import '../helpdesk/complaint_detail_screen.dart';
+import '../helpdesk/helpdesk_api.dart';
+import '../helpdesk/helpdesk_widgets.dart';
 import '../workforce/workforce_api.dart';
 import 'household_api.dart';
 import 'household_widgets.dart';
@@ -49,6 +52,41 @@ class _VisitorsTabState extends State<VisitorsTab> {
                     : 'The owner lives in this flat and decides about visitors.'),
           );
         },
+      );
+}
+
+/// Repairs inside a rented flat, for its owner to look at.
+class FlatRepairs extends StatefulWidget {
+  final String unitId;
+  final Future<List<ComplaintSummary>> Function(String unitId)? load;
+  const FlatRepairs({super.key, required this.unitId, this.load});
+
+  @override
+  State<FlatRepairs> createState() => _FlatRepairsState();
+}
+
+class _FlatRepairsState extends State<FlatRepairs> {
+  late final Future<List<ComplaintSummary>> _future = (widget.load ?? HelpdeskApi.instance.ofFlat)(widget.unitId);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<ComplaintSummary>>(
+        future: _future,
+        builder: (context, snapshot) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const JanSectionHeader(title: 'Repairs in the flat'),
+            if (snapshot.hasError)
+              Text('Could not load the repairs.', style: TextStyle(color: JanColors.muted))
+            else if (snapshot.data?.isEmpty ?? false)
+              Text('No repairs in the last 12 months.', style: TextStyle(color: JanColors.muted)),
+            for (final c in snapshot.data ?? const <ComplaintSummary>[])
+              ComplaintCard(
+                complaint: c,
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => ComplaintDetailScreen(complaintId: c.complaintId))),
+              ),
+          ],
+        ),
       );
 }
 
@@ -116,6 +154,7 @@ class _FlatActivityScreenState extends State<FlatActivityScreen> {
       );
 
   List<Widget> _sections(FlatActivity a) => [
+        if (widget.load == null) FlatRepairs(unitId: widget.home.unitId),
         const JanSectionHeader(title: 'Visitors'),
         if (a.visitors.isEmpty) Text('Nobody came in these days.', style: TextStyle(color: JanColors.muted)),
         for (final e in a.visitors) Padding(padding: const EdgeInsets.only(bottom: JanSpace.xs), child: _visitor(e)),

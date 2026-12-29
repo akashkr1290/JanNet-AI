@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Text;
 
 import '../../core/l10n/tr_text.dart';
@@ -6,6 +8,8 @@ import '../../core/widgets/jan_shell.dart';
 import '../../core/widgets/jan_states.dart';
 import '../../core/widgets/jan_surfaces.dart';
 import '../auth/auth_navigation.dart';
+import '../notifications/screens/notifications_screen.dart';
+import '../notifications/unread_messages.dart';
 import '../settings/screens/personal_settings_screen.dart';
 import 'audit/society_audit_screen.dart';
 import 'billing/billing_screen.dart';
@@ -23,6 +27,9 @@ import 'helpdesk/worker_jobs_screen.dart';
 import 'household/flat_activity_screen.dart';
 import 'household/my_flat_screen.dart';
 import 'household/resident_home.dart';
+import 'living/amenities_screen.dart';
+import 'living/contacts_screen.dart';
+import 'living/moves_screen.dart';
 import 'mode_picker_screen.dart';
 import 'mode_switch.dart';
 import 'society_api.dart';
@@ -51,6 +58,20 @@ class SocietyHomeScreen extends StatefulWidget {
 
 class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
   int _tab = 0;
+  Timer? _messages;
+
+  @override
+  void initState() {
+    super.initState();
+    UnreadMessages.instance.check();
+    _messages = Timer.periodic(const Duration(minutes: 1), (_) => UnreadMessages.instance.check());
+  }
+
+  @override
+  void dispose() {
+    _messages?.cancel();
+    super.dispose();
+  }
 
   SocietySession get _session => SocietySession.instance;
 
@@ -194,6 +215,12 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
       onLogout: _logout,
       actions: [
         JanShellAction(
+          icon: Icons.notifications_none_rounded,
+          tooltip: 'Notifications',
+          dot: UnreadMessages.instance.any,
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+        ),
+        JanShellAction(
           icon: Icons.sos_rounded,
           tooltip: trs('SOS'),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SosScreen())),
@@ -280,6 +307,18 @@ class _SocietyOverview extends StatelessWidget {
             title: 'Accounting and Billing',
             subtitle: 'Monthly bills, payments, expenses and the ledger.',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BillingScreen())),
+          ),
+          _Step(
+            icon: Icons.event_available_outlined,
+            title: 'Amenities',
+            subtitle: 'Hall, gym, court: what can be booked, and all bookings.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AmenitiesScreen())),
+          ),
+          _Step(
+            icon: Icons.local_shipping_outlined,
+            title: 'Moving in or out',
+            subtitle: 'Approve the day and the vehicle. The guard sees it on that day.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MovesScreen())),
           ),
           _Step(
             icon: Icons.history_rounded,
@@ -386,6 +425,20 @@ class _SocietyOverview extends StatelessWidget {
                 : onOpenTab('Visitors'),
           ),
         ],
+        const JanSectionHeader(title: 'Contacts'),
+        _Step(
+          icon: Icons.phone_outlined,
+          title: 'Contacts',
+          subtitle: 'Gate, office, plumber and emergency numbers.',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactsScreen())),
+        ),
+        if (resident && !session.isAdmin)
+          _Step(
+            icon: Icons.event_available_outlined,
+            title: 'Amenities',
+            subtitle: 'Book the hall, gym or court.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AmenitiesScreen())),
+          ),
         if (!session.isAdmin) ...[
           const JanSectionHeader(title: 'Community'),
           _Step(
