@@ -50,6 +50,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           lfs: true
+          fetch-depth: 0 # the tags before this one, see "Reuse the ai-service image"
 
       # Section 6: the Oracle Cloud Always Free server is an Ampere A1 (arm64)
       # machine, while the AWS pilot is x86_64. QEMU lets this x86 runner
@@ -89,7 +90,27 @@ jobs:
           cache-from: type=gha,scope=backend-image
           cache-to: type=gha,mode=max,scope=backend-image
 
+      # The ai-service image is by far the largest. When nothing in it changed
+      # since the release before, that image gets the new tag too: no build
+      # here, and the server already has every layer of it.
+      - name: Reuse the ai-service image when nothing in it changed
+        id: ai
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          image="$REGISTRY/$AI_SERVICE_IMAGE"
+          previous=$(git tag --merged HEAD --sort=-v:refname --list 'v*.*.*' | grep -vxF "$TAG" | head -n 1 || true)
+          if [ -n "$previous" ] \
+            && git diff --quiet "$previous" HEAD -- ai-service docker/Dockerfile.ai-service .dockerignore \
+            && docker buildx imagetools create --tag "$image:$TAG" --tag "$image:latest" "$image:$previous"; then
+            echo "Nothing changed since $previous: its image is used again"
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "reused=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build & push ai-service image
+        if: steps.ai.outputs.reused != 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
