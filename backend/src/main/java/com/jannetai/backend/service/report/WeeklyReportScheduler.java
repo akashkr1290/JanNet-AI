@@ -56,7 +56,7 @@ public class WeeklyReportScheduler {
                         ReportPeriods.Type.WEEKLY, null, null, head.getDepartment().getDepartmentId());
                 byte[] pdf = reportPdfService.periodPdf(report);
                 emailGatewayClient.sendWithAttachment(head.getEmail(),
-                        "NagrikConnect - Weekly Department Report (" + report.periodStart() + " to " + report.periodEnd() + ")",
+                        "MyNivjan - Weekly Department Report (" + report.periodStart() + " to " + report.periodEnd() + ")",
                         report.insufficientData()
                                 ? "Attached is your department's report for the prior 7 days. Too few complaints were "
                                         + "received in this period for representative figures (labelled INSUFFICIENT DATA)."
