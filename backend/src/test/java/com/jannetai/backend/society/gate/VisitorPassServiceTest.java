@@ -106,7 +106,7 @@ class VisitorPassServiceTest {
 
         java.time.LocalDate day = java.time.LocalDate.now(GateRules.ZONE).plusDays(2);
         PassResponse r = service.create(new CreatePassRequest(UNIT, " Meera ", null, 2, null,
-                day.atTime(18, 0), 3));
+                day.atTime(18, 0), 3, null));
 
         ArgumentCaptor<PassRow> saved = ArgumentCaptor.forClass(PassRow.class);
         verify(store).insertPass(eq(db), saved.capture());
@@ -123,7 +123,7 @@ class VisitorPassServiceTest {
     void onlyForMyOwnFlat() {
         enterAs(RESIDENT, SocietyRole.OWNER);
         assertThatThrownBy(() -> service.create(new CreatePassRequest("99999999-9999-9999-9999-999999999999", "Meera",
-                null, 1, null, null, 3)))
+                null, 1, null, null, 3, null)))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(e -> ((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
@@ -131,10 +131,10 @@ class VisitorPassServiceTest {
     @Test
     void windowIsOneToSeventyTwoHours() {
         enterAs(RESIDENT, SocietyRole.OWNER);
-        assertThatThrownBy(() -> service.create(new CreatePassRequest(UNIT, "Meera", null, 1, null, null, 73)))
+        assertThatThrownBy(() -> service.create(new CreatePassRequest(UNIT, "Meera", null, 1, null, null, 73, null)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.create(new CreatePassRequest(UNIT, "Meera", null, 1, null,
-                LocalDateTime.now().plusDays(45), 3)))
+                LocalDateTime.now().plusDays(45), 3, null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -142,7 +142,7 @@ class VisitorPassServiceTest {
     void tooManyWaitingCodes() {
         enterAs(RESIDENT, SocietyRole.OWNER);
         when(store.countActivePassesBy(db, RESIDENT)).thenReturn(VisitorPassService.MAX_ACTIVE_PER_PERSON);
-        assertThatThrownBy(() -> service.create(new CreatePassRequest(UNIT, "Meera", null, 1, null, null, 3)))
+        assertThatThrownBy(() -> service.create(new CreatePassRequest(UNIT, "Meera", null, 1, null, null, 3, null)))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(e -> ((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
@@ -164,6 +164,30 @@ class VisitorPassServiceTest {
         assertThat(entry.getValue().vehiclePlate()).isEqualTo("DL3CAB1234");
         assertThat(entry.getValue().guestCount()).isEqualTo(2);
         verify(alerts).alertUser(eq(RESIDENT), eq("Demo Greens: guest arrived"), eq("Meera came in with your code for A-101."));
+    }
+
+    @Test
+    void aRegularCodeStaysUsableUntilItsLastDay() {
+        enterAs(RESIDENT, SocietyRole.OWNER);
+        LocalDateTime now = LocalDateTime.now();
+        PassRow regular = new PassRow(9L, PASS, "482913", UNIT, "A-101", RESIDENT, "Asha Kumari", "Maths tutor", "SERVICE",
+                1, null, now, now.plusDays(30), "ACTIVE", null, now, true);
+        when(store.findPass(eq(db), anyString())).thenReturn(Optional.of(regular));
+        PassResponse made = service.create(new CreatePassRequest(UNIT, "Maths tutor", "SERVICE", 1, null, null, null, 30));
+        ArgumentCaptor<PassRow> saved = ArgumentCaptor.forClass(PassRow.class);
+        verify(store).insertPass(eq(db), saved.capture());
+        assertThat(saved.getValue().regular()).isTrue();
+        assertThat(saved.getValue().validUntil()).isEqualTo(saved.getValue().validFrom().plusDays(30));
+        assertThat(made.shareText()).contains("works every time");
+        assertThatThrownBy(() -> service.create(new CreatePassRequest(UNIT, "Tutor", null, 1, null, null, null, 91)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        SocietyContext.clear();
+        enterAs(GUARD, SocietyRole.GUARD);
+        when(store.activePassesWithCode(db, "482913")).thenReturn(List.of(regular));
+        when(store.updateActivePass(eq(db), eq(9L), anyString(), any())).thenReturn(true);
+        service.use("482913", null);
+        verify(store).updateActivePass(eq(db), eq(9L), eq("used_at = :now"), any());
     }
 
     @Test

@@ -7,6 +7,7 @@ import com.jannetai.backend.society.SocietyJdbc;
 import com.jannetai.backend.society.entity.HomeRight;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.gate.GateStore.EntryRow;
+import com.jannetai.backend.society.gate.GateStore.ExpectedRow;
 import com.jannetai.backend.society.gate.GateStore.NewEntry;
 import com.jannetai.backend.society.gate.GateStore.UnitRef;
 import com.jannetai.backend.society.gate.dto.FlatContact;
@@ -117,6 +118,9 @@ public class GateService {
                 unit.publicId(), unit.label(), GateStatus.WAITING, null, null, photoKey, society.userId(),
                 access.personName(society.userId()), null, now));
 
+        if ("DELIVERY".equals(cleanKind) && answeredBefore(society, db, publicId, name, cleanCompany, unit, now)) {
+            return toResponse(view(society), store.findEntry(db, publicId).orElseThrow());
+        }
         List<SocietyMembership> residents = access.askedAtGate(society, unit.publicId());
         alerts.alertUsers(residents.stream().map(m -> m.getUser().getUserId()).distinct().toList(),
                 society.name() + ": visitor at the gate",
@@ -124,6 +128,34 @@ public class GateService {
                         + ") is at the gate for " + unit.label() + ". Open MyNivjan to let them in or not.");
         EntryRow saved = store.findEntry(db, publicId).orElseThrow();
         return toResponse(view(society), saved, residents.isEmpty());
+    }
+
+    /**
+     * The flat said before that this company comes today: let in or left at the
+     * gate at once, without asking. Each answer is for one delivery.
+     */
+    private boolean answeredBefore(CurrentSociety society, NamedParameterJdbcTemplate db, String entryPublicId,
+                                   String visitor, String company, UnitRef unit, LocalDateTime now) {
+        LocalDate today = GateRules.indianDate(now);
+        for (ExpectedRow e : store.openExpected(db, List.of(unit.publicId()), today)) {
+            if (!e.expectedOn().isEqual(today) || !ExpectedDeliveryService.sameCompany(e.company(), company)
+                    || !store.useExpected(db, e.id(), now)) {
+                continue;
+            }
+            boolean letIn = "LET_IN".equals(e.decision());
+            EntryRow entry = store.findEntry(db, entryPublicId).orElseThrow();
+            store.updateEntry(db, entry.id(), EnumSet.of(GateStatus.WAITING),
+                    (letIn ? "status = 'INSIDE', approved_via = 'RESIDENT', entered_at = :now, " : "status = 'PARCEL_AT_GATE', ")
+                            + "decided_by_user_id = :by, decided_by_name = :name, decided_at = :now, updated_at = :now",
+                    new MapSqlParameterSource("by", e.createdByUserId()).addValue("name", e.createdByName())
+                            .addValue("now", now));
+            alerts.alertUsers(access.residentsOf(society, unit.publicId()).stream()
+                            .map(m -> m.getUser().getUserId()).distinct().toList(),
+                    society.name() + ": delivery", visitor + " (" + company + ") " + (letIn ? "was let in for "
+                            : "left a parcel at the gate for ") + unit.label() + ", as you said before.");
+            return true;
+        }
+        return false;
     }
 
     /** HTTP 409 when the Society Admin blocked this mobile number or vehicle. */

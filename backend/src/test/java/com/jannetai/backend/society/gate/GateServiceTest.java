@@ -104,6 +104,26 @@ class GateServiceTest {
     }
 
     @Test
+    void aDeliveryTheFlatExpectsIsNotAskedAgain() {
+        enterAs(GUARD, SocietyRole.GUARD);
+        when(store.findEntry(eq(db), anyString())).thenReturn(Optional.of(row(GateStatus.WAITING, "DELIVERY", LocalDateTime.now())));
+        when(store.openExpected(eq(db), eq(List.of(UNIT)), any())).thenReturn(List.of(new GateStore.ExpectedRow(3L, "x", UNIT,
+                "A-101", "swiggy", GateRules.indianDate(LocalDateTime.now()), "LEAVE_AT_GATE", RESIDENT, "Asha Kumari")));
+        when(store.useExpected(eq(db), eq(3L), any())).thenReturn(true);
+
+        service.logVisitor("DELIVERY", "Ravi", null, null, null, null, "Zomato", UNIT, null);
+        verify(store, never()).useExpected(any(), anyLong(), any());
+        service.logVisitor("DELIVERY", "Ravi", null, null, null, null, "Swiggy Instamart", UNIT, null);
+
+        verify(store).updateEntry(eq(db), eq(42L), anyCollection(), argThat(s -> s.contains("PARCEL_AT_GATE")), any());
+        verify(alerts).alertUsers(eq(List.of(RESIDENT)), eq("Demo Greens: delivery"),
+                eq("Ravi (Swiggy Instamart) left a parcel at the gate for A-101, as you said before."));
+        assertThat(ExpectedDeliveryService.sameCompany("Blink-it", "BLINKIT")).isTrue();
+        assertThat(ExpectedDeliveryService.sameCompany("Dominos", null)).isFalse();
+        assertThat(ExpectedDeliveryService.sameCompany("BB", "Blinkit BB")).isFalse();
+    }
+
+    @Test
     void guardLogsAVisitorAndTheFlatIsAlerted() {
         enterAs(GUARD, SocietyRole.GUARD);
         when(store.findEntry(eq(db), anyString())).thenReturn(Optional.of(row(GateStatus.WAITING, "DELIVERY", LocalDateTime.now())));

@@ -3,7 +3,7 @@ package com.jannetai.backend.society.gate.dto;
 import java.time.LocalDateTime;
 
 /**
- * A visitor code. {@code code} is shown only to the resident who made it (and
+ * A visitor code. {@code regular}: it works every time until {@code validUntil}. {@code code} is shown only to the resident who made it (and
  * to the guard who checks it). {@code shareText} is a ready message for the
  * guest (times in Indian time).
  */
@@ -22,6 +22,7 @@ public record PassResponse(
         LocalDateTime usedAt,
         LocalDateTime createdAt,
         String createdByName,
-        String shareText
+        String shareText,
+        boolean regular
 ) {
 }

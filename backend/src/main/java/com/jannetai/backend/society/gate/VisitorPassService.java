@@ -31,7 +31,8 @@ import java.util.UUID;
  * Pre-approved guests. A resident makes a one-time 6-digit code for a guest
  * and a time window and shares it (WhatsApp, SMS); the guard enters the code
  * and the guest goes in without a call to the flat. The resident is told when
- * the code is used. A code can be cancelled until it is used.
+ * the code is used. A code can be cancelled until it is used. A regular code
+ * (parents, a tutor) works every time for up to 90 days, until it is cancelled.
  */
 @Service
 public class VisitorPassService {
@@ -40,6 +41,7 @@ public class VisitorPassService {
     static final int EARLY_MINUTES = 30;
     static final int MAX_ACTIVE_PER_PERSON = 20;
     static final int MAX_DAYS_AHEAD = 30;
+    static final int MAX_REGULAR_DAYS = 90;
     private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("dd MMM, h:mm a", Locale.ENGLISH);
 
     private final SocietyJdbc societyJdbc;
@@ -72,6 +74,10 @@ public class VisitorPassService {
         if (hours < 1 || hours > 72) {
             throw new IllegalArgumentException("The code can work for 1 to 72 hours");
         }
+        Integer days = request.validDays();
+        if (days != null && (days < 2 || days > MAX_REGULAR_DAYS)) {
+            throw new IllegalArgumentException("The code can work for 2 to " + MAX_REGULAR_DAYS + " days");
+        }
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime from = request.validFrom() == null ? now : fromIndianTime(request.validFrom());
         if (from.isBefore(now.minusMinutes(5))) {
@@ -88,7 +94,7 @@ public class VisitorPassService {
         String code = freeCode(db);
         PassRow pass = new PassRow(0, UUID.randomUUID().toString(), code, flat.getUnitPublicId(), flat.getUnitLabel(),
                 society.userId(), access.personName(society.userId()), guest, kind, count, plate, from,
-                from.plusHours(hours), "ACTIVE", null, now);
+                days == null ? from.plusHours(hours) : from.plusDays(days), "ACTIVE", null, now, days != null);
         store.insertPass(db, pass);
         return toResponse(society, store.findPass(db, pass.publicId()).orElseThrow(), true);
     }
@@ -125,7 +131,7 @@ public class VisitorPassService {
         return toResponse(society, usable(societyJdbc.current(), code, LocalDateTime.now()), false);
     }
 
-    /** Guard: the guest goes in with the code; the code is used up and the resident is told. */
+    /** Guard: the guest goes in with the code and the resident is told; a one-time code is used up. */
     public GateEntryResponse use(String code, String vehiclePlate) {
         CurrentSociety society = access.requireDesk();
         NamedParameterJdbcTemplate db = societyJdbc.current();
@@ -139,7 +145,7 @@ public class VisitorPassService {
         String publicId = UUID.randomUUID().toString();
         String finalPlate = plate;
         societyJdbc.inTransaction(tx -> {
-            if (!store.updateActivePass(tx, pass.id(), "status = 'USED', used_at = :now",
+            if (!store.updateActivePass(tx, pass.id(), pass.regular() ? "used_at = :now" : "status = 'USED', used_at = :now",
                     new MapSqlParameterSource("now", now))) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "This code was just used");
             }
@@ -186,11 +192,11 @@ public class VisitorPassService {
         String share = mine && "ACTIVE".equals(p.status())
                 ? "Your entry code for " + society.name() + ", " + p.unitLabel() + ": " + p.code() + ". Valid "
                 + shown(p.validFrom()) + " to " + shown(p.validUntil())
-                + " (one entry). Show it to the guard at the gate."
+                + (p.regular() ? " (works every time)" : " (one entry)") + ". Show it to the guard at the gate."
                 : null;
         return new PassResponse(p.publicId(), p.code(), p.unitPublicId(), p.unitLabel(), p.guestName(), p.kind(),
                 p.guestCount(), p.vehiclePlate(), p.validFrom(), p.validUntil(), p.status(), p.usedAt(), p.createdAt(),
-                p.createdByName(), share);
+                p.createdByName(), share, p.regular());
     }
 
     /** A time typed in Indian time, as stored (UTC). */
