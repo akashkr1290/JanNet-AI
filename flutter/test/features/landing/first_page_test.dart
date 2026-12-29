@@ -12,8 +12,7 @@ void main() {
   final script = File('web/first_page/first_page.js').readAsStringSync();
   final body = html
       .substring(html.indexOf('<body>'))
-      .replaceAll(RegExp(r'<script[^>]*>[^<]*</script>'), '')
-      .replaceAll(RegExp(r'translate="no">Nagrik<span[^>]*>Connect'), '>');
+      .replaceAll(RegExp(r'<script[^>]*>[^<]*</script>'), '');
 
   test('every text of the page is translated in every language', () {
     final texts = {
@@ -22,7 +21,7 @@ void main() {
     }.where((t) => t.contains(RegExp('[a-zA-Z]')));
     expect(texts.length, greaterThan(60));
     for (final language in JanLanguage.all.where((l) => l.code != 'EN')) {
-      for (final text in texts.where((t) => t != 'SOS')) {
+      for (final text in texts.where((t) => t != 'SOS' && t != 'MyNivjan')) {
         expect(Translator.translateTo(text, language.code), isNot(text), reason: '${language.code}: $text');
       }
     }

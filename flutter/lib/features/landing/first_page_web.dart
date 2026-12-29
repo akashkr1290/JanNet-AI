@@ -60,7 +60,7 @@ class _FirstPageFrameState extends State<_FirstPageFrame> {
       ..border = '0'
       ..width = '100%'
       ..height = '100%';
-    frame.title = 'NagrikConnect';
+    frame.title = 'MyNivjan';
     frame.src = 'first_page/index.html?theme=${JanColors.isDark ? 'dark' : 'light'}';
     _frame = frame;
   }
