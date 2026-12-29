@@ -319,7 +319,7 @@ class _PersonalSettingsScreenState extends State<PersonalSettingsScreen> {
                         SwitchListTile(
                           secondary: _leadingIcon(Icons.notifications_active_outlined),
                           title: const Text('Push notifications'),
-                          subtitle: const Text('Not yet available - saved for a future update.'),
+                          subtitle: const Text('On this phone, also when the app is closed.'),
                           value: settings.notificationPreferences.pushEnabled,
                           onChanged: (value) => _updateNotificationPreference(pushEnabled: value),
                         ),

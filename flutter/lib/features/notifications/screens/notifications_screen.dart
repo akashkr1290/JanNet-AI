@@ -6,6 +6,7 @@ import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../models/app_notification.dart';
 import '../notification_api.dart';
+import '../unread_messages.dart';
 import '../../../core/l10n/tr_text.dart';
 
 /// SRS 20.5 `GET /api/v1/notifications` (Phase 15, Notification Module).
@@ -32,6 +33,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _future = NotificationApi.instance.list();
+    UnreadMessages.instance.seen();
   }
 
   void _refresh() {
@@ -101,7 +103,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               return JanEmptyState(
                 icon: Icons.notifications_none_rounded,
                 title: 'No notifications yet',
-                message: "Updates about your complaints will appear here.",
+                message: 'New messages will appear here.',
                 color: JanColors.primary,
               );
             }

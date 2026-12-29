@@ -78,6 +78,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
             body: 'Your society can send you maintenance bills. You pay straight to the society; we do not receive the money and never ask for your UPI PIN. The UTR number you enter is seen only by you and the Society Admin. The society ledger shows totals to all residents, never which flat has not paid.',
           ),
           _Section(
+            icon: Icons.notifications_none_rounded,
+            title: 'Messages on your phone',
+            body: 'Messages of the app reach your phone through Google Firebase. Google gets the text of the message and a number for this phone, not your mobile number. You can turn these messages off in Settings.',
+          ),
+          _Section(
             icon: Icons.badge_outlined,
             title: 'Staff invitations',
             body: 'A Society Admin can enter the mobile number of a guard, worker or maintenance person to invite them. The number is used only for that invitation and is deleted 30 days after the invitation ends.',

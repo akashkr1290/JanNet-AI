@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide Text;
 import 'package:flutter/services.dart' show SystemNavigator;
 
@@ -37,7 +38,23 @@ class JanShellAction {
   final String tooltip;
   final VoidCallback onPressed;
 
-  const JanShellAction({required this.icon, required this.tooltip, required this.onPressed});
+  /// A dot on the icon while true (new messages).
+  final ValueListenable<bool>? dot;
+
+  const JanShellAction({required this.icon, required this.tooltip, required this.onPressed, this.dot});
+
+  Widget button() {
+    final listenable = dot;
+    if (listenable == null) return IconButton(onPressed: onPressed, icon: Icon(icon), tooltip: trs(tooltip));
+    return ValueListenableBuilder<bool>(
+      valueListenable: listenable,
+      builder: (context, on, _) => IconButton(
+        onPressed: onPressed,
+        icon: Badge(isLabelVisible: on, smallSize: 10, backgroundColor: JanColors.error, child: Icon(icon)),
+        tooltip: on ? '${trs(tooltip)}, ${trs('new')}' : trs(tooltip),
+      ),
+    );
+  }
 }
 
 /// Adaptive home shell shared by every role (citizen, officer, verification,
@@ -237,7 +254,7 @@ class _JanShellLayout extends StatelessWidget {
           child: JanLogo(markSize: 30, fontSize: 20),
         ),
         actions: [
-          for (final a in actions) IconButton(onPressed: a.onPressed, icon: Icon(a.icon), tooltip: trs(a.tooltip)),
+          for (final a in actions) a.button(),
           IconButton(onPressed: onLogout, icon: const Icon(Icons.logout_rounded), tooltip: trs('Sign out')),
           const SizedBox(width: 4),
         ],
@@ -290,7 +307,7 @@ class _WideTopBar extends StatelessWidget {
               child: Text(title, style: Theme.of(context).textTheme.titleLarge),
             ),
           ),
-          for (final a in actions) IconButton(onPressed: a.onPressed, icon: Icon(a.icon), tooltip: trs(a.tooltip)),
+          for (final a in actions) a.button(),
         ],
       ),
     );
