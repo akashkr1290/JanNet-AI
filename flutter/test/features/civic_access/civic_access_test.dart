@@ -3,6 +3,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jannet_ai/core/api/api_exception.dart';
 import 'package:jannet_ai/features/civic_access/civic_access.dart';
+import 'package:jannet_ai/core/l10n/app_strings.dart';
+import 'package:jannet_ai/features/civic_access/civic_preview_screen.dart';
+import 'package:jannet_ai/features/civic_access/civic_preview_steps.dart';
 import 'package:jannet_ai/features/civic_access/coming_soon_screen.dart';
 import 'package:jannet_ai/features/complaints/screens/complaint_home_screen.dart';
 import 'package:jannet_ai/features/home_router.dart';
@@ -28,6 +31,10 @@ void main() {
   });
 
   testWidgets('Coming soon asks for the passcode and opens only with the right one', (tester) async {
+    // Tall enough for the passcode box and its message without scrolling.
+    tester.view.physicalSize = const Size(400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final sent = <String>[];
     var opened = 0;
     await tester.pumpWidget(MaterialApp(
@@ -42,9 +49,11 @@ void main() {
       ),
     ));
     expect(find.text('Coming soon'), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
+    expect(find.text('About Civic'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing); // hidden, and nothing on the page mentions it
+    expect(find.textContaining('asscode'), findsNothing);
 
-    await tester.tap(find.text('I have a passcode'));
+    await tester.longPress(find.byKey(const Key('civic-icon')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'wrong-1');
     await tester.tap(find.text('Open Civic'));
@@ -58,5 +67,61 @@ void main() {
     expect(find.text('Wrong passcode'), findsNothing);
     expect(sent, ['wrong-1', 'right-1']);
     expect(opened, 1);
+  });
+
+  testWidgets('About Civic opens the first page of the app, and its Civic goes back', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: ComingSoonScreen()));
+    await tester.tap(find.text('About Civic'));
+    // The first page has endless motion: no pumpAndSettle.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('What you can report'), findsOneWidget);
+    expect(find.text('Sign in'), findsNothing);
+
+    await tester.tap(find.text('Report an Issue'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('What you can report'), findsNothing);
+    expect(find.text('Coming soon'), findsOneWidget);
+  });
+
+  for (final size in const [Size(360, 640), Size(1200, 900)]) {
+    testWidgets('Preview goes through every screen of every role at $size', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const MaterialApp(home: ComingSoonScreen()));
+      await tester.tap(find.text('Preview'));
+      await tester.pumpAndSettle();
+      for (final role in previewRoles) {
+        for (var i = 0; i < role.steps.length; i++) {
+          expect(find.text('Step ${i + 1} of ${role.steps.length}'), findsOneWidget, reason: role.name);
+          expect(find.text(role.steps[i].text), findsWidgets);
+          final last = role == previewRoles.last && i == role.steps.length - 1;
+          await tester.tap(find.text(last ? 'Finish' : 'Next'));
+          await tester.pumpAndSettle();
+        }
+      }
+      expect(find.byType(CivicPreviewScreen), findsNothing);
+      expect(find.text('Coming soon'), findsOneWidget);
+    });
+  }
+
+  testWidgets('every preview screen fits in Tamil too', (tester) async {
+    AppStrings.currentLanguage.value = 'TA';
+    addTearDown(() => AppStrings.currentLanguage.value = 'EN');
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const MaterialApp(home: CivicPreviewScreen()));
+    final steps = previewRoles.fold(0, (sum, role) => sum + role.steps.length);
+    for (var i = 1; i < steps; i++) {
+      await tester.tap(find.byType(FilledButton));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
   });
 }
