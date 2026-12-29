@@ -416,7 +416,7 @@ approval of every post.
   activity without changing it (visitors, daily help, vehicles).
 - [x] Civic side "Coming soon" with a passcode, opened for everyone by an administrator in Setup.
   See docs/CIVIC_ACCESS.md. No migration.
-- [ ] Amenities booking (later).
+- [x] Amenities booking (see "Resident tools").
 
 ## Name and logo: the app is called MyNivjan (29 Dec 2026)
 
@@ -429,3 +429,15 @@ approval of every post.
   server and database names, web address, complaint numbers (`JN-...`).
 - The newest app is also at `.../public/app/MyNivjan.apk`; the old `NagrikConnect.apk` address works too.
 - No migration.
+
+## Resident tools and phone messages (29 Dec 2026)
+
+- [x] Bell with all messages in the Society side; messages on phones while the app is closed (Firebase,
+  needs the one-time setup in docs/PHONE_MESSAGES.md).
+- [x] The person is told when a request is approved or refused and when access ends; the Society Admin
+  and the flat are told about new requests; an SOS reaches the own household too.
+- [x] Buttons a family member has no right for are hidden; leaving a flat by oneself; the owner sees
+  repairs of a rented flat.
+- [x] Contacts, regular guest codes, expected deliveries, moving in or out, pay for daily help,
+  amenities booking. Society migration V9. See docs/SOCIETY_RESIDENT_TOOLS.md.
+- [x] A release uses the ai-service image of the release before when nothing in it changed.

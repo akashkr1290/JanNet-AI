@@ -25,7 +25,8 @@ entry codes, daily help, gate passes and vehicles.
 
 - **Owner**: the owner's household. A tenant of such a flat keeps bills, helpdesk, community and SOS.
 - **Tenant**: the tenant's household. The owner and co-owner see the activity (visitors with vehicle
-  number, times and who decided; daily help; vehicles; up to 30 days) and can change nothing. They do
+  number, times and who decided; daily help; vehicles; up to 30 days) and can change nothing. They
+  also see repairs inside the flat (`SOCIETY_RESIDENT_TOOLS.md`). They do
   not get photos and phone numbers of visitors or gate codes. The owner's family does not see it.
   The tenant is told this on the invitation page and on My flat.
 
