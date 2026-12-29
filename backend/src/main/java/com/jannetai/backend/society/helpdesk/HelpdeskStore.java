@@ -134,6 +134,13 @@ public class HelpdeskStore {
                 new MapSqlParameterSource("userId", userId).addValue("statuses", names(statuses)), ROW);
     }
 
+    /** Repairs inside one flat, filed since a time by anybody, newest first. */
+    public List<ComplaintRow> listOfFlat(NamedParameterJdbcTemplate db, String unitPublicId, LocalDateTime since) {
+        return db.query(SELECT + "WHERE c.unit_public_id = :unit AND c.location_type = 'FLAT' AND c.created_at >= :since "
+                        + "ORDER BY c.created_at DESC, c.complaint_id DESC LIMIT 100",
+                new MapSqlParameterSource("unit", unitPublicId).addValue("since", since), ROW);
+    }
+
     /**
      * Changes a complaint only if it is still in one of the expected statuses
      * (so two people acting at once cannot both win). {@code setClause} is

@@ -144,7 +144,26 @@ public class HelpdeskService {
                 .map(HelpdeskService::summary).toList();
     }
 
-    /** One complaint, if the viewer filed it, is staff, or is its current worker (404 otherwise). */
+    /** The owner or co-owner looks at the repairs inside their flat of the last year, also those the tenant filed. */
+    public List<ComplaintSummary> ofFlat(String unitPublicId) {
+        CurrentSociety society = SocietyContext.require();
+        if (!ownsFlat(society, unitPublicId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner of the flat can see its repairs");
+        }
+        return store.listOfFlat(societyJdbc.current(), unitPublicId, LocalDateTime.now().minusYears(1)).stream()
+                .map(HelpdeskService::summary).toList();
+    }
+
+    private boolean ownsFlat(CurrentSociety society, String unitPublicId) {
+        return unitPublicId != null && society.hasAnyRole(SocietyRole.OWNER, SocietyRole.CO_OWNER)
+                && membershipRepository.findForUserInSociety(society.userId(), society.societyId(), MembershipStatus.APPROVED)
+                .stream().anyMatch(m -> m.getRole().isOwnerLike() && unitPublicId.equals(m.getUnitPublicId()));
+    }
+
+    /**
+     * One complaint, if the viewer filed it, is staff, is its current worker, or owns the flat it is in
+     * (404 otherwise). The owner can only look.
+     */
     public ComplaintDetail detail(String complaintPublicId) {
         CurrentSociety society = SocietyContext.require();
         NamedParameterJdbcTemplate db = societyJdbc.current();
@@ -462,7 +481,8 @@ public class HelpdeskService {
         ComplaintRow c = store.findByPublicId(db, complaintPublicId).orElseThrow(HelpdeskService::notFound);
         boolean mine = c.raisedByUserId() == society.userId();
         boolean worker = society.userId().equals(c.workerUserId()) && society.hasRole(SocietyRole.WORKER);
-        if (!mine && !worker && !HelpdeskRules.isStaff(society.roles())) {
+        boolean owner = "FLAT".equals(c.locationType()) && ownsFlat(society, c.unitPublicId());
+        if (!mine && !worker && !owner && !HelpdeskRules.isStaff(society.roles())) {
             throw notFound();
         }
         return c;

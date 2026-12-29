@@ -92,6 +92,12 @@ public class HelpdeskController {
         return helpdeskService.mine(group);
     }
 
+    @Operation(summary = "Owner or co-owner: repairs inside their flat, also those the tenant filed (to look at)")
+    @GetMapping("/complaints/of-flat")
+    public List<ComplaintSummary> ofFlat(@RequestParam String unitId) {
+        return helpdeskService.ofFlat(unitId);
+    }
+
     @GetMapping("/complaints/{complaintId}")
     public ComplaintDetail detail(@PathVariable String complaintId) {
         return helpdeskService.detail(complaintId);
