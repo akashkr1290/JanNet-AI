@@ -98,3 +98,7 @@ accuracy-*/
 
 # Kotlin/Gradle compiler cache (Android build)
 .kotlin/
+
+# Firebase files of docs/PHONE_MESSAGES.md: one of them is a secret
+google-services*.json
+*firebase-adminsdk*.json

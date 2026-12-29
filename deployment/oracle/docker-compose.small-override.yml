@@ -48,6 +48,9 @@ services:
       MKL_NUM_THREADS: "2"
 
   backend:
+    volumes:
+      # Phone messages: the Firebase service account (jannet-oracle.sh push-on). Empty until then.
+      - /opt/jannet-ai/config/firebase:/app/firebase:ro
     mem_limit: 900m
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -Xss512k"

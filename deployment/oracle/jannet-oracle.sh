@@ -17,6 +17,7 @@
 #                                          with aws.env, the AWS pilot's values are kept)
 #   jannet-oracle.sh deploy <tag>          pull the release images and start everything, then HTTPS
 #   jannet-oracle.sh publish-app <folder>  give the Android app in this folder to installed apps (Update button)
+#   jannet-oracle.sh push-on <folder>      messages on phones while the app is closed (docs/PHONE_MESSAGES.md)
 #   jannet-oracle.sh status                containers, health, certificate
 #   jannet-oracle.sh backup                dump both MySQL servers and the photos, encrypted, kept 14 days
 #   jannet-oracle.sh install-backup-timer  nightly backup at 02:30 India time (and upload if configured)
@@ -442,6 +443,28 @@ cmd_publish_app() {
 }
 
 # --------------------------------------------------------------- status ----
+# --------------------------------------------------------------- push-on ----
+# <folder> holds service-account.json (secret, for the backend) and push.json
+# (public ids the app needs). Made by deployment/scripts/push-setup.sh.
+cmd_push_on() {
+  local from="${1:?Usage: jannet-oracle.sh push-on <folder>}" pair
+  jq -e '.type == "service_account" and .private_key != null' "$from/service-account.json" > /dev/null || die "service-account.json is not a Firebase service account"
+  jq -e '.appId and .apiKey and .projectId and .senderId' "$from/push.json" > /dev/null || die "push.json is not complete"
+  [ "$(jq -r .project_id "$from/service-account.json")" = "$(jq -r .projectId "$from/push.json")" ] || die "the two files belong to different Firebase projects"
+  # The config folder is closed to everybody but root; the backend in its container reads the file as another user.
+  sudo install -d -m 755 "$APP_DIR/config/firebase"
+  sudo install -m 644 "$from/service-account.json" "$APP_DIR/config/firebase/service-account.json"
+  for pair in NOTIFICATION_PUSH_ENABLED=true FIREBASE_CREDENTIALS_PATH=/app/firebase/service-account.json; do
+    sudo sed -i "/^${pair%%=*}=/d" "$CONFIG"
+    echo "$pair" | sudo tee -a "$CONFIG" > /dev/null
+  done
+  "$0" deploy "$(cat "$APP_DIR/DEPLOYED_TAG")"
+  sudo docker exec jannet-backend test -r /app/firebase/service-account.json || die "the backend cannot read the service account"
+  sudo install -d -m 755 "$APP_FILES"
+  sudo install -m 644 "$from/push.json" "$APP_FILES/push.json"
+  say "Phone messages are on. Phones start with them when the app is opened the next time."
+}
+
 cmd_status() {
   sudo docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
   echo
@@ -604,6 +627,7 @@ case "${1:-}" in
   config) cmd_config "${2:-}" ;;
   deploy) cmd_deploy "${2:-}" ;;
   publish-app) cmd_publish_app "${2:-}" ;;
+  push-on) cmd_push_on "${2:-}" ;;
   status) cmd_status ;;
   backup) cmd_backup ;;
   install-backup-timer) cmd_install_backup_timer ;;
@@ -611,5 +635,5 @@ case "${1:-}" in
   restore-platform) cmd_restore_platform "${2:-}" ;;
   restore-societies) cmd_restore_societies "${2:-}" ;;
   restore-storage) cmd_restore_storage "${2:-}" ;;
-  *) sed -n '2,30p' "$0"; exit 1 ;;
+  *) sed -n '2,31p' "$0"; exit 1 ;;
 esac
