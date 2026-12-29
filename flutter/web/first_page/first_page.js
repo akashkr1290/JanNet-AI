@@ -1,7 +1,7 @@
 // Behaviour of the first page. It talks to the app around it with JSON messages:
 //   page -> app: {type:'ready', texts:[English texts]}, {type:'no3d'},
 //                {type:'civic'|'society'|'signin'|'privacy'|'terms'}, {type:'theme', value}, {type:'language', value}
-//   app -> page: {type:'setup', theme, language, languages:[{code,name}], texts:{English: translated}}
+//   app -> page: {type:'setup', signedIn, theme, language, languages:[{code,name}], texts:{English: translated}}
 (() => {
   'use strict';
   const root = document.documentElement;
@@ -49,6 +49,7 @@
     texts.forEach((text) => text.set(data.texts[text.english] || text.english));
     select.replaceChildren(...data.languages.map((l) => new Option(l.name, l.code, false, l.code === data.language)));
     useTheme(data.theme);
+    page.querySelector('.signin').style.display = data.signedIn ? 'none' : '';
     page.classList.remove('wait');
   });
 

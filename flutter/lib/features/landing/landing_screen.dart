@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../../core/api/api_exception.dart';
 import '../../core/theme/jan_tokens.dart';
 import '../../core/widgets/jan_language_menu.dart';
 import '../../core/widgets/jan_logo.dart';
@@ -9,6 +10,7 @@ import '../../core/widgets/jan_theme_button.dart';
 import '../../core/update/update_banner.dart';
 import '../auth/screens/login_screen.dart';
 import '../complaints/widgets/category_visuals.dart';
+import '../society/mode_switch.dart';
 import '../society/society_api.dart';
 import 'first_page.dart';
 import '../../core/l10n/tr_text.dart';
@@ -20,8 +22,12 @@ import '../../core/l10n/tr_text.dart';
 ///
 /// The website shows the 3D page (web/first_page/). The Android app, and
 /// browsers without WebGL, show the page drawn below.
+///
+/// [about]: opened by a signed-in person from "Coming soon" (civic_access). The
+/// same page with a Back button and without Sign in; Civic goes back.
 class LandingScreen extends StatefulWidget {
-  const LandingScreen({super.key});
+  final bool about;
+  const LandingScreen({super.key, this.about = false});
 
   @override
   State<LandingScreen> createState() => _LandingScreenState();
@@ -37,23 +43,36 @@ class _LandingScreenState extends State<LandingScreen> {
 
   Future<void> _civic(BuildContext context) async {
     final navigator = Navigator.of(context);
+    if (widget.about) return navigator.pop();
     await SocietySession.instance.rememberPublic();
     if (navigator.mounted) navigator.push(MaterialPageRoute(builder: (_) => const LoginScreen()));
   }
 
   Future<void> _society(BuildContext context) async {
     final navigator = Navigator.of(context);
+    if (widget.about) {
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await openSociety(navigator);
+      } on ApiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
     await SocietySession.instance.rememberSociety();
     if (navigator.mounted) navigator.push(MaterialPageRoute(builder: (_) => const LoginScreen()));
   }
 
   @override
   Widget build(BuildContext context) {
+    final appBar = widget.about ? AppBar(title: const Text('About Civic')) : null;
     if (_use3d) {
       return Scaffold(
+        appBar: appBar,
         backgroundColor: JanColors.background,
         body: SizedBox.expand(
           child: firstPage(FirstPageActions(
+            signedIn: widget.about,
             onCivic: () => _civic(context),
             onSociety: () => _society(context),
             onSignIn: () => _signIn(context),
@@ -65,11 +84,12 @@ class _LandingScreenState extends State<LandingScreen> {
       );
     }
     return Scaffold(
+      appBar: appBar,
       backgroundColor: JanColors.background,
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(child: _Header(onSignIn: () => _signIn(context))),
+            SliverToBoxAdapter(child: _Header(onSignIn: widget.about ? null : () => _signIn(context))),
             SliverToBoxAdapter(
               child: _Hero(
                 onReport: () => _civic(context),
@@ -110,7 +130,8 @@ class _Section extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  final VoidCallback onSignIn;
+  /// Null for a signed-in person.
+  final VoidCallback? onSignIn;
   const _Header({required this.onSignIn});
 
   @override
@@ -130,7 +151,7 @@ class _Header extends StatelessWidget {
               ),
               const JanThemeButton(),
               const JanLanguageMenu(),
-              TextButton(onPressed: onSignIn, child: const Text('Sign in')),
+              if (onSignIn != null) TextButton(onPressed: onSignIn, child: const Text('Sign in')),
             ],
           ),
         ),

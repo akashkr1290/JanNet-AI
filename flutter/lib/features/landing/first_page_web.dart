@@ -107,6 +107,7 @@ class _FirstPageFrameState extends State<_FirstPageFrame> {
     if (_texts.isEmpty) return;
     final setup = jsonEncode({
       'type': 'setup',
+      'signedIn': widget.actions.signedIn,
       'theme': JanColors.isDark ? 'dark' : 'light',
       'language': AppStrings.currentLanguage.value,
       'languages': [

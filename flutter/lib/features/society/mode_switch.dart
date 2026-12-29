@@ -42,13 +42,7 @@ class _HomeModeSwitchState extends State<HomeModeSwitch> {
         await openCivic(navigator);
         return;
       }
-      final entered = await enterMySociety();
-      if (!navigator.mounted) return;
-      if (entered) {
-        openAsOnlyPage(navigator, const SocietyHomeScreen());
-      } else {
-        navigator.push(MaterialPageRoute(builder: (_) => const ModePickerScreen()));
-      }
+      await openSociety(navigator);
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
@@ -74,6 +68,18 @@ class _HomeModeSwitchState extends State<HomeModeSwitch> {
       selected: {widget.current},
       onSelectionChanged: _busy ? null : (s) => _select(s.first),
     );
+  }
+}
+
+/// Opens my society, or the list to choose or join one. Throws [ApiException]
+/// when the server cannot be reached.
+Future<void> openSociety(NavigatorState navigator) async {
+  final entered = await enterMySociety();
+  if (!navigator.mounted) return;
+  if (entered) {
+    openAsOnlyPage(navigator, const SocietyHomeScreen());
+  } else {
+    navigator.push(MaterialPageRoute(builder: (_) => const ModePickerScreen()));
   }
 }
 

@@ -4,6 +4,8 @@ import 'first_page_stub.dart' if (dart.library.js_interop) 'first_page_web.dart'
 
 /// What a visitor can do on the website's 3D first page.
 class FirstPageActions {
+  /// The visitor is signed in already: the page hides Sign in.
+  final bool signedIn;
   final VoidCallback onCivic;
   final VoidCallback onSociety;
   final VoidCallback onSignIn;
@@ -14,6 +16,7 @@ class FirstPageActions {
   final VoidCallback onUnavailable;
 
   const FirstPageActions({
+    required this.signedIn,
     required this.onCivic,
     required this.onSociety,
     required this.onSignIn,
