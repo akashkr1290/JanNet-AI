@@ -194,10 +194,14 @@ class HelperFlat {
   final String unitId;
   final String unitLabel;
   final bool notify;
-  const HelperFlat({required this.unitId, required this.unitLabel, this.notify = true});
+
+  /// Rupees my flat pays for one day; null when not set.
+  final int? dayRate;
+  const HelperFlat({required this.unitId, required this.unitLabel, this.notify = true, this.dayRate});
 
   factory HelperFlat.fromJson(Map<String, dynamic> json) => HelperFlat(
-      unitId: json['unitId'] as String, unitLabel: json['unitLabel'] as String? ?? '', notify: json['notify'] != false);
+      unitId: json['unitId'] as String, unitLabel: json['unitLabel'] as String? ?? '', notify: json['notify'] != false,
+      dayRate: json['dayRate'] is num ? (json['dayRate'] as num).toInt() : null);
 }
 
 /// Things a daily help may take out of the society on one day.
@@ -404,6 +408,10 @@ class WorkforceApi {
 
   Future<void> removeDailyHelp(String helperId, String unitId) async =>
       _society.inSociety((t) => _api.delete('/society/daily-help/$helperId/flats/$unitId', bearer: t));
+
+  Future<DailyHelper> setDayRate(String helperId, String unitId, int? rupees) async =>
+      DailyHelper.fromJson(await _society.inSociety((t) => _api.put(
+          '/society/daily-help/$helperId/flats/$unitId/day-rate', bearer: t, body: {'dayRate': rupees})) as Map<String, dynamic>);
 
   Future<DailyHelper> setNotify(String helperId, String unitId, bool notify) async => DailyHelper.fromJson(await _society
       .inSociety((t) => _api.put('/society/daily-help/$helperId/flats/$unitId/notify', bearer: t,

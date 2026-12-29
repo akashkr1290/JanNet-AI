@@ -7,6 +7,7 @@ import '../../../core/widgets/error_text.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../billing/billing_api.dart';
+import '../billing/billing_widgets.dart';
 import '../gate/gate_widgets.dart';
 import 'gate_pass_sheet.dart';
 import 'workforce_api.dart';
@@ -16,7 +17,13 @@ import 'workforce_api.dart';
 /// notifications for my flat, and removing them from my flat.
 class DailyHelpDetailScreen extends StatefulWidget {
   final DailyHelper helper;
-  const DailyHelpDetailScreen({super.key, required this.helper});
+
+  /// Flats where I may change things about daily help.
+  final Set<String> manages;
+
+  /// Loads a month ("2026-12"); the API unless a test gives its own.
+  final Future<HelperAttendance> Function(String month)? load;
+  const DailyHelpDetailScreen({super.key, required this.helper, this.manages = const {}, this.load});
 
   @override
   State<DailyHelpDetailScreen> createState() => _DailyHelpDetailScreenState();
@@ -30,7 +37,76 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
 
   String get _monthKey => '${_month.year.toString().padLeft(4, '0')}-${_month.month.toString().padLeft(2, '0')}';
 
-  Future<HelperAttendance> _load() => WorkforceApi.instance.attendance(_helper.helperId, month: _monthKey);
+  Future<HelperAttendance> _load() =>
+      widget.load?.call(_monthKey) ?? WorkforceApi.instance.attendance(_helper.helperId, month: _monthKey);
+
+  List<HelperFlat> get _managed => _helper.flats.where((f) => widget.manages.contains(f.unitId)).toList();
+
+  Future<void> _setRate(HelperFlat flat) async {
+    final rate = TextEditingController(text: flat.dayRate == null ? '' : '${flat.dayRate}');
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => FormDialog(
+        title: 'Pay for one day',
+        action: 'Save',
+        fields: (context, refresh) => [
+          TextField(
+            controller: rate,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: rupeeInput,
+            decoration: InputDecoration(
+                labelText: trs('Rupees for one day'), helperText: trs('Only the people of your flat see this.')),
+          ),
+        ],
+        onDone: () async {
+          final value = rate.text.isEmpty ? null : int.parse(rate.text);
+          if (value != null && (value < 1 || value > 100000)) return 'Enter 1 to 100000 rupees';
+          final updated = await WorkforceApi.instance.setDayRate(_helper.helperId, flat.unitId, value);
+          if (mounted) setState(() => _helper = updated);
+          return null;
+        },
+      ),
+    );
+  }
+
+  /// Days in the gate register times the pay for one day.
+  Widget _pay(int days) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const GateLabel('PAY FOR THIS MONTH'),
+          for (final f in _managed)
+            JanCard(
+              padding: const EdgeInsets.all(14),
+              borderRadius: JanRadius.mdAll,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (f.dayRate == null)
+                          Text('Set the pay for one day and the app works out the month.',
+                              style: TextStyle(color: JanColors.muted))
+                        else ...[
+                          Text(rupees(days * f.dayRate!),
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: JanColors.navy)),
+                          Text(
+                              trs('{0} days x {1}')
+                                  .replaceAll('{0}', '$days')
+                                  .replaceAll('{1}', rupees(f.dayRate!)),
+                              style: TextStyle(color: JanColors.muted)),
+                        ],
+                        if (_managed.length > 1) Text(f.unitLabel, style: TextStyle(color: JanColors.muted)),
+                      ],
+                    ),
+                  ),
+                  TextButton(onPressed: () => _setRate(f), child: Text(f.dayRate == null ? 'Set' : 'Change')),
+                ],
+              ),
+            ),
+        ],
+      );
 
   void _shiftMonth(int by) => setState(() {
         _month = DateTime(_month.year, _month.month + by);
@@ -105,18 +181,22 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
             Row(
               children: [
                 Expanded(child: Text('${p.items}  |  ${p.unitLabel}  |  ${dayLabel(p.validOn)}')),
-                IconButton(
-                  tooltip: trs('Cancel pass'),
-                  onPressed: () => _cancelPass(p),
-                  icon: Icon(Icons.close_rounded, color: JanColors.muted),
-                ),
+                if (_managed.isNotEmpty)
+                  IconButton(
+                    tooltip: trs('Cancel pass'),
+                    onPressed: () => _cancelPass(p),
+                    icon: Icon(Icons.close_rounded, color: JanColors.muted),
+                  ),
               ],
             ),
-          TextButton.icon(
-            onPressed: _addPass,
-            icon: const Icon(Icons.shopping_bag_outlined),
-            label: const Text('Allow to take something out'),
-          ),
+          if (_managed.isNotEmpty)
+            TextButton.icon(
+              onPressed: _addPass,
+              icon: const Icon(Icons.shopping_bag_outlined),
+              label: const Text('Allow to take something out'),
+            )
+          else if (_helper.passes.isEmpty)
+            Text('No open gate pass.', style: TextStyle(color: JanColors.muted)),
         ],
       );
 
@@ -242,6 +322,7 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
                       ],
                     ),
                   ),
+                  if (_managed.isNotEmpty) _pay(a.daysPresent),
                   const GateLabel('LAST ENTRIES'),
                   if (a.visits.isEmpty) Text('No entries this month.', style: TextStyle(color: JanColors.muted)),
                   for (final v in a.visits.take(20))
@@ -261,8 +342,8 @@ class _DailyHelpDetailScreenState extends State<DailyHelpDetailScreen> {
           ),
           _rating(),
           _passes(),
-          const GateLabel('MY FLATS'),
-          for (final f in h.flats) ...[
+          if (_managed.isNotEmpty) const GateLabel('MY FLATS'),
+          for (final f in _managed) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: f.notify,

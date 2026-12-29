@@ -9,7 +9,7 @@ import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../gate/gate_widgets.dart';
 import '../helpdesk/helpdesk_widgets.dart';
-import '../society_api.dart';
+import '../household/household_api.dart';
 import 'daily_help_detail_screen.dart';
 import 'workforce_api.dart';
 
@@ -24,6 +24,17 @@ class MyDailyHelpScreen extends StatefulWidget {
 
 class _MyDailyHelpScreenState extends State<MyDailyHelpScreen> {
   late Future<List<DailyHelper>> _future = WorkforceApi.instance.myDailyHelp();
+
+  /// Flats where I may add daily help.
+  Set<String> _manages = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    homesWhere((r) => r.manageHelp).then((homes) {
+      if (mounted) setState(() => _manages = {for (final h in homes) h.unitId});
+    }, onError: (_) {});
+  }
 
   void _reload() => setState(() => _future = WorkforceApi.instance.myDailyHelp());
 
@@ -41,7 +52,7 @@ class _MyDailyHelpScreenState extends State<MyDailyHelpScreen> {
     return JanPage(
       title: 'Daily help',
       maxWidth: 640,
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: _manages.isEmpty ? null : FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add daily help'),
@@ -72,7 +83,7 @@ class _MyDailyHelpScreenState extends State<MyDailyHelpScreen> {
                       semanticLabel: h.name,
                       onTap: () async {
                         await Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => DailyHelpDetailScreen(helper: h)));
+                            .push(MaterialPageRoute(builder: (_) => DailyHelpDetailScreen(helper: h, manages: _manages)));
                         _reload();
                       },
                       child: Row(
@@ -129,7 +140,7 @@ class _AddHelperSheet extends StatefulWidget {
 class _AddHelperSheetState extends State<_AddHelperSheet> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
-  late final Future<List<SocietyMembership>> _flats = _myFlats();
+  late final Future<List<Home>> _flats = _myFlats();
   String? _unitId;
   String _kind = 'MAID';
   bool _saving = false;
@@ -143,13 +154,8 @@ class _AddHelperSheetState extends State<_AddHelperSheet> {
     super.dispose();
   }
 
-  Future<List<SocietyMembership>> _myFlats() async {
-    final societyId = SocietySession.instance.societyId;
-    final seen = <String>{};
-    final flats = (await SocietyApi.instance.mine())
-        .where((m) => m.societyId == societyId && m.isApproved && SocietyRole.residents.contains(m.role))
-        .where((m) => m.unitId != null && seen.add(m.unitId!))
-        .toList();
+  Future<List<Home>> _myFlats() async {
+    final flats = await homesWhere((r) => r.manageHelp);
     if (flats.length == 1 && mounted) setState(() => _unitId = flats.single.unitId);
     return flats;
   }
@@ -220,10 +226,10 @@ class _AddHelperSheetState extends State<_AddHelperSheet> {
               const SizedBox(height: JanSpace.md),
               FilledButton(onPressed: () => Navigator.of(context).pop(added), child: const Text('Done')),
             ] else ...[
-              FutureBuilder<List<SocietyMembership>>(
+              FutureBuilder<List<Home>>(
                 future: _flats,
                 builder: (context, snapshot) {
-                  final flats = snapshot.data ?? const <SocietyMembership>[];
+                  final flats = snapshot.data ?? const <Home>[];
                   if (flats.length < 2) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(bottom: JanSpace.sm),
@@ -233,7 +239,7 @@ class _AddHelperSheetState extends State<_AddHelperSheet> {
                       children: [
                         for (final f in flats)
                           HelpdeskFilterChip(
-                              label: f.unitLabel ?? '', selected: _unitId == f.unitId, onTap: () => setState(() => _unitId = f.unitId)),
+                              label: f.unitLabel, selected: _unitId == f.unitId, onTap: () => setState(() => _unitId = f.unitId)),
                       ],
                     ),
                   );
