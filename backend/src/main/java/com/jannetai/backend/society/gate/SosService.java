@@ -68,6 +68,14 @@ public class SosService {
         alerts.alertRoles(society.societyId(), GateRules.DESK, society.userId(), society.name() + ": SOS",
                 "SOS from " + name + (unit == null ? " (" + roleLabel(role) + ")" : " at " + unit)
                         + (words == null ? "" : ": " + words) + ". Open MyNivjan and respond now.");
+        List<Long> home = access.myFlats(society).stream()
+                .flatMap(m -> access.allResidentsOf(society, m.getUnitPublicId()).stream().filter(o -> o.side() == m.side()))
+                .filter(m -> m.getUser() != null).map(m -> m.getUser().getUserId())
+                .filter(id -> id != null && !id.equals(society.userId())).distinct().toList();
+        if (!home.isEmpty()) {
+            alerts.alertUsers(home, society.name() + ": SOS", "SOS from " + name + (unit == null ? "" : " at " + unit)
+                    + (words == null ? "" : ": " + words) + ". The guards are told too.");
+        }
         return toResponse(society, store.findSos(db, row.publicId()).orElseThrow());
     }
 

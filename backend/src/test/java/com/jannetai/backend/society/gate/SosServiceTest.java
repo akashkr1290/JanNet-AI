@@ -107,6 +107,21 @@ class SosServiceTest {
     }
 
     @Test
+    void thePeopleOfTheHomeAreToldToo() {
+        enterAs(RESIDENT, SocietyRole.OWNER);
+        User son = new User();
+        son.setUserId(9L);
+        User tenant = new User();
+        tenant.setUserId(10L);
+        when(membershipRepository.findInSocietyForUnits(1L, MembershipStatus.APPROVED, Set.of(UNIT))).thenReturn(List.of(
+                SocietyMembership.builder().role(SocietyRole.FAMILY).familyOf(com.jannetai.backend.society.entity.HouseSide.OWNER)
+                        .user(son).unitPublicId(UNIT).build(),
+                SocietyMembership.builder().role(SocietyRole.TENANT).user(tenant).unitPublicId(UNIT).build()));
+        service.raise(null);
+        verify(alerts).alertUsers(List.of(9L), "Demo Greens: SOS", "SOS from Asha Kumari at A-101. The guards are told too.");
+    }
+
+    @Test
     void pressingAgainReturnsTheOpenAlert() {
         enterAs(RESIDENT, SocietyRole.OWNER);
         when(store.sosBy(db, RESIDENT, 5)).thenReturn(List.of(alert("ACKNOWLEDGED")));

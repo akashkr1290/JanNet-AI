@@ -29,7 +29,7 @@ public class SosController {
         this.sosService = sosService;
     }
 
-    @Operation(summary = "Raise an SOS (guards and the Society Admin are alerted at once)")
+    @Operation(summary = "Raise an SOS (guards, the Society Admin and the people of my home are alerted at once)")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public SosResponse raise(@RequestBody(required = false) RaiseSosRequest request) {
