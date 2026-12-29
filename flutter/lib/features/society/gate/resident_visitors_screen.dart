@@ -7,6 +7,9 @@ import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
+import '../billing/billing_api.dart';
+import '../household/household_api.dart';
+import '../living/expected_delivery_screen.dart';
 import 'gate_api.dart';
 import 'gate_widgets.dart';
 import 'my_vehicles_screen.dart';
@@ -29,11 +32,15 @@ class _ResidentVisitorsScreenState extends State<ResidentVisitorsScreen> {
   List<VisitorPass> _passes = const [];
   Object? _error;
   Timer? _timer;
+  bool _makesCodes = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    homesWhere((r) => r.makeCodes).then((homes) {
+      if (mounted) setState(() => _makesCodes = homes.isNotEmpty);
+    }, onError: (_) {});
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _load(quiet: true));
   }
 
@@ -90,16 +97,27 @@ class _ResidentVisitorsScreenState extends State<ResidentVisitorsScreen> {
             for (final e in waiting) VisitorAtGateCard(entry: e, onAnswered: () => _load(quiet: true)),
             Row(
               children: [
-                Expanded(
-                  child: GateQuickAction(
-                    icon: Icons.vpn_key_outlined,
-                    label: 'Pre-approve guest',
-                    background: JanColors.tealLight,
-                    foreground: JanColors.teal,
-                    onTap: _preApprove,
+                if (_makesCodes) ...[
+                  Expanded(
+                    child: GateQuickAction(
+                      icon: Icons.vpn_key_outlined,
+                      label: 'Pre-approve guest',
+                      background: JanColors.tealLight,
+                      foreground: JanColors.teal,
+                      onTap: _preApprove,
+                    ),
                   ),
-                ),
-                const SizedBox(width: JanSpace.xs),
+                  const SizedBox(width: JanSpace.xs),
+                  Expanded(
+                    child: GateQuickAction(
+                      icon: Icons.inventory_2_outlined,
+                      label: 'Expected delivery',
+                      onTap: () =>
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExpectedDeliveryScreen())),
+                    ),
+                  ),
+                  const SizedBox(width: JanSpace.xs),
+                ],
                 Expanded(
                   child: GateQuickAction(
                     icon: Icons.directions_car_outlined,
@@ -132,7 +150,9 @@ class _ResidentVisitorsScreenState extends State<ResidentVisitorsScreen> {
                               Text(
                                   [
                                     if (p.unitLabel != null) p.unitLabel!,
-                                    trs('Until {0}').replaceAll('{0}', clockTime(p.validUntil)),
+                                    trs('Until {0}').replaceAll(
+                                        '{0}', p.regular ? dayLabel(p.validUntil?.toLocal()) : clockTime(p.validUntil)),
+                                    if (p.regular) trs('works every time'),
                                   ].join('  |  '),
                                   style: TextStyle(fontSize: 12.5, color: JanColors.muted)),
                             ],
@@ -260,25 +280,30 @@ class _VisitorAtGateCardState extends State<VisitorAtGateCard> {
             ],
           ),
           const SizedBox(height: JanSpace.sm),
-          FilledButton(onPressed: _busy ? null : () => _answer('APPROVE'), child: const Text('Let in')),
-          const SizedBox(height: JanSpace.xs),
-          Row(
-            children: [
-              if (e.actions.canLeaveAtGate) ...[
+          if (!e.actions.canApprove)
+            Text('You are not allowed to answer the gate for this flat. Somebody else at home decides.',
+                style: TextStyle(color: JanColors.muted))
+          else ...[
+            FilledButton(onPressed: _busy ? null : () => _answer('APPROVE'), child: const Text('Let in')),
+            const SizedBox(height: JanSpace.xs),
+            Row(
+              children: [
+                if (e.actions.canLeaveAtGate) ...[
+                  Expanded(
+                    child: GateButton(label: 'Leave at gate', onPressed: _busy ? null : () => _answer('LEAVE_AT_GATE')),
+                  ),
+                  const SizedBox(width: JanSpace.xs),
+                ],
                 Expanded(
-                  child: GateButton(label: 'Leave at gate', onPressed: _busy ? null : () => _answer('LEAVE_AT_GATE')),
+                  child: GateButton(
+                    label: 'Deny',
+                    kind: GateButtonKind.danger,
+                    onPressed: _busy ? null : () => _answer('DENY'),
+                  ),
                 ),
-                const SizedBox(width: JanSpace.xs),
               ],
-              Expanded(
-                child: GateButton(
-                  label: 'Deny',
-                  kind: GateButtonKind.danger,
-                  onPressed: _busy ? null : () => _answer('DENY'),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ],
       ),
     );

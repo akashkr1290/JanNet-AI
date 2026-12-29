@@ -240,6 +240,9 @@ class VisitorPass {
   final String? createdByName;
   final String? shareText;
 
+  /// Works every time until [validUntil], not once.
+  final bool regular;
+
   const VisitorPass({
     required this.passId,
     required this.code,
@@ -255,6 +258,7 @@ class VisitorPass {
     this.usedAt,
     this.createdByName,
     this.shareText,
+    this.regular = false,
   });
 
   bool get isActive => status == 'ACTIVE';
@@ -285,6 +289,7 @@ class VisitorPass {
         usedAt: parseApiTimestamp(json['usedAt']),
         createdByName: json['createdByName'] as String?,
         shareText: json['shareText'] as String?,
+        regular: json['regular'] == true,
       );
 }
 
@@ -549,6 +554,7 @@ class GateApi {
     String? vehiclePlate,
     DateTime? validFrom,
     int validHours = 12,
+    int? validDays,
   }) async {
     final json = await _society.inSociety((t) => _api.post('$_base/passes', bearer: t, body: {
           'unitId': unitId,
@@ -558,7 +564,7 @@ class GateApi {
           if (vehiclePlate != null && vehiclePlate.trim().isNotEmpty) 'vehiclePlate': vehiclePlate.trim(),
           // Wall-clock time as the resident picked it; the backend reads it as Indian time.
           if (validFrom != null) 'validFrom': _localIso(validFrom),
-          'validHours': validHours,
+          if (validDays == null) 'validHours': validHours else 'validDays': validDays,
         }));
     return VisitorPass.fromJson(json as Map<String, dynamic>);
   }

@@ -6,8 +6,9 @@ import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/widgets/jan_surfaces.dart';
+import '../billing/billing_api.dart';
 import '../helpdesk/helpdesk_widgets.dart';
-import '../society_api.dart';
+import '../household/household_api.dart';
 import 'gate_api.dart';
 import 'gate_widgets.dart';
 
@@ -25,12 +26,15 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
   static const _hours = [2, 4, 8, 12, 24, 48];
 
   final _name = TextEditingController();
-  late final Future<List<SocietyMembership>> _flats = _myFlats();
+  late final Future<List<Home>> _flats = _myFlats();
   String? _unitId;
   String _kind = GateKind.guest;
   int _count = 1;
   DateTime? _from;
   int _validHours = 4;
+
+  /// Null: a code for one entry.
+  int? _validDays;
   VisitorPass? _pass;
   bool _saving = false;
   String? _error;
@@ -41,13 +45,8 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
     super.dispose();
   }
 
-  Future<List<SocietyMembership>> _myFlats() async {
-    final societyId = SocietySession.instance.societyId;
-    final seen = <String>{};
-    final flats = (await SocietyApi.instance.mine())
-        .where((m) => m.societyId == societyId && m.isApproved && SocietyRole.residents.contains(m.role))
-        .where((m) => m.unitId != null && seen.add(m.unitId!))
-        .toList();
+  Future<List<Home>> _myFlats() async {
+    final flats = await homesWhere((r) => r.makeCodes);
     if (flats.length == 1 && mounted) setState(() => _unitId = flats.single.unitId);
     return flats;
   }
@@ -96,6 +95,7 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
         guestCount: _count,
         validFrom: _from,
         validHours: _validHours,
+        validDays: _validDays,
       );
       if (mounted) setState(() => _pass = pass);
     } on ApiException catch (e) {
@@ -149,8 +149,10 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
                 Text(
                     [
                       pass.guestName,
-                      '${clockTime(pass.validFrom)} - ${clockTime(pass.validUntil)}',
-                      trs('one entry'),
+                      pass.regular
+                          ? trs('Until {0}').replaceAll('{0}', dayLabel(pass.validUntil?.toLocal()))
+                          : '${clockTime(pass.validFrom)} - ${clockTime(pass.validUntil)}',
+                      trs(pass.regular ? 'works every time' : 'one entry'),
                     ].join('  |  '),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12.5, color: JanColors.primaryLight)),
@@ -192,10 +194,10 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
           if (pass != null)
             _codeCard(pass)
           else ...[
-            FutureBuilder<List<SocietyMembership>>(
+            FutureBuilder<List<Home>>(
               future: _flats,
               builder: (context, snapshot) {
-                final flats = snapshot.data ?? const <SocietyMembership>[];
+                final flats = snapshot.data ?? const <Home>[];
                 if (flats.length < 2) return const SizedBox.shrink();
                 return Padding(
                   padding: const EdgeInsets.only(bottom: JanSpace.sm),
@@ -205,7 +207,7 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
                     children: [
                       for (final f in flats)
                         HelpdeskFilterChip(
-                            label: f.unitLabel ?? '', selected: _unitId == f.unitId, onTap: () => setState(() => _unitId = f.unitId)),
+                            label: f.unitLabel, selected: _unitId == f.unitId, onTap: () => setState(() => _unitId = f.unitId)),
                     ],
                   ),
                 );
@@ -260,15 +262,34 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
               ),
             ),
             const SizedBox(height: JanSpace.sm),
-            Text('For how long', style: TextStyle(color: JanColors.muted)),
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: false, label: Text('One entry')),
+                ButtonSegment(value: true, label: Text('Several days')),
+              ],
+              selected: {_validDays != null},
+              onSelectionChanged: (s) => setState(() => _validDays = s.first ? 30 : null),
+            ),
+            const SizedBox(height: JanSpace.sm),
+            Text(
+                _validDays == null
+                    ? 'For how long'
+                    : 'For how long? The same code works every time, for example for parents or a tutor.',
+                style: TextStyle(color: JanColors.muted)),
             const SizedBox(height: JanSpace.xs),
             Wrap(
               spacing: JanSpace.xs,
               runSpacing: JanSpace.xs,
               children: [
-                for (final h in _hours)
-                  HelpdeskFilterChip(
-                      label: '{0} hours'.replaceAll('{0}', '$h'), selected: _validHours == h, onTap: () => setState(() => _validHours = h)),
+                if (_validDays != null)
+                  for (final d in const [7, 15, 30, 60, 90])
+                    HelpdeskFilterChip(
+                        label: '{0} days'.replaceAll('{0}', '$d'), selected: _validDays == d, onTap: () => setState(() => _validDays = d)),
+                if (_validDays == null)
+                  for (final h in _hours)
+                    HelpdeskFilterChip(
+                        label: '{0} hours'.replaceAll('{0}', '$h'), selected: _validHours == h, onTap: () => setState(() => _validHours = h)),
               ],
             ),
             if (_error != null) ...[const SizedBox(height: JanSpace.sm), ErrorText(_error!)],

@@ -7,6 +7,8 @@ import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
+import '../living/living_api.dart';
+import '../living/moves_screen.dart';
 import '../workforce/staff_gate_screen.dart';
 import 'blocklist_screen.dart';
 import 'gate_api.dart';
@@ -33,6 +35,7 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
 
   GateDesk? _desk;
   List<SosAlert> _sos = const [];
+  List<MoveRequest> _moves = const [];
   Object? _loadError;
   bool _busy = false;
   Timer? _timer;
@@ -41,6 +44,10 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
   void initState() {
     super.initState();
     _load();
+    // Approved the day before at the latest in most cases: once is enough.
+    LivingApi.instance.movesToday().then((moves) {
+      if (mounted) setState(() => _moves = moves);
+    }, onError: (_) {});
     _timer = Timer.periodic(_refreshEvery, (_) => _load(quiet: true));
   }
 
@@ -85,7 +92,11 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
   Future<void> _logVisitor() async {
     final entry = await Navigator.of(context).push<GateEntry>(MaterialPageRoute(builder: (_) => const LogVisitorScreen()));
     if (entry == null) return;
-    _toast(entry.noResidentInApp
+    _toast(!entry.isWaiting
+        ? trs('{0} answered this delivery before: {1}')
+            .replaceAll('{0}', entry.unitLabel ?? '')
+            .replaceAll('{1}', trs(GateStatus.label(entry.status)))
+        : entry.noResidentInApp
         ? trs('Nobody from {0} uses MyNivjan yet. Call the flat.').replaceAll('{0}', entry.unitLabel ?? '')
         : trs('{0} asked. Waiting for their answer.').replaceAll('{0}', entry.unitLabel ?? ''));
     _load(quiet: true);
@@ -247,6 +258,10 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
               ],
             ),
             if (_busy) const LinearProgressIndicator(),
+            if (_moves.isNotEmpty) ...[
+              const GateLabel('MOVING TODAY'),
+              for (final m in _moves) MoveCard(move: m),
+            ],
             GateLabel('${trs('WAITING FOR THE FLAT')} (${desk.waiting.length})'),
             if (desk.waiting.isEmpty)
               Text('Nobody is waiting.', style: TextStyle(color: JanColors.muted)),

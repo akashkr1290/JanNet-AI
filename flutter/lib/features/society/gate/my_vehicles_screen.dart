@@ -7,6 +7,7 @@ import '../../../core/widgets/error_text.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../helpdesk/helpdesk_widgets.dart';
+import '../household/household_api.dart';
 import '../society_api.dart';
 import 'gate_api.dart';
 import 'gate_widgets.dart';
@@ -25,10 +26,19 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
   final _plate = TextEditingController();
   final _note = TextEditingController();
   late Future<List<ResidentVehicle>> _future = GateApi.instance.vehicles();
-  late final Future<List<SocietyMembership>> _flats = _myFlats();
+  late final Future<List<Home>> _flats = _myFlats();
   String? _unitId;
   String _type = 'CAR';
   bool _saving = false;
+
+  /// I may add and remove vehicles of at least one flat.
+  bool _may = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _flats.ignore(); // starts it; the form below appears with the answer
+  }
   String? _error;
 
   @override
@@ -38,14 +48,14 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
     super.dispose();
   }
 
-  Future<List<SocietyMembership>> _myFlats() async {
-    final societyId = SocietySession.instance.societyId;
-    final seen = <String>{};
-    final flats = (await SocietyApi.instance.mine())
-        .where((m) => m.societyId == societyId && m.isApproved && SocietyRole.residents.contains(m.role))
-        .where((m) => m.unitId != null && seen.add(m.unitId!))
-        .toList();
-    if (flats.length == 1 && mounted) setState(() => _unitId = flats.single.unitId);
+  Future<List<Home>> _myFlats() async {
+    final flats = await homesWhere((r) => r.manageHelp);
+    if (mounted) {
+      setState(() {
+        _may = flats.isNotEmpty;
+        if (flats.length == 1) _unitId = flats.single.unitId;
+      });
+    }
     return flats;
   }
 
@@ -155,11 +165,12 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
                                 ],
                               ),
                             ),
-                            IconButton(
-                              tooltip: trs('Remove {0}').replaceAll('{0}', v.display),
-                              onPressed: () => _remove(v),
-                              icon: Icon(Icons.close_rounded, color: JanColors.muted),
-                            ),
+                            if (_may || SocietySession.instance.isAdmin)
+                              IconButton(
+                                tooltip: trs('Remove {0}').replaceAll('{0}', v.display),
+                                onPressed: () => _remove(v),
+                                icon: Icon(Icons.close_rounded, color: JanColors.muted),
+                              ),
                           ],
                         ),
                       ),
@@ -168,47 +179,49 @@ class _MyVehiclesScreenState extends State<MyVehiclesScreen> {
               );
             },
           ),
-          const GateLabel('ADD A VEHICLE'),
-          FutureBuilder<List<SocietyMembership>>(
-            future: _flats,
-            builder: (context, snapshot) {
-              final flats = snapshot.data ?? const <SocietyMembership>[];
-              if (flats.length < 2) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(bottom: JanSpace.sm),
-                child: Wrap(
-                  spacing: JanSpace.xs,
-                  runSpacing: JanSpace.xs,
-                  children: [
-                    for (final f in flats)
-                      HelpdeskFilterChip(
-                          label: f.unitLabel ?? '', selected: _unitId == f.unitId, onTap: () => setState(() => _unitId = f.unitId)),
-                  ],
-                ),
-              );
-            },
-          ),
-          TextField(
-            controller: _plate,
-            textCapitalization: TextCapitalization.characters,
-            decoration: InputDecoration(labelText: trs('Vehicle number'), hintText: 'UP 32 AB 1234'),
-          ),
-          const SizedBox(height: JanSpace.sm),
-          Wrap(
-            spacing: JanSpace.xs,
-            children: [
-              for (final t in const ['CAR', 'BIKE', 'OTHER'])
-                HelpdeskFilterChip(label: ResidentVehicle.typeLabel(t), selected: _type == t, onTap: () => setState(() => _type = t)),
-            ],
-          ),
-          const SizedBox(height: JanSpace.sm),
-          TextField(
-            controller: _note,
-            maxLength: 60,
-            decoration: InputDecoration(labelText: trs('Note (optional)'), hintText: trs('For example White Swift')),
-          ),
           if (_error != null) ...[ErrorText(_error!), const SizedBox(height: JanSpace.sm)],
-          FilledButton(onPressed: _saving ? null : _add, child: const Text('Add vehicle')),
+          if (_may) ...[
+            const GateLabel('ADD A VEHICLE'),
+            FutureBuilder<List<Home>>(
+              future: _flats,
+              builder: (context, snapshot) {
+                final flats = snapshot.data ?? const <Home>[];
+                if (flats.length < 2) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: JanSpace.sm),
+                  child: Wrap(
+                    spacing: JanSpace.xs,
+                    runSpacing: JanSpace.xs,
+                    children: [
+                      for (final f in flats)
+                        HelpdeskFilterChip(
+                            label: f.unitLabel, selected: _unitId == f.unitId, onTap: () => setState(() => _unitId = f.unitId)),
+                    ],
+                  ),
+                );
+              },
+            ),
+            TextField(
+              controller: _plate,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(labelText: trs('Vehicle number'), hintText: 'UP 32 AB 1234'),
+            ),
+            const SizedBox(height: JanSpace.sm),
+            Wrap(
+              spacing: JanSpace.xs,
+              children: [
+                for (final t in const ['CAR', 'BIKE', 'OTHER'])
+                  HelpdeskFilterChip(label: ResidentVehicle.typeLabel(t), selected: _type == t, onTap: () => setState(() => _type = t)),
+              ],
+            ),
+            const SizedBox(height: JanSpace.sm),
+            TextField(
+              controller: _note,
+              maxLength: 60,
+              decoration: InputDecoration(labelText: trs('Note (optional)'), hintText: trs('For example White Swift')),
+            ),
+            FilledButton(onPressed: _saving ? null : _add, child: const Text('Add vehicle')),
+          ],
         ],
       ),
     );
