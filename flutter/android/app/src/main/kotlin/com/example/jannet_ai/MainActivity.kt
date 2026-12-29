@@ -42,6 +42,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val updates = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jannet/update")
         updater = AppUpdater(this, updates).also { updates.setMethodCallHandler(it) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jannet/push").setMethodCallHandler(PushMessages(this))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickOriginal" -> startPick(result)

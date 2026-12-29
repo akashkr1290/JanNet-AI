@@ -89,3 +89,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Messages while the app is closed, see PushMessages.kt and docs/PHONE_MESSAGES.md.
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
+}

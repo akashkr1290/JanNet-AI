@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_preferences.dart';
 import '../core/auth/session.dart';
+import '../core/push/push_messages.dart';
 import 'admin/screens/admin_home_screen.dart';
 import 'civic_access/civic_access.dart';
 import 'complaints/screens/complaint_home_screen.dart';
@@ -44,6 +45,7 @@ import 'society/society_home_screen.dart';
 /// distinct shell rather than a shared screen branching internally.
 Future<Widget> resolveHomeScreen() async {
   _loadPreferences();
+  PushMessages.start(); // not awaited: the home does not wait for it
   // Signed in for a staff invitation: back to it first.
   try {
     final invitation = await SocietySession.instance.pendingInvitation;

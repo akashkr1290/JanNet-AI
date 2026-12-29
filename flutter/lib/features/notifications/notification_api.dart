@@ -20,6 +20,10 @@ class NotificationApi {
     return content.map((e) => AppNotification.fromJson(e as Map<String, dynamic>)).toList();
   }
 
+  /// This phone gets the messages of the signed-in person, also while the app is closed.
+  Future<void> registerPhone(String token) =>
+      _client.post('/notifications/device-token', body: {'deviceToken': token, 'platform': 'ANDROID'});
+
   Future<NotificationPreferences> getPreferences() async {
     final json = await _client.get('/notifications/preferences') as Map<String, dynamic>;
     return NotificationPreferences.fromJson(json);

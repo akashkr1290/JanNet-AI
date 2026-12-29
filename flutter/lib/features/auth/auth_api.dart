@@ -1,3 +1,4 @@
+import '../../core/push/push_messages.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/token_storage.dart';
 import '../civic_access/civic_access.dart';
@@ -205,6 +206,7 @@ class AuthApi {
   /// The next person on this device starts clean: no tokens, no society and no
   /// half-filled report ("Save & Report Later" reports stay, for their owner only).
   Future<void> _clearThisDevice() async {
+    PushMessages.stop(); // not awaited: signing out works offline too
     await ComplaintDraftService.instance.clearUnlessSavedForLater();
     await _tokens.clear();
     await SocietySession.instance.forget();

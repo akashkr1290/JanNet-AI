@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon of a message: the one-colour mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M17,47A9,9 0,0 1,35 47V83A9,9 0,0 1,17 83Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M65,47A9,9 0,0 1,83 47V83A9,9 0,0 1,65 83Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="18"
+        android:strokeLineCap="round"
+        android:pathData="M26,47L74,83" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M15,21A11,11 0,1 1,37 21A11,11 0,1 1,15 21Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M63,21A11,11 0,1 1,85 21A11,11 0,1 1,63 21Z" />
+</vector>
