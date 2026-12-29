@@ -30,7 +30,10 @@ public class SocietyRateLimiter {
         VISITOR_PASS(30, Duration.ofDays(1)),
         STAFF_INVITE(50, Duration.ofDays(1)),
         HOME_INVITE(20, Duration.ofDays(1)),
-        BILL_PAYMENT(20, Duration.ofDays(1));
+        BILL_PAYMENT(20, Duration.ofDays(1)),
+        EXPECTED_DELIVERY(30, Duration.ofDays(1)),
+        MOVE_REQUEST(10, Duration.ofDays(1)),
+        AMENITY_BOOKING(20, Duration.ofDays(1));
 
         final int max;
         final Duration window;

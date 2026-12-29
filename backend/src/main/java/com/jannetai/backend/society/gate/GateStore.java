@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -46,7 +47,21 @@ public class GateStore {
             long id, String publicId, String code, String unitPublicId, String unitLabel, long createdByUserId,
             String createdByName, String guestName, String kind, int guestCount, String vehiclePlate,
             LocalDateTime validFrom, LocalDateTime validUntil, String status, LocalDateTime usedAt,
-            LocalDateTime createdAt) {
+            LocalDateTime createdAt, boolean regular) {
+
+        /** A code for one entry. */
+        public PassRow(long id, String publicId, String code, String unitPublicId, String unitLabel, long createdByUserId,
+                       String createdByName, String guestName, String kind, int guestCount, String vehiclePlate,
+                       LocalDateTime validFrom, LocalDateTime validUntil, String status, LocalDateTime usedAt,
+                       LocalDateTime createdAt) {
+            this(id, publicId, code, unitPublicId, unitLabel, createdByUserId, createdByName, guestName, kind, guestCount,
+                    vehiclePlate, validFrom, validUntil, status, usedAt, createdAt, false);
+        }
+    }
+
+    /** A delivery the flat answered before it came: LET_IN or LEAVE_AT_GATE. */
+    public record ExpectedRow(long id, String publicId, String unitPublicId, String unitLabel, String company,
+                              LocalDate expectedOn, String decision, long createdByUserId, String createdByName) {
     }
 
     /** A resident's own vehicle. */
@@ -87,14 +102,14 @@ public class GateStore {
 
     static final String PASS_SELECT = "SELECT pass_id, public_id, code, unit_public_id, unit_label, created_by_user_id, "
             + "created_by_name, guest_name, kind, guest_count, vehicle_plate, valid_from, valid_until, status, used_at, "
-            + "created_at FROM visitor_passes ";
+            + "created_at, is_regular FROM visitor_passes ";
 
     static final RowMapper<PassRow> PASS = (rs, i) -> new PassRow(
             rs.getLong("pass_id"), rs.getString("public_id"), rs.getString("code"), rs.getString("unit_public_id"),
             rs.getString("unit_label"), rs.getLong("created_by_user_id"), rs.getString("created_by_name"),
             rs.getString("guest_name"), rs.getString("kind"), rs.getInt("guest_count"), rs.getString("vehicle_plate"),
             ts(rs, "valid_from"), ts(rs, "valid_until"), rs.getString("status"), ts(rs, "used_at"),
-            ts(rs, "created_at"));
+            ts(rs, "created_at"), rs.getBoolean("is_regular"));
 
     static final String VEHICLE_SELECT = "SELECT vehicle_id, public_id, unit_public_id, unit_label, plate, vehicle_type, "
             + "note, added_by_user_id, created_at FROM resident_vehicles ";
@@ -199,8 +214,8 @@ public class GateStore {
         KeyHolder keys = new GeneratedKeyHolder();
         db.update("INSERT INTO visitor_passes (public_id, code, unit_public_id, unit_label, created_by_user_id, "
                         + "created_by_name, guest_name, kind, guest_count, vehicle_plate, valid_from, valid_until, status, "
-                        + "created_at) VALUES (:publicId, :code, :unit, :unitLabel, :by, :byName, :guest, :kind, :count, "
-                        + ":plate, :from, :until, 'ACTIVE', :now)",
+                        + "is_regular, created_at) VALUES (:publicId, :code, :unit, :unitLabel, :by, :byName, :guest, :kind, :count, "
+                        + ":plate, :from, :until, 'ACTIVE', :regular, :now)",
                 new MapSqlParameterSource()
                         .addValue("publicId", p.publicId()).addValue("code", p.code())
                         .addValue("unit", p.unitPublicId()).addValue("unitLabel", p.unitLabel())
@@ -208,7 +223,7 @@ public class GateStore {
                         .addValue("guest", p.guestName()).addValue("kind", p.kind())
                         .addValue("count", p.guestCount()).addValue("plate", p.vehiclePlate())
                         .addValue("from", p.validFrom()).addValue("until", p.validUntil())
-                        .addValue("now", p.createdAt()),
+                        .addValue("regular", p.regular()).addValue("now", p.createdAt()),
                 keys, new String[]{"pass_id"});
         Number key = keys.getKey();
         if (key == null) {
@@ -231,10 +246,10 @@ public class GateStore {
                 new MapSqlParameterSource("code", code), PASS);
     }
 
-    /** Passes one person made since a time, newest first. */
+    /** Passes one person made since a time, and older ones that still work, newest first. */
     public List<PassRow> passesBy(NamedParameterJdbcTemplate db, long userId, LocalDateTime since, int limit) {
-        return db.query(PASS_SELECT + "WHERE created_by_user_id = :userId AND created_at >= :since "
-                        + "ORDER BY created_at DESC, pass_id DESC LIMIT :limit",
+        return db.query(PASS_SELECT + "WHERE created_by_user_id = :userId "
+                        + "AND (created_at >= :since OR status = 'ACTIVE') ORDER BY created_at DESC, pass_id DESC LIMIT :limit",
                 new MapSqlParameterSource("userId", userId).addValue("since", since).addValue("limit", limit), PASS);
     }
 
@@ -249,6 +264,45 @@ public class GateStore {
         params.addValue("passId", passId);
         return db.update("UPDATE visitor_passes SET " + setClause
                 + " WHERE pass_id = :passId AND status = 'ACTIVE'", params) == 1;
+    }
+
+    // ---- expected deliveries ----
+
+    public void insertExpected(NamedParameterJdbcTemplate db, ExpectedRow e) {
+        db.update("INSERT INTO expected_deliveries (public_id, unit_public_id, unit_label, company, expected_on, decision, "
+                        + "created_by_user_id, created_by_name) VALUES (:id, :unit, :label, :company, :day, :decision, :by, "
+                        + ":byName)",
+                new MapSqlParameterSource("id", e.publicId()).addValue("unit", e.unitPublicId())
+                        .addValue("label", e.unitLabel()).addValue("company", e.company())
+                        .addValue("day", e.expectedOn()).addValue("decision", e.decision())
+                        .addValue("by", e.createdByUserId()).addValue("byName", e.createdByName()));
+    }
+
+    /** Not used yet and for this day or later, the next day first. */
+    public List<ExpectedRow> openExpected(NamedParameterJdbcTemplate db, Collection<String> unitPublicIds, LocalDate from) {
+        if (unitPublicIds.isEmpty()) {
+            return List.of();
+        }
+        return db.query("SELECT delivery_id, public_id, unit_public_id, unit_label, company, expected_on, decision, "
+                        + "created_by_user_id, created_by_name FROM expected_deliveries WHERE unit_public_id IN (:units) "
+                        + "AND status = 'OPEN' AND expected_on >= :from ORDER BY expected_on, delivery_id",
+                new MapSqlParameterSource("units", unitPublicIds).addValue("from", from),
+                (rs, i) -> new ExpectedRow(rs.getLong("delivery_id"), rs.getString("public_id"),
+                        rs.getString("unit_public_id"), rs.getString("unit_label"), rs.getString("company"),
+                        rs.getObject("expected_on", LocalDate.class), rs.getString("decision"),
+                        rs.getLong("created_by_user_id"), rs.getString("created_by_name")));
+    }
+
+    /** True for the one delivery that uses it. */
+    public boolean useExpected(NamedParameterJdbcTemplate db, long id, LocalDateTime now) {
+        return db.update("UPDATE expected_deliveries SET status = 'USED', used_at = :now "
+                + "WHERE delivery_id = :id AND status = 'OPEN'", new MapSqlParameterSource("id", id).addValue("now", now)) == 1;
+    }
+
+    public boolean cancelExpected(NamedParameterJdbcTemplate db, String publicId, Collection<String> unitPublicIds) {
+        return !unitPublicIds.isEmpty() && db.update("UPDATE expected_deliveries SET status = 'CANCELLED' "
+                        + "WHERE public_id = :id AND status = 'OPEN' AND unit_public_id IN (:units)",
+                new MapSqlParameterSource("id", publicId).addValue("units", unitPublicIds)) == 1;
     }
 
     // ---- residents' vehicles ----
@@ -444,6 +498,7 @@ public class GateStore {
         MapSqlParameterSource params = new MapSqlParameterSource("cutoff", cutoff);
         int entries = db.update("DELETE FROM gate_entries WHERE created_at < :cutoff AND photo_key IS NULL", params);
         db.update("DELETE FROM visitor_passes WHERE created_at < :cutoff AND status <> 'ACTIVE'", params);
+        db.update("DELETE FROM expected_deliveries WHERE created_at < :cutoff", params);
         db.update("DELETE FROM sos_alerts WHERE created_at < :cutoff AND status = 'RESOLVED'", params);
         return entries;
     }
