@@ -88,7 +88,7 @@ class _CallFlatSheetState extends State<_CallFlatSheet> {
                   if (contacts.isEmpty) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: JanSpace.sm),
-                      child: Text('Nobody from this flat uses NagrikConnect yet. Use the intercom or the society register.',
+                      child: Text('Nobody from this flat uses MyNivjan yet. Use the intercom or the society register.',
                           style: TextStyle(color: JanColors.amberDark)),
                     );
                   }

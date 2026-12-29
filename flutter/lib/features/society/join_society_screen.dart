@@ -265,7 +265,7 @@ class _JoinSocietyScreenState extends State<JoinSocietyScreen> {
           if (_society == null && _societies.isEmpty && _societyQuery.text.trim().length >= 2 && !_searching)
             const Padding(
               padding: EdgeInsets.only(top: JanSpace.sm),
-              child: JanBanner(message: 'No society found. Ask your Society Admin to get it added to NagrikConnect.'),
+              child: JanBanner(message: 'No society found. Ask your Society Admin to get it added to MyNivjan.'),
             ),
           if (_society != null) ...[
             Padding(

@@ -45,9 +45,9 @@ class _UpdateBannerState extends State<UpdateBanner> {
         if (mounted) setState(() => _progress = p);
       });
       note = switch (answer) {
-        'PERMISSION' => 'Allow NagrikConnect to install its update, come back here and press Update again.',
+        'PERMISSION' => 'Allow MyNivjan to install its update, come back here and press Update again.',
         'CANCELLED' => 'The update was not installed. Press Update to try again.',
-        _ => 'Android installs the update. Open NagrikConnect again after that.',
+        _ => 'Android installs the update. Open MyNivjan again after that.',
       };
     } on PlatformException {
       note = 'The update did not work. Check your internet and try again.';

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../theme/jan_tokens.dart';
 import '../l10n/tr_text.dart';
 
-/// The NagrikConnect page background: the soft page with two faint
+/// The MyNivjan page background: the soft page with two faint
 /// "liquid" glows (top right, and bottom left when [skyline] is on - the
 /// name is kept from the earlier skyline design). Purely decorative.
 class JanBackdrop extends StatelessWidget {

@@ -226,7 +226,7 @@ class _OpenBillCardState extends State<OpenBillCard> {
                   ),
                 ],
               ),
-              Text('The money goes straight to the account of the society. NagrikConnect does not receive it.',
+              Text('The money goes straight to the account of the society. MyNivjan does not receive it.',
                   style: TextStyle(color: JanColors.muted)),
             ],
             const Divider(height: JanSpace.xl),

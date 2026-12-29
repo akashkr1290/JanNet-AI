@@ -83,7 +83,7 @@ class _DepartmentHeadHomeScreenState extends State<DepartmentHeadHomeScreen> {
       floatingActionButton: JanLiquidButton(
         icon: Icons.support_agent_rounded,
         label: 'Ask Sahayak',
-        tooltip: 'Ask NagrikConnect Sahayak',
+        tooltip: 'Ask MyNivjan Sahayak',
         onPressed: _openAssistant,
       ),
       actions: [

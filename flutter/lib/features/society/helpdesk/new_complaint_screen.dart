@@ -279,7 +279,7 @@ class _NewComplaintScreenState extends State<NewComplaintScreen> {
                 ],
               ),
               const SizedBox(height: JanSpace.md),
-              const AiNote(text: 'NagrikConnect picks the category. If it is not sure, the maintenance team picks it.'),
+              const AiNote(text: 'MyNivjan picks the category. If it is not sure, the maintenance team picks it.'),
               if (_error != null) ...[const SizedBox(height: JanSpace.sm), ErrorText(_error!)],
             ],
           );

@@ -329,7 +329,7 @@ class _AddStaffDialogState extends State<AddStaffDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('The person must already have a NagrikConnect account with this mobile number.',
+          Text('The person must already have a MyNivjan account with this mobile number.',
               style: TextStyle(color: JanColors.muted)),
           const SizedBox(height: JanSpace.sm),
           TextField(

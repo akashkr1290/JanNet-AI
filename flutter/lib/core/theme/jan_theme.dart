@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'jan_tokens.dart';
 
-/// The NagrikConnect Material 3 theme. Every Material component (buttons, inputs,
+/// The MyNivjan Material 3 theme. Every Material component (buttons, inputs,
 /// cards, navigation, dialogs, sheets, chips, snack bars, tabs, switches)
 /// takes its look from here, so screens stay consistent without per-screen
 /// styling.

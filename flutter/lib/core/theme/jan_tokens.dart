@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// NagrikConnect design tokens - the single source of truth for colour,
+/// MyNivjan design tokens - the single source of truth for colour,
 /// spacing, radius, elevation and breakpoints. Two palettes, approved by the
 /// team on 25 Dec 2026: light = light blue, dark = green.
 ///

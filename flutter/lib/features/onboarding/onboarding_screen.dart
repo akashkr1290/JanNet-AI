@@ -45,7 +45,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       Icons.timeline_rounded,
       JanColors.teal,
       'Track Every Update',
-      'NagrikConnect routes your report to the right department. Follow each step from '
+      'MyNivjan routes your report to the right department. Follow each step from '
           'submission to resolution and get notified when the status changes.',
     ),
     _OnboardingPage(

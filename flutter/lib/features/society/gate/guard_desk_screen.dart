@@ -86,7 +86,7 @@ class _GuardDeskScreenState extends State<GuardDeskScreen> {
     final entry = await Navigator.of(context).push<GateEntry>(MaterialPageRoute(builder: (_) => const LogVisitorScreen()));
     if (entry == null) return;
     _toast(entry.noResidentInApp
-        ? trs('Nobody from {0} uses NagrikConnect yet. Call the flat.').replaceAll('{0}', entry.unitLabel ?? '')
+        ? trs('Nobody from {0} uses MyNivjan yet. Call the flat.').replaceAll('{0}', entry.unitLabel ?? '')
         : trs('{0} asked. Waiting for their answer.').replaceAll('{0}', entry.unitLabel ?? ''));
     _load(quiet: true);
   }

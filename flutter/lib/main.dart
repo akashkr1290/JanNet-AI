@@ -107,10 +107,10 @@ class _JannetAppState extends State<JannetApp> with WidgetsBindingObserver {
     return ValueListenableBuilder<bool>(
       valueListenable: AppPreferences.highContrast,
       builder: (context, highContrast, _) => MaterialApp(
-        title: 'NagrikConnect',
+        title: 'MyNivjan',
         navigatorKey: _navigator,
         debugShowCheckedModeBanner: false,
-        // UI redesign: the NagrikConnect design system (lib/core/theme). The
+        // UI redesign: the MyNivjan design system (lib/core/theme). The
         // high-contrast setting keeps the same components with deeper
         // text, borders and interactive colours.
         theme: JanTheme.current(highContrast: highContrast),
@@ -196,7 +196,7 @@ class _StartupGateState extends State<_StartupGate> {
   }
 }
 
-/// UI redesign: the NagrikConnect mark, wordmark and tagline on
+/// UI redesign: the MyNivjan mark, wordmark and tagline on
 /// the city backdrop while the session is checked. Shown only for as long
 /// as the startup checks above take.
 class _SplashScreen extends StatelessWidget {
@@ -208,7 +208,7 @@ class _SplashScreen extends StatelessWidget {
       body: JanBackdrop(
         child: Center(
           child: Semantics(
-            label: trs('NagrikConnect is starting'),
+            label: trs('MyNivjan is starting'),
             liveRegion: true,
             child: Column(
               mainAxisSize: MainAxisSize.min,

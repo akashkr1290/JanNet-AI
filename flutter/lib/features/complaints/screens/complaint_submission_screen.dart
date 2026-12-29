@@ -577,7 +577,7 @@ class _ComplaintSubmissionScreenState extends State<ComplaintSubmissionScreen> {
     const aiNote = JanBanner(
       tone: JanBannerTone.info,
       icon: Icons.auto_awesome_outlined,
-      message: 'NagrikConnect checks the photo as soon as you add it - it must show the problem itself '
+      message: 'MyNivjan checks the photo as soon as you add it - it must show the problem itself '
           '(road, garbage, water, street light, drain...). After you submit, it identifies the issue '
           'and routes it to the right department - no need to pick a category.',
     );

@@ -142,7 +142,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
                             _future = _load();
                           }),
                 ),
-                TextButton(onPressed: _leave, child: const Text('Open NagrikConnect')),
+                TextButton(onPressed: _leave, child: const Text('Open MyNivjan')),
               ],
             );
           }
@@ -161,7 +161,7 @@ class _InvitationScreenState extends State<InvitationScreen> {
                     tone: JanBannerTone.success,
                     message: 'Done. You can enter after the Society Admin confirms you as co-owner.'),
                 const SizedBox(height: JanSpace.sm),
-                FilledButton(onPressed: _leave, child: const Text('Open NagrikConnect')),
+                FilledButton(onPressed: _leave, child: const Text('Open MyNivjan')),
               ] else if (signedIn) _signedIn() else InvitationForm(info: info, onRegister: _register, onSignIn: _signIn),
             ],
           );

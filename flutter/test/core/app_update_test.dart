@@ -42,9 +42,9 @@ void main() {
     await tester.pump();
     expect(find.text('Version 0.11.0-pilot'), findsOneWidget);
     for (final message in [
-      'Allow NagrikConnect to install its update, come back here and press Update again.',
+      'Allow MyNivjan to install its update, come back here and press Update again.',
       'The update did not work. Check your internet and try again.',
-      'Android installs the update. Open NagrikConnect again after that.',
+      'Android installs the update. Open MyNivjan again after that.',
     ]) {
       await tester.tap(find.text('Update'));
       await tester.pump();

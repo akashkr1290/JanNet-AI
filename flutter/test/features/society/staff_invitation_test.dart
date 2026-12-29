@@ -65,7 +65,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(tester.widget<InvitationScreen>(find.byType(InvitationScreen)).code, code);
-    expect(find.text('Open NagrikConnect'), findsOneWidget); // no server here, so the page offers the way out
+    expect(find.text('Open MyNivjan'), findsOneWidget); // no server here, so the page offers the way out
     PlatformStatusService.instance.stop();
   });
 

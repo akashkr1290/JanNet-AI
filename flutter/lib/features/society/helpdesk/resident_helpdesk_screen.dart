@@ -98,7 +98,7 @@ class _ResidentHelpdeskScreenState extends State<ResidentHelpdeskScreen> {
           ),
           const SizedBox(height: JanSpace.xs),
           AiNote(
-            text: 'Write in your own language. NagrikConnect reads your words and photo and sends it to the right team.',
+            text: 'Write in your own language. MyNivjan reads your words and photo and sends it to the right team.',
             background: JanColors.primaryLight,
             foreground: JanColors.navy,
           ),

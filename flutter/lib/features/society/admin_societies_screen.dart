@@ -73,7 +73,7 @@ class _AdminSocietiesScreenState extends State<AdminSocietiesScreen> {
             return JanEmptyState(
               icon: Icons.apartment_rounded,
               title: 'No societies yet',
-              message: 'Create the first society. NagrikConnect makes a separate database for it.',
+              message: 'Create the first society. MyNivjan makes a separate database for it.',
               actionLabel: 'New society',
               onAction: _create,
             );
@@ -299,7 +299,7 @@ class _NameAdminDialogState extends State<_NameAdminDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Find the person by mobile number or name. They need a NagrikConnect account first.',
+            Text('Find the person by mobile number or name. They need a MyNivjan account first.',
                 style: TextStyle(color: JanColors.muted)),
             const SizedBox(height: JanSpace.sm),
             TextField(

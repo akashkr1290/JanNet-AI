@@ -47,7 +47,7 @@ class _OfficerHomeScreenState extends State<OfficerHomeScreen> {
       floatingActionButton: JanLiquidButton(
         icon: Icons.support_agent_rounded,
         label: 'Ask Sahayak',
-        tooltip: 'Ask NagrikConnect Sahayak',
+        tooltip: 'Ask MyNivjan Sahayak',
         onPressed: _openAssistant,
       ),
       actions: [

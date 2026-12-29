@@ -122,7 +122,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             children: [
               const JanAuthHeader(
                 title: 'Create your account',
-                subtitle: 'Join NagrikConnect to report and track civic issues in your city.',
+                subtitle: 'Join MyNivjan to report and track civic issues in your city.',
               ),
               const JanFieldLabel('Full Name'),
               TextFormField(

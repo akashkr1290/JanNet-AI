@@ -292,7 +292,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 const SizedBox(width: JanSpace.sm),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    const Text('NagrikConnect Sahayak', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+                    const Text('MyNivjan Sahayak', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
                     Text(widget.isStaff ? 'Ask about your work' : 'Ask about your complaints',
                         style: const TextStyle(fontSize: 12, color: Color(0xE6FFFFFF))),
                   ]),
@@ -306,7 +306,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 ),
               ],
             )
-          : AppBar(title: const Text('NagrikConnect Sahayak')),
+          : AppBar(title: const Text('MyNivjan Sahayak')),
       body: JanLiquidBackdrop(
         animate: AssistantScreen.liquidMotion,
         child: SafeArea(
@@ -354,8 +354,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(
           widget.isStaff
-              ? 'Namaste! I am NagrikConnect Sahayak. Ask me about your work for today, what is overdue, or the history of a complaint, for example: JN-2026-000123 history.'
-              : 'Namaste! I am NagrikConnect Sahayak. Ask me where your complaint is, how to report a problem, or anything about this app.',
+              ? 'Namaste! I am MyNivjan Sahayak. Ask me about your work for today, what is overdue, or the history of a complaint, for example: JN-2026-000123 history.'
+              : 'Namaste! I am MyNivjan Sahayak. Ask me where your complaint is, how to report a problem, or anything about this app.',
           style: TextStyle(color: JanColors.ink),
         ),
         const SizedBox(height: JanSpace.sm),
