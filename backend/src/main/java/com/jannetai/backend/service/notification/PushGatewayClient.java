@@ -3,6 +3,8 @@ package com.jannetai.backend.service.notification;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.FirebaseOptions;
+import com.google.firebase.messaging.AndroidConfig;
+import com.google.firebase.messaging.AndroidNotification;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.Message;
@@ -84,6 +86,12 @@ public class PushGatewayClient {
                         .setNotification(Notification.builder()
                                 .setTitle(title)
                                 .setBody(message)
+                                .build())
+                        // A visitor waits at the gate: show it at once, also when the phone sleeps.
+                        // The app makes this channel (PushMessages.kt).
+                        .setAndroidConfig(AndroidConfig.builder()
+                                .setPriority(AndroidConfig.Priority.HIGH)
+                                .setNotification(AndroidNotification.builder().setChannelId("messages").build())
                                 .build())
                         .build();
                 FirebaseMessaging.getInstance().send(fcmMessage);

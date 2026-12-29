@@ -40,8 +40,28 @@ public class SocietyNotifier {
         this.membershipRepository = membershipRepository;
     }
 
-    /** One in-app notification for one person. */
+    /** Also shows a message on the person's phone; set by {@link SocietyAlerts}. */
+    interface Phone {
+        void push(Long userId, String title, String message);
+    }
+
+    private volatile Phone phone;
+
+    void setPhone(Phone phone) {
+        this.phone = phone;
+    }
+
+    /** One in-app notification for one person and, when possible, a push to their phone. */
     public void notifyUser(Long userId, String message) {
+        save(userId, message);
+        Phone to = phone;
+        if (to != null) {
+            to.push(userId, "MyNivjan", message);
+        }
+    }
+
+    /** Only the in-app notification. */
+    void save(Long userId, String message) {
         if (userId == null || message == null || message.isBlank()) {
             return;
         }

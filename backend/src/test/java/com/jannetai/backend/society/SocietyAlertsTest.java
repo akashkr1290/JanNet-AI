@@ -55,7 +55,7 @@ class SocietyAlertsTest {
     @Test
     void withoutPushConfiguredOnlyTheInAppMessageIsSaved() {
         alerts.alertUser(7L, "MyNivjan Society", "Visitor at the gate");
-        verify(notifier).notifyUser(7L, "Visitor at the gate");
+        verify(notifier).save(7L, "Visitor at the gate");
         verify(push, never()).send(anyLong(), anyString(), anyString());
     }
 
@@ -63,7 +63,7 @@ class SocietyAlertsTest {
     void withPushConfiguredThePhoneGetsAPushToo() {
         pushOn();
         alerts.alertUser(7L, "Demo Greens: visitor", "Ravi (delivery) is at the gate for A-101");
-        verify(notifier).notifyUser(7L, "Ravi (delivery) is at the gate for A-101");
+        verify(notifier).save(7L, "Ravi (delivery) is at the gate for A-101");
         verify(push).send(7L, "Demo Greens: visitor", "Ravi (delivery) is at the gate for A-101");
     }
 
@@ -73,7 +73,7 @@ class SocietyAlertsTest {
         when(settings.findByScopeAndScopeIdAndKey(SettingScope.USER, 7L, NotificationPreferenceKey.PUSH_ENABLED.key()))
                 .thenReturn(Optional.of(Setting.builder().value("false").build()));
         alerts.alertUser(7L, "t", "m");
-        verify(notifier).notifyUser(7L, "m");
+        verify(notifier).save(7L, "m");
         verify(push, never()).send(anyLong(), anyString(), anyString());
     }
 
@@ -82,15 +82,15 @@ class SocietyAlertsTest {
         pushOn();
         doThrow(new RuntimeException("FCM down")).when(push).send(anyLong(), anyString(), anyString());
         alerts.alertUser(7L, "t", "m");
-        verify(notifier).notifyUser(7L, "m");
+        verify(notifier).save(7L, "m");
     }
 
     @Test
     void rolesAreAlertedOncePerPerson() {
         when(notifier.members(9L, EnumSet.of(SocietyRole.GUARD), 1L)).thenReturn(Set.of(2L, 3L));
         alerts.alertRoles(9L, EnumSet.of(SocietyRole.GUARD), 1L, "SOS", "SOS from A-101");
-        verify(notifier).notifyUser(2L, "SOS from A-101");
-        verify(notifier).notifyUser(3L, "SOS from A-101");
-        verify(notifier, never()).notifyUser(eq(1L), anyString());
+        verify(notifier).save(2L, "SOS from A-101");
+        verify(notifier).save(3L, "SOS from A-101");
+        verify(notifier, never()).save(eq(1L), anyString());
     }
 }

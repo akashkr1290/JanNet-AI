@@ -16,7 +16,7 @@ import java.util.Collection;
 import java.util.concurrent.Executor;
 
 /**
- * Time-critical JanNet Society messages (a visitor waiting at the gate, an SOS):
+ * JanNet Society messages with a title (a visitor waiting at the gate, an SOS):
  * the in-app notification from {@link SocietyNotifier} plus a phone push
  * through Firebase Cloud Messaging, sent on the notification pool so the
  * guard's request never waits for it.
@@ -45,6 +45,7 @@ public class SocietyAlerts {
         this.properties = properties;
         this.settingRepository = settingRepository;
         this.executor = executor;
+        notifier.setPhone(this::push);
     }
 
     /** In-app notification and, when possible, a push to every device of the person. */
@@ -52,8 +53,12 @@ public class SocietyAlerts {
         if (userId == null || message == null || message.isBlank()) {
             return;
         }
-        notifier.notifyUser(userId, message);
-        if (!pushConfigured() || !pushWanted(userId)) {
+        notifier.save(userId, message);
+        push(userId, title, message);
+    }
+
+    private void push(Long userId, String title, String message) {
+        if (userId == null || message == null || message.isBlank() || !pushConfigured() || !pushWanted(userId)) {
             return;
         }
         try {
