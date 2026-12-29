@@ -37,7 +37,11 @@ public class WorkforceStore {
                             String status, long addedByUserId, LocalDateTime createdAt) {
     }
 
-    public record HelperUnitRow(long helperId, String unitId, String unitLabel, boolean alertsOn) {
+    public record HelperUnitRow(long helperId, String unitId, String unitLabel, boolean alertsOn, Integer dayRate) {
+
+        public HelperUnitRow(long helperId, String unitId, String unitLabel, boolean alertsOn) {
+            this(helperId, unitId, unitLabel, alertsOn, null);
+        }
     }
 
     public record VisitRow(long id, long helperId, LocalDateTime inAt, String inByName, LocalDateTime outAt,
@@ -298,11 +302,11 @@ public class WorkforceStore {
         if (helperIds.isEmpty()) {
             return units;
         }
-        db.query("SELECT helper_id, unit_public_id, unit_label, notify FROM daily_helper_units "
+        db.query("SELECT helper_id, unit_public_id, unit_label, notify, day_rate FROM daily_helper_units "
                         + "WHERE helper_id IN (:ids) ORDER BY unit_label",
                 new MapSqlParameterSource("ids", helperIds),
                 (rs, i) -> new HelperUnitRow(rs.getLong("helper_id"), rs.getString("unit_public_id"),
-                        rs.getString("unit_label"), rs.getBoolean("notify")))
+                        rs.getString("unit_label"), rs.getBoolean("notify"), rs.getObject("day_rate", Integer.class)))
                 .forEach(u -> units.computeIfAbsent(u.helperId(), k -> new ArrayList<>()).add(u));
         return units;
     }
@@ -336,6 +340,15 @@ public class WorkforceStore {
     public boolean setNotify(NamedParameterJdbcTemplate db, long helperId, String unitId, boolean notify) {
         return db.update("UPDATE daily_helper_units SET notify = :n WHERE helper_id = :h AND unit_public_id = :u",
                 new MapSqlParameterSource("h", helperId).addValue("u", unitId).addValue("n", notify)) == 1;
+    }
+
+    /** Rupees for one day in this flat; null = not set. */
+    public boolean setDayRate(NamedParameterJdbcTemplate db, long helperId, String unitId, Integer rupees) {
+        int linked = db.queryForObject("SELECT COUNT(*) FROM daily_helper_units WHERE helper_id = :h AND unit_public_id = :u",
+                new MapSqlParameterSource("h", helperId).addValue("u", unitId), Integer.class);
+        db.update("UPDATE daily_helper_units SET day_rate = :rate WHERE helper_id = :h AND unit_public_id = :u",
+                new MapSqlParameterSource("h", helperId).addValue("u", unitId).addValue("rate", rupees));
+        return linked == 1;
     }
 
     // ----- daily help visits -----

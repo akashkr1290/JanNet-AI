@@ -3,6 +3,7 @@ package com.jannetai.backend.society.web;
 import com.jannetai.backend.society.workforce.DailyHelpService;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.AddHelperRequest;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.AttendanceResponse;
+import com.jannetai.backend.society.workforce.dto.WorkforceDtos.DayRateRequest;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.GateHelperResponse;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.GatePassRequest;
 import com.jannetai.backend.society.workforce.dto.WorkforceDtos.HelperResponse;
@@ -61,6 +62,13 @@ public class DailyHelpController {
     public HelperResponse notify(@PathVariable String helperId, @PathVariable String unitId,
                                  @RequestBody NotifyRequest request) {
         return dailyHelpService.setNotify(helperId, unitId, request.alertsOn());
+    }
+
+    @Operation(summary = "Resident: what my flat pays for one day (null = not set)")
+    @PutMapping("/{helperId}/flats/{unitId}/day-rate")
+    public HelperResponse dayRate(@PathVariable String helperId, @PathVariable String unitId,
+                                  @RequestBody DayRateRequest request) {
+        return dailyHelpService.setDayRate(helperId, unitId, request.dayRate());
     }
 
     @Operation(summary = "Resident: give 1 to 5 stars")

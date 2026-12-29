@@ -150,6 +150,21 @@ public class DailyHelpService {
         return toResidentResponses(society, db, List.of(h), access.myHomes(society).keySet()).get(0);
     }
 
+    /** What my flat pays for one day, to work out the month; null clears it. Other flats never see it. */
+    public HelperResponse setDayRate(String helperPublicId, String unitId, Integer rupees) {
+        if (rupees != null && (rupees < 1 || rupees > 100_000)) {
+            throw new IllegalArgumentException("Pay for one day: 1 to 100000 rupees");
+        }
+        CurrentSociety society = SocietyContext.require();
+        access.requireMyHome(society, unitId, HomeRight.MANAGE_HELP);
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        HelperRow h = store.helper(db, helperPublicId).orElseThrow(DailyHelpService::notFound);
+        if (!store.setDayRate(db, h.id(), unitId, rupees)) {
+            throw notFound();
+        }
+        return toResidentResponses(society, db, List.of(h), access.myHomes(society).keySet()).get(0);
+    }
+
     /** 1 to 5 stars from a resident of a flat the person works in; a new rating replaces the old one. */
     public HelperResponse rate(String helperPublicId, Integer stars) {
         if (stars == null || stars < 1 || stars > 5) {
@@ -325,7 +340,7 @@ public class DailyHelpService {
         for (HelperRow h : helpers) {
             List<HelperFlat> flats = units.getOrDefault(h.id(), List.of()).stream()
                     .filter(u -> myUnits.contains(u.unitId()))
-                    .map(u -> new HelperFlat(u.unitId(), u.unitLabel(), u.alertsOn()))
+                    .map(u -> new HelperFlat(u.unitId(), u.unitLabel(), u.alertsOn(), u.dayRate()))
                     .toList();
             List<VisitRow> mine = visits.stream().filter(v -> v.helperId() == h.id()).toList();
             Optional<VisitRow> inside = store.openVisit(db, h.id());

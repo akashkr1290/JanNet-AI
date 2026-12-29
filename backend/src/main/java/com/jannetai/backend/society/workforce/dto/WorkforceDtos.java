@@ -52,7 +52,11 @@ public final class WorkforceDtos {
     public record NotifyRequest(@JsonProperty("notify") Boolean alertsOn) {
     }
 
-    public record HelperFlat(String unitId, String unitLabel, @JsonProperty("notify") boolean alertsOn) {
+    /** dayRate: rupees this flat pays for one day, null when not set. */
+    public record HelperFlat(String unitId, String unitLabel, @JsonProperty("notify") boolean alertsOn, Integer dayRate) {
+    }
+
+    public record DayRateRequest(Integer dayRate) {
     }
 
     public record StarsRequest(Integer stars) {
