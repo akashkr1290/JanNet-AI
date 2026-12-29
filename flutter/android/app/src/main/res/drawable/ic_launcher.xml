@@ -1,39 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NagrikConnect launcher icon as a text-only vector drawable (supported natively
-     on minSdk 24+). Same mark as lib/core/widgets/jan_logo.dart. Replace with a
-     full icon set (adaptive layers) before a store release. -->
+<!-- MyNivjan app icon before Android 8. Same mark as lib/core/widgets/jan_logo.dart. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="100"
     android:viewportHeight="100">
     <path
-        android:fillColor="#0F4FD8"
-        android:pathData="M24,0H76A24,24 0,0 1,100 24V76A24,24 0,0 1,76 100H24A24,24 0,0 1,0 76V24A24,24 0,0 1,24 0Z" />
+        android:pathData="M23,0H77A23,23 0,0 1,100 23V77A23,23 0,0 1,77 100H23A23,23 0,0 1,0 77V23A23,23 0,0 1,23 0Z">
+        <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="0" android:endX="100" android:endY="100"><item android:offset="0" android:color="#3B8BFF" /><item android:offset="0.5" android:color="#0F4FD8" /><item android:offset="1" android:color="#07226B" /></gradient></aapt:attr>
+    </path>
     <group
-        android:translateX="14"
-        android:translateY="14"
-        android:scaleX="0.72"
-        android:scaleY="0.72">
+        android:translateX="13"
+        android:translateY="13"
+        android:scaleX="0.74"
+        android:scaleY="0.74">
         <path
-            android:strokeColor="#FFA81F"
-            android:strokeWidth="3.5"
-            android:strokeLineCap="round"
-            android:pathData="M74,20L48,26L26,20" />
-        <path
-            android:strokeColor="#FFFFFF"
-            android:strokeWidth="14"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:pathData="M26,84V42L74,84V38" />
-        <path
-            android:fillColor="#FFA81F"
-            android:pathData="M66,20A8,8 0,1 1,82 20A8,8 0,1 1,66 20Z" />
-        <path
-            android:fillColor="#FFA81F"
-            android:pathData="M42,26A6,6 0,1 1,54 26A6,6 0,1 1,42 26Z" />
-        <path
-            android:fillColor="#FFA81F"
-            android:pathData="M21,20A5,5 0,1 1,31 20A5,5 0,1 1,21 20Z" />
+            android:pathData="M50,8.5Q53,8.5 55.6,10.7L87,36.2Q91,39.6 91,45V77Q91,91 77,91H23Q9,91 9,77V45Q9,39.6 13,36.2L44.4,10.7Q47,8.5 50,8.5Z">
+            <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="8.5" android:endX="0" android:endY="91"><item android:offset="0" android:color="#FFFFFF" /><item android:offset="1" android:color="#DCE9FF" /></gradient></aapt:attr>
+        </path>
+        <group
+            android:translateX="17"
+            android:translateY="24.5"
+            android:scaleX="0.66"
+            android:scaleY="0.66">
+            <path
+                android:pathData="M17,47A9,9 0,0 1,35 47V83A9,9 0,0 1,17 83Z">
+                <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="38" android:endX="0" android:endY="92"><item android:offset="0" android:color="#4FA3FF" /><item android:offset="1" android:color="#0F4FD8" /></gradient></aapt:attr>
+            </path>
+            <path
+                android:pathData="M65,47A9,9 0,0 1,83 47V83A9,9 0,0 1,65 83Z">
+                <aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="38" android:endX="0" android:endY="92"><item android:offset="0" android:color="#FFC24D" /><item android:offset="1" android:color="#FF8A1F" /></gradient></aapt:attr>
+            </path>
+            <path
+                android:strokeWidth="18"
+                android:strokeLineCap="round"
+                android:pathData="M26,47L74,83">
+                <aapt:attr name="android:strokeColor"><gradient android:type="linear" android:startX="26" android:startY="47" android:endX="74" android:endY="83"><item android:offset="0" android:color="#0A3FAE" /><item android:offset="0.55" android:color="#1B62EE" /><item android:offset="1" android:color="#2F7BFF" /></gradient></aapt:attr>
+            </path>
+            <path
+                android:pathData="M15,21A11,11 0,1 1,37 21A11,11 0,1 1,15 21Z">
+                <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="22.7" android:centerY="16.6" android:gradientRadius="17.6"><item android:offset="0" android:color="#BFE0FF" /><item android:offset="0.45" android:color="#4FA3FF" /><item android:offset="1" android:color="#0F4FD8" /></gradient></aapt:attr>
+            </path>
+            <path
+                android:pathData="M63,21A11,11 0,1 1,85 21A11,11 0,1 1,63 21Z">
+                <aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="70.7" android:centerY="16.6" android:gradientRadius="17.6"><item android:offset="0" android:color="#FFE2A3" /><item android:offset="0.45" android:color="#FFB02E" /><item android:offset="1" android:color="#F28A12" /></gradient></aapt:attr>
+            </path>
+        </group>
     </group>
 </vector>
