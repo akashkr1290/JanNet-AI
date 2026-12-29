@@ -57,8 +57,8 @@ cmd_get() {
   if command -v wslpath > /dev/null && command -v cmd.exe > /dev/null; then
     windows=$(cd /mnt/c && cmd.exe /c 'echo %USERPROFILE%' 2> /dev/null | tr -d '\r' || true)
     windows=$(wslpath "$windows" 2> /dev/null || true)
-    if [ -n "$windows" ] && [ -d "$windows/Downloads" ] && cp "$apk" "$windows/Downloads/NagrikConnect-$(version).apk"; then
-      apk="Downloads/NagrikConnect-$(version).apk"
+    if [ -n "$windows" ] && [ -d "$windows/Downloads" ] && cp "$apk" "$windows/Downloads/MyNivjan-$(version).apk"; then
+      apk="Downloads/MyNivjan-$(version).apk"
     fi
   fi
   say "Ready: $apk"

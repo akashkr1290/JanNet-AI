@@ -6,14 +6,14 @@ the phone's processor from our server, checks its SHA-256 and gives it to Androi
 
 What Android asks for:
 
-- The first time, the person allows NagrikConnect to install apps (its settings page opens) and
+- The first time, the person allows MyNivjan to install apps (its settings page opens) and
   confirms the installation. This cannot be skipped.
 - From Android 12 on, later updates may install without asking. Older versions ask each time.
 - The new app must be signed with the **same key** as the installed one, otherwise Android refuses it.
 
 Builds before v0.11.0 have no Update button and were signed with a different key each time. Everyone
 uninstalls that app **once** and installs v0.11.0 from
-`https://<API address>/api/v1/public/app/NagrikConnect.apk`. The data is on the server; people sign in again.
+`https://<API address>/api/v1/public/app/MyNivjan.apk` (the old address ending in `NagrikConnect.apk` still works). The data is on the server; people sign in again.
 
 ## Once: the signing key
 

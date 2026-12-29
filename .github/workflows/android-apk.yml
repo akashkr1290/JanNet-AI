@@ -114,7 +114,7 @@ jobs:
       - name: Name the APKs after the version
         id: apk
         run: |
-          base="NagrikConnect-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}"
+          base="MyNivjan-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}"
           out=flutter/build/app/outputs/flutter-apk
           mkdir apk
           cp "$out/app-arm64-v8a-release.apk" "apk/${base}-most-phones.apk"

@@ -427,8 +427,10 @@ cmd_publish_app() {
     sudo install -m 644 "$from/$name" "$APP_FILES/$name"
   done < <(jq -r '.files[] | "\(.name) \(.sha256)"' "$from/latest.json")
   # One address that always gives the newest app, for people who do not have it yet.
-  sudo install -m 644 "$from/$(jq -r '.files["arm64-v8a"].name' "$from/latest.json")" "$APP_FILES/NagrikConnect.apk.new"
-  sudo mv "$APP_FILES/NagrikConnect.apk.new" "$APP_FILES/NagrikConnect.apk"
+  # NagrikConnect.apk is the address from before the app was called MyNivjan; links to it still work.
+  sudo install -m 644 "$from/$(jq -r '.files["arm64-v8a"].name' "$from/latest.json")" "$APP_FILES/MyNivjan.apk.new"
+  sudo mv "$APP_FILES/MyNivjan.apk.new" "$APP_FILES/MyNivjan.apk"
+  sudo ln -sfn MyNivjan.apk "$APP_FILES/NagrikConnect.apk"
   sudo install -m 644 "$from/latest.json" "$APP_FILES/latest.json.new"
   sudo mv "$APP_FILES/latest.json.new" "$APP_FILES/latest.json"
   # Phones may still be downloading the build before this one: keep two builds.
