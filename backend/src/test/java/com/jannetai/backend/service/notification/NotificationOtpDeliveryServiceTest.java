@@ -112,7 +112,7 @@ class NotificationOtpDeliveryServiceTest {
 
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
         verify(emailGatewayClient).send(eq("asha@example.org"), anyString(), body.capture());
-        assertThat(body.getValue()).contains("246810").contains("registration");
+        assertThat(body.getValue()).contains("\n\n246810\n\n").contains("confirm your e-mail address");
         verify(smsGatewayClient, never()).send(any(), any(), any());
     }
 

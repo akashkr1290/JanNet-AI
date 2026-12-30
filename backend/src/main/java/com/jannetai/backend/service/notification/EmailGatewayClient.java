@@ -5,10 +5,13 @@ import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
+
+import java.io.UnsupportedEncodingException;
 
 /**
  * Real SMTP email delivery for the Notification Module (Phase 15, SRS
@@ -31,6 +34,9 @@ import org.springframework.stereotype.Component;
 public class EmailGatewayClient {
 
     private static final Logger log = LoggerFactory.getLogger(EmailGatewayClient.class);
+
+    /** The name people see in their inbox instead of the address. */
+    private static final String SENDER = "MyNivjan";
 
     private final JavaMailSender mailSender;
     private final NotificationProperties properties;
@@ -58,13 +64,13 @@ public class EmailGatewayClient {
         }
         try {
             MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
-            helper.setFrom(properties.getEmail().getFromAddress());
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(properties.getEmail().getFromAddress(), SENDER);
             helper.setTo(toAddress);
             helper.setSubject(subject);
-            helper.setText(body, false);
+            write(helper, subject, body);
             mailSender.send(message);
-        } catch (MailException | jakarta.mail.MessagingException e) {
+        } catch (MailException | jakarta.mail.MessagingException | UnsupportedEncodingException e) {
             throw new NotificationDeliveryException("Failed to send email to " + PiiMask.email(toAddress) + ": " + e.getMessage(), e);
         }
         return DeliveryOutcome.SENT;
@@ -81,15 +87,21 @@ public class EmailGatewayClient {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom(properties.getEmail().getFromAddress());
+            helper.setFrom(properties.getEmail().getFromAddress(), SENDER);
             helper.setTo(toAddress);
             helper.setSubject(subject);
-            helper.setText(body, false);
+            write(helper, subject, body);
             helper.addAttachment(fileName, new org.springframework.core.io.ByteArrayResource(content), contentType);
             mailSender.send(message);
-        } catch (MailException | jakarta.mail.MessagingException e) {
+        } catch (MailException | jakarta.mail.MessagingException | UnsupportedEncodingException e) {
             throw new NotificationDeliveryException("Failed to send email to " + PiiMask.email(toAddress) + ": " + e.getMessage(), e);
         }
         return DeliveryOutcome.SENT;
+    }
+
+    /** The plain text, and the same as a designed page for mail programs that show HTML. */
+    private static void write(MimeMessageHelper helper, String subject, String body) throws jakarta.mail.MessagingException {
+        helper.setText(body, EmailPage.html(subject, body));
+        helper.addInline(EmailPage.LOGO, new ClassPathResource("email/logo.png"), "image/png");
     }
 }

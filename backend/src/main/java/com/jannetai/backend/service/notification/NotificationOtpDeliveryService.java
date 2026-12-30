@@ -127,7 +127,8 @@ public class NotificationOtpDeliveryService implements OtpDeliveryService {
             throw new OtpDeliveryException("E-mail delivery is not configured");
         }
         try {
-            DeliveryOutcome outcome = emailGatewayClient.send(emailAddress, "MyNivjan verification code", render(otpCode, purpose));
+            DeliveryOutcome outcome = emailGatewayClient.send(emailAddress, emailSubject(purposeLabel),
+                    emailText(otpCode, purposeLabel));
             if (outcome != DeliveryOutcome.SENT) {
                 throw new OtpDeliveryException("E-mail delivery is not configured");
             }
@@ -137,6 +138,27 @@ public class NotificationOtpDeliveryService implements OtpDeliveryService {
         }
         log.info("OTP_EMAIL_ACCEPTED purpose={} to={} (accepted by the SMTP server; mailbox delivery is not confirmed)",
                 purpose, PiiMask.email(emailAddress));
+    }
+
+    private static String emailSubject(String purposeLabel) {
+        return switch (purposeLabel == null ? "" : purposeLabel) {
+            case "LOGIN_MFA" -> "Your MyNivjan sign-in code";
+            case "REGISTRATION" -> "Confirm your MyNivjan account";
+            case "PASSWORD_RESET" -> "Your code for a new MyNivjan password";
+            default -> "Your MyNivjan code";
+        };
+    }
+
+    /** The code stands alone on its line: EmailPage shows it in a big box. */
+    private static String emailText(String otpCode, String purposeLabel) {
+        String why = switch (purposeLabel == null ? "" : purposeLabel) {
+            case "LOGIN_MFA" -> "Enter this code in MyNivjan to finish signing in.";
+            case "REGISTRATION" -> "Welcome to MyNivjan. Enter this code in the app to confirm your e-mail address.";
+            case "PASSWORD_RESET" -> "Enter this code in MyNivjan to choose a new password.";
+            default -> "Enter this code in MyNivjan.";
+        };
+        return why + "\n\n" + otpCode + "\n\nThe code works for " + OTP_VALIDITY_MINUTES + " minutes and only once.\n\n"
+                + "Did you not ask for it? Then do nothing and do not share the code with anyone.";
     }
 
     private String render(String otpCode, String purpose) {
