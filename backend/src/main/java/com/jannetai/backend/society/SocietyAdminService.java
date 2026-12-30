@@ -125,6 +125,32 @@ public class SocietyAdminService {
                 user.getFullName(), membership.getStatus());
     }
 
+    @Transactional(readOnly = true)
+    public List<SocietyAdminResponse> admins(String societyPublicId) {
+        Society society = find(societyPublicId);
+        return membershipRepository.findInSociety(society.getSocietyId(), MembershipStatus.APPROVED).stream()
+                .filter(m -> m.getRole() == SocietyRole.SOCIETY_ADMIN)
+                .map(m -> new SocietyAdminResponse(m.getPublicId(), society.getPublicId(), m.getUser().getUserId(),
+                        m.getUser().getFullName(), m.getStatus())).toList();
+    }
+
+    /** For a society with no second admin who could agree. */
+    @Transactional
+    public List<SocietyAdminResponse> removeAdmin(User actor, String societyPublicId, String membershipId) {
+        Society society = find(societyPublicId);
+        SocietyMembership m = membershipRepository.findByPublicIdWithSocietyAndUser(membershipId)
+                .filter(x -> x.getSociety().getSocietyId().equals(society.getSocietyId())
+                        && x.getRole() == SocietyRole.SOCIETY_ADMIN && x.getStatus() == MembershipStatus.APPROVED)
+                .orElseThrow(() -> new ResourceNotFoundException("Society Admin not found"));
+        m.setStatus(MembershipStatus.REMOVED);
+        m.setDecidedBy(actor);
+        m.setDecidedAt(LocalDateTime.now());
+        membershipRepository.save(m);
+        auditService.record(actor, "SOCIETY_ADMIN_REMOVED", "SOCIETY", society.getSocietyId(),
+                AuditJson.of("society_id", society.getPublicId(), "user_id", m.getUser().getUserId()));
+        return admins(societyPublicId).stream().filter(a -> !a.membershipId().equals(membershipId)).toList();
+    }
+
     /**
      * @param brandNew true on first creation: an already existing database is
      *                 refused instead of adopted (SocietyProvisioner#provisionNew)
