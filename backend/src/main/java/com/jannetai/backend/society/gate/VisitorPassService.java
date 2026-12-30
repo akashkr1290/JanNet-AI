@@ -196,7 +196,8 @@ public class VisitorPassService {
                 : null;
         return new PassResponse(p.publicId(), p.code(), p.unitPublicId(), p.unitLabel(), p.guestName(), p.kind(),
                 p.guestCount(), p.vehiclePlate(), p.validFrom(), p.validUntil(), p.status(), p.usedAt(), p.createdAt(),
-                p.createdByName(), share, p.regular());
+                p.createdByName(), share, p.regular(),
+                share == null ? null : VisitorCodePage.PUBLIC_PATH + society.publicId() + "/" + p.publicId());
     }
 
     /** A time typed in Indian time, as stored (UTC). */
