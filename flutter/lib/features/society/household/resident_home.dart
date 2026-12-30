@@ -138,7 +138,7 @@ class _ResidentHomeState extends State<ResidentHome> {
                 : 'The owner lives in this flat and decides about visitors.'),
         const SizedBox(height: JanSpace.sm),
       ],
-      _Actions([
+      HomeActions([
         if (atHome && may((r) => r.makeCodes))
           (Icons.vpn_key_outlined, 'Let in a guest', () => _open(const PreApproveScreen())),
         if (atHome && may((r) => r.makeCodes))
@@ -152,7 +152,7 @@ class _ResidentHomeState extends State<ResidentHome> {
           (Icons.visibility_outlined, 'Flat activity', () => _open(FlatActivityScreen(home: watched.first))),
         if (atHome && may((r) => r.manageHelp))
           (Icons.shopping_bag_outlined, 'Gate pass', () => _gatePass(helpers)),
-        if (atHome) (Icons.event_available_outlined, 'Amenities', () => _open(const AmenitiesScreen())),
+        if (atHome) (Icons.event_available_outlined, 'Facilities', () => _open(const AmenitiesScreen())),
         (Icons.phone_outlined, 'Contacts', () => _open(const ContactsScreen())),
         (Icons.menu_book_outlined, 'Ledger', () => _open(const LedgerScreen())),
       ]),
@@ -243,9 +243,10 @@ class _FlatHeader extends StatelessWidget {
 }
 
 /// Shortcuts, four in a row on a phone and more on a wide screen.
-class _Actions extends StatelessWidget {
+/// Round buttons, four in a row on a phone.
+class HomeActions extends StatelessWidget {
   final List<(IconData, String, VoidCallback)> actions;
-  const _Actions(this.actions);
+  const HomeActions(this.actions, {super.key});
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(

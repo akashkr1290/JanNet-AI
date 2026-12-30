@@ -11,12 +11,16 @@ import '../auth/auth_navigation.dart';
 import '../notifications/screens/notifications_screen.dart';
 import '../notifications/unread_messages.dart';
 import '../settings/screens/personal_settings_screen.dart';
+import 'admin/admin_home.dart';
+import 'admin/people_flats_screen.dart';
 import 'audit/society_audit_screen.dart';
 import 'billing/billing_screen.dart';
 import 'billing/ledger_view.dart';
 import 'billing/my_bills_screen.dart';
 import 'community/community_board_screen.dart';
+import 'gate/blocklist_screen.dart';
 import 'gate/guard_desk_screen.dart';
+import 'gate/register_day.dart';
 import 'gate/resident_visitors_screen.dart';
 import 'gate/sos_screen.dart';
 import 'guard/reports_screen.dart';
@@ -46,13 +50,12 @@ import 'workforce/staff_gate_screen.dart';
 import 'workforce/workers_live_screen.dart';
 
 /// Home inside a society. Tabs depend on my roles in this society:
-/// everyone gets Home; the maintenance team and Society Admin get Queue (and
-/// the maintenance team Workers); workers get My jobs; other residents get
-/// Helpdesk (their complaints) and Visitors (visitors of their flats); guards get Gate (first, for a person who
-/// is only a guard) and My shift (the Society Admin opens the gate desk from Home); the Society Admin also gets Flats and Members; workers
-/// get Duty; residents get Community (the others open it from Home) and My flat
-/// (people, rights and requests); staff get My roles. A person who is only a
-/// resident sees ResidentHome, everyone else a list of what they can open.
+/// everyone gets Home; the Society Admin People, Money, Repairs and All tools;
+/// the maintenance team Queue and Workers; workers My jobs and Duty; guards
+/// Gate (first, for a person who is only a guard) and My shift; other residents
+/// Helpdesk, Visitors and Community; residents My flat (people, rights and
+/// requests); staff My roles. The Society Admin sees AdminHome, a person who is
+/// only a resident ResidentHome, everyone else a list of what they can open.
 class SocietyHomeScreen extends StatefulWidget {
   const SocietyHomeScreen({super.key});
 
@@ -118,11 +121,29 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             heading: _onlyResident ? null : _session.societyName ?? 'My society',
             builder: (_) => _onlyResident
                 ? ResidentHome(onOpenTab: _openTab)
-                : _SocietyOverview(onOpenTab: _openTab),
+                : _session.isAdmin
+                    ? AdminHome(onOpenTab: _openTab)
+                    : _SocietyOverview(onOpenTab: _openTab),
           ),
+        if (_session.isAdmin) ...[
+          JanDestination(
+            label: 'People',
+            icon: Icons.groups_outlined,
+            selectedIcon: Icons.groups_rounded,
+            heading: 'People and flats',
+            builder: (_) => const PeopleFlatsScreen(),
+          ),
+          JanDestination(
+            label: 'Money',
+            icon: Icons.currency_rupee_outlined,
+            selectedIcon: Icons.currency_rupee_rounded,
+            heading: 'Accounting and Billing',
+            builder: (_) => const BillingScreen(embedded: true),
+          ),
+        ],
         if (_staff)
           JanDestination(
-            label: 'Queue',
+            label: _session.isAdmin ? 'Repairs' : 'Queue',
             icon: Icons.list_alt_outlined,
             selectedIcon: Icons.list_alt_rounded,
             heading: 'Helpdesk queue',
@@ -192,30 +213,23 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             heading: 'Community Board',
             builder: (_) => const CommunityBoardScreen(embedded: true),
           ),
-        if (_session.isAdmin) ...[
+        if (_session.isAdmin)
           JanDestination(
-            label: 'Flats',
-            icon: Icons.apartment_outlined,
-            selectedIcon: Icons.apartment_rounded,
-            heading: 'Manage Blocks and Units',
-            builder: (_) => const SocietyUnitsScreen(embedded: true),
+            label: 'All tools',
+            icon: Icons.grid_view_outlined,
+            selectedIcon: Icons.grid_view_rounded,
+            heading: 'All tools',
+            builder: (_) => _SocietyOverview(onOpenTab: _openTab),
           ),
+        // At least two tabs for everybody; the Society Admin has enough without it.
+        if (_resident || !_session.isAdmin)
           JanDestination(
-            label: 'Members',
-            icon: Icons.groups_outlined,
-            selectedIcon: Icons.groups_rounded,
-            heading: 'Manage Resident Access',
-            builder: (_) => const SocietyMembersScreen(embedded: true),
+            label: _resident ? 'My flat' : 'My roles',
+            icon: Icons.person_outline_rounded,
+            selectedIcon: Icons.person_rounded,
+            heading: _resident ? 'My flat' : 'My roles',
+            builder: (_) => _resident ? const MyFlatScreen(embedded: true) : const _MyMemberships(),
           ),
-        ],
-        // Always present, so the bottom navigation has at least two tabs.
-        JanDestination(
-          label: _resident ? 'My flat' : 'My roles',
-          icon: Icons.person_outline_rounded,
-          selectedIcon: Icons.person_rounded,
-          heading: _resident ? 'My flat' : 'My roles',
-          builder: (_) => _resident ? const MyFlatScreen(embedded: true) : const _MyMemberships(),
-        ),
       ];
 
   @override
@@ -294,13 +308,13 @@ class _SocietyOverview extends StatelessWidget {
             icon: Icons.apartment_outlined,
             title: 'Manage Blocks and Units',
             subtitle: 'Add, edit or delete towers, flats, villas and shops.',
-            onTap: () => onOpenTab('Flats'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocietyUnitsScreen())),
           ),
           _Step(
             icon: Icons.how_to_reg_outlined,
             title: 'Manage Resident Access',
             subtitle: 'Check the flat and the proof before you approve.',
-            onTap: () => onOpenTab('Members'),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocietyMembersScreen())),
           ),
           _Step(
             icon: Icons.badge_outlined,
@@ -324,12 +338,12 @@ class _SocietyOverview extends StatelessWidget {
             icon: Icons.account_balance_wallet_outlined,
             title: 'Accounting and Billing',
             subtitle: 'Monthly bills, payments, expenses and the ledger.',
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BillingScreen())),
+            onTap: () => onOpenTab('Money'),
           ),
           _Step(
             icon: Icons.event_available_outlined,
-            title: 'Amenities',
-            subtitle: 'Hall, gym, court: what can be booked, and all bookings.',
+            title: 'Facilities',
+            subtitle: 'Hall, gym, pool, guest room: hours, rules, closed days and all bookings.',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AmenitiesScreen())),
           ),
           _Step(
@@ -355,6 +369,20 @@ class _SocietyOverview extends StatelessWidget {
                 ? onOpenTab('Gate')
                 : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GuardDeskScreen())),
           ),
+          if (session.isAdmin) ...[
+            _Step(
+              icon: Icons.menu_book_outlined,
+              title: 'Visitor register',
+              subtitle: 'Every visitor of one day, to read or download.',
+              onTap: () => openRegister(context),
+            ),
+            _Step(
+              icon: Icons.block_rounded,
+              title: 'Block list',
+              subtitle: 'People and vehicles that are not let in.',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlocklistScreen())),
+            ),
+          ],
           _Step(
             icon: Icons.report_problem_outlined,
             title: 'Reports from the gate',
@@ -400,7 +428,7 @@ class _SocietyOverview extends StatelessWidget {
             icon: Icons.list_alt_outlined,
             title: 'Helpdesk queue',
             subtitle: 'Pick categories AI was not sure about and give jobs to workers.',
-            onTap: () => onOpenTab('Queue'),
+            onTap: () => onOpenTab(session.isAdmin ? 'Repairs' : 'Queue'),
           ),
         ],
         if (session.roles.any(SocietyRole.residents.contains)) ...[
@@ -465,7 +493,7 @@ class _SocietyOverview extends StatelessWidget {
         if (resident && !session.isAdmin)
           _Step(
             icon: Icons.event_available_outlined,
-            title: 'Amenities',
+            title: 'Facilities',
             subtitle: 'Book the hall, gym or court.',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AmenitiesScreen())),
           ),

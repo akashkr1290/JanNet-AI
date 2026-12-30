@@ -20,7 +20,9 @@ enum _Tab { bills, payments, expenses, ledger }
 /// Society Admin: "Accounting and Billing". Drafts and bills of a month,
 /// payments to check, expenses, and the ledger residents see.
 class BillingScreen extends StatefulWidget {
-  const BillingScreen({super.key});
+  /// True as a tab of the society home (no own app bar).
+  final bool embedded;
+  const BillingScreen({super.key, this.embedded = false});
 
   @override
   State<BillingScreen> createState() => _BillingScreenState();
@@ -332,63 +334,73 @@ class _BillingScreenState extends State<BillingScreen> {
           ),
       ];
 
-  @override
-  Widget build(BuildContext context) => JanPage(
-        title: 'Accounting and Billing',
-        maxWidth: 900,
-        actions: [
-          IconButton(tooltip: trs('Bill settings'), onPressed: _settings, icon: const Icon(Icons.settings_outlined)),
-        ],
-        body: FutureBuilder<void>(
-          future: _future,
-          builder: (context, snapshot) {
-            final loading = snapshot.connectionState != ConnectionState.done;
-            final month = _month;
-            final List<Widget> content;
-            if (_tab == _Tab.ledger) {
-              content = const [LedgerView()];
-            } else if (loading) {
-              content = const [Padding(padding: EdgeInsets.all(JanSpace.xl), child: JanLoadingView())];
-            } else if (snapshot.hasError || month == null) {
-              content = [JanErrorState(message: '${snapshot.error}', onRetry: _reload)];
-            } else {
-              content = switch (_tab) {
-                _Tab.bills => _bills(month),
-                _Tab.payments => _payments(),
-                _ => _expenses(),
-              };
-            }
-            final head = [
-              Wrap(
-                spacing: JanSpace.xs,
-                runSpacing: JanSpace.xs,
-                children: [
-                  for (final (tab, label) in const [
-                    (_Tab.bills, 'Bills'),
-                    (_Tab.payments, 'Payments'),
-                    (_Tab.expenses, 'Expenses'),
-                    (_Tab.ledger, 'Ledger'),
-                  ])
-                    HelpdeskFilterChip(
-                      label: label,
-                      count: tab == _Tab.payments ? _pending.length : null,
-                      selected: _tab == tab,
-                      onTap: () => _open(tab),
-                    ),
-                ],
+  Widget get _body => FutureBuilder<void>(
+        future: _future,
+        builder: (context, snapshot) {
+          final loading = snapshot.connectionState != ConnectionState.done;
+          final month = _month;
+          final List<Widget> content;
+          if (_tab == _Tab.ledger) {
+            content = const [LedgerView()];
+          } else if (loading) {
+            content = const [Padding(padding: EdgeInsets.all(JanSpace.xl), child: JanLoadingView())];
+          } else if (snapshot.hasError || month == null) {
+            content = [JanErrorState(message: '${snapshot.error}', onRetry: _reload)];
+          } else {
+            content = switch (_tab) {
+              _Tab.bills => _bills(month),
+              _Tab.payments => _payments(),
+              _ => _expenses(),
+            };
+          }
+          final head = [
+            Wrap(
+              spacing: JanSpace.xs,
+              runSpacing: JanSpace.xs,
+              children: [
+                for (final (tab, label) in const [
+                  (_Tab.bills, 'Bills'),
+                  (_Tab.payments, 'Payments'),
+                  (_Tab.expenses, 'Expenses'),
+                  (_Tab.ledger, 'Ledger'),
+                ])
+                  HelpdeskFilterChip(
+                    label: label,
+                    count: tab == _Tab.payments ? _pending.length : null,
+                    selected: _tab == tab,
+                    onTap: () => _open(tab),
+                  ),
+              ],
+            ),
+            const SizedBox(height: JanSpace.sm),
+            if (widget.embedded)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                    onPressed: _settings, icon: const Icon(Icons.settings_outlined), label: const Text('Bill settings')),
               ),
-              const SizedBox(height: JanSpace.sm),
-              if (_error != null) ...[ErrorText(_error!), const SizedBox(height: JanSpace.sm)],
-            ];
-            final all = [...head, ...content];
-            return ListView.builder(
-              padding: const EdgeInsets.all(JanSpace.md),
-              itemCount: all.length,
-              itemBuilder: (_, i) => all[i],
-            );
-          },
-        ),
+            if (_error != null) ...[ErrorText(_error!), const SizedBox(height: JanSpace.sm)],
+          ];
+          final all = [...head, ...content];
+          return ListView.builder(
+            padding: const EdgeInsets.all(JanSpace.md),
+            itemCount: all.length,
+            itemBuilder: (_, i) => all[i],
+          );
+        },
       );
+
+  @override
+  Widget build(BuildContext context) => widget.embedded
+      ? _body
+      : JanPage(
+          title: 'Accounting and Billing',
+          maxWidth: 900,
+          actions: [
+            IconButton(tooltip: trs('Bill settings'), onPressed: _settings, icon: const Icon(Icons.settings_outlined)),
+          ],
+          body: _body,
+        );
 }
 
 /// One unit in the list of a month.

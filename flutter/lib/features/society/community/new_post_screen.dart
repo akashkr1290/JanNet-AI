@@ -14,7 +14,10 @@ import 'community_widgets.dart';
 /// Society Admin, who can also keep polls to themselves. Member posts are checked for abuse and spam.
 class NewPostScreen extends StatefulWidget {
   final BoardSettings settings;
-  const NewPostScreen({super.key, this.settings = const BoardSettings()});
+
+  /// What is chosen first; only the Society Admin starts with a notice.
+  final String kind;
+  const NewPostScreen({super.key, this.settings = const BoardSettings(), this.kind = PostKind.post});
 
   @override
   State<NewPostScreen> createState() => _NewPostScreenState();
@@ -25,7 +28,7 @@ class _NewPostScreenState extends State<NewPostScreen> {
   final _body = TextEditingController();
   final _place = TextEditingController();
   final List<TextEditingController> _options = [TextEditingController(), TextEditingController()];
-  String _kind = PostKind.post;
+  late String _kind = widget.kind;
   late DateTime _closes = DateTime.now().add(const Duration(days: 3));
   DateTime? _eventAt;
   bool _saving = false;
