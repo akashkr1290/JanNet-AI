@@ -12,10 +12,12 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
-/** SQL for contacts, moving and amenities (society migration V9). */
+/** SQL for contacts, moving and amenities (society migrations V9 and V11). */
 @Component
 public class LivingStore {
 
@@ -27,12 +29,22 @@ public class LivingStore {
                           String decidedByName, long createdByUserId, String createdByName, LocalDateTime createdAt) {
     }
 
-    public record AmenityRow(long id, String publicId, String name, String details, int openHour, int closeHour,
-                             int slotHours, int price, int daysAhead) {
+    public record AmenityRow(long id, String publicId, String name, String kind, String details, boolean bookable,
+                             int openHour, int closeHour, int slotHours, int places, Integer maxPeople, int price,
+                             int deposit, int daysAhead, boolean needsApproval, Integer monthLimit, boolean noDues,
+                             String photoKey) {
     }
 
+    public record ClosureRow(long id, String publicId, long amenityId, LocalDate fromDay, LocalDate toDay, String reason) {
+        public boolean on(LocalDate day) {
+            return !day.isBefore(fromDay) && !day.isAfter(toDay);
+        }
+    }
+
+    /** status: WAITING, BOOKED, REFUSED or CANCELLED. */
     public record BookingRow(long id, String publicId, long amenityId, String amenityName, LocalDate day, int startHour,
-                             int endHour, int price, String unitId, String unitLabel, long createdByUserId,
+                             int endHour, int placeNo, int price, int deposit, Integer guests, String note, String status,
+                             String decisionNote, String unitId, String unitLabel, long createdByUserId,
                              String createdByName) {
     }
 
@@ -49,19 +61,26 @@ public class LivingStore {
             + "created_by_name, created_at FROM move_requests ";
 
     private static final RowMapper<AmenityRow> AMENITY = (rs, i) -> new AmenityRow(rs.getLong("amenity_id"),
-            rs.getString("public_id"), rs.getString("name"), rs.getString("details"), rs.getInt("open_hour"),
-            rs.getInt("close_hour"), rs.getInt("slot_hours"), rs.getInt("price"), rs.getInt("days_ahead"));
-    private static final String AMENITY_SELECT = "SELECT amenity_id, public_id, name, details, open_hour, close_hour, "
-            + "slot_hours, price, days_ahead FROM amenities WHERE is_active = TRUE ";
+            rs.getString("public_id"), rs.getString("name"), rs.getString("kind"), rs.getString("details"),
+            rs.getBoolean("bookable"), rs.getInt("open_hour"), rs.getInt("close_hour"), rs.getInt("slot_hours"),
+            rs.getInt("places"), whole(rs, "max_people"), rs.getInt("price"), rs.getInt("deposit"),
+            rs.getInt("days_ahead"), rs.getBoolean("needs_approval"), whole(rs, "month_limit"),
+            rs.getBoolean("no_dues"), rs.getString("photo_key"));
+    private static final String AMENITY_SELECT = "SELECT amenity_id, public_id, name, kind, details, bookable, open_hour, "
+            + "close_hour, slot_hours, places, max_people, price, deposit, days_ahead, needs_approval, month_limit, "
+            + "no_dues, photo_key FROM amenities WHERE is_active = TRUE ";
 
     private static final RowMapper<BookingRow> BOOKING = (rs, i) -> new BookingRow(rs.getLong("booking_id"),
             rs.getString("public_id"), rs.getLong("amenity_id"), rs.getString("amenity_name"), day(rs, "booked_on"),
-            rs.getInt("start_hour"), rs.getInt("end_hour"), rs.getInt("price"), rs.getString("unit_public_id"),
-            rs.getString("unit_label"), rs.getLong("created_by_user_id"), rs.getString("created_by_name"));
+            rs.getInt("start_hour"), rs.getInt("end_hour"), rs.getInt("place_no"), rs.getInt("price"),
+            rs.getInt("deposit"), whole(rs, "guests"), rs.getString("note"), rs.getString("status"),
+            rs.getString("decision_note"), rs.getString("unit_public_id"), rs.getString("unit_label"),
+            rs.getLong("created_by_user_id"), rs.getString("created_by_name"));
     private static final String BOOKING_SELECT = "SELECT b.booking_id, b.public_id, b.amenity_id, a.name AS amenity_name, "
-            + "b.booked_on, b.start_hour, b.end_hour, b.price, b.unit_public_id, b.unit_label, b.created_by_user_id, "
-            + "b.created_by_name FROM amenity_bookings b JOIN amenities a ON a.amenity_id = b.amenity_id "
-            + "WHERE b.status = 'BOOKED' ";
+            + "b.booked_on, b.start_hour, b.end_hour, b.place_no, b.price, b.deposit, b.guests, b.note, b.status, "
+            + "b.decision_note, b.unit_public_id, b.unit_label, b.created_by_user_id, b.created_by_name "
+            + "FROM amenity_bookings b JOIN amenities a ON a.amenity_id = b.amenity_id "
+            + "WHERE b.status IN ('WAITING', 'BOOKED') ";
 
     // ----- contacts -----
 
@@ -136,11 +155,68 @@ public class LivingStore {
     }
 
     public void insertAmenity(NamedParameterJdbcTemplate db, AmenityRow a) {
-        db.update("INSERT INTO amenities (public_id, name, details, open_hour, close_hour, slot_hours, price, days_ahead) "
-                        + "VALUES (:id, :name, :details, :open, :close, :slot, :price, :ahead)",
-                new MapSqlParameterSource("id", a.publicId()).addValue("name", a.name()).addValue("details", a.details())
-                        .addValue("open", a.openHour()).addValue("close", a.closeHour()).addValue("slot", a.slotHours())
-                        .addValue("price", a.price()).addValue("ahead", a.daysAhead()));
+        db.update("INSERT INTO amenities (public_id, name, kind, details, bookable, open_hour, close_hour, slot_hours, "
+                        + "places, max_people, price, deposit, days_ahead, needs_approval, month_limit, no_dues) VALUES "
+                        + "(:id, :name, :kind, :details, :bookable, :open, :close, :slot, :places, :people, :price, "
+                        + ":deposit, :ahead, :approval, :limit, :noDues)", params(a));
+    }
+
+    public void updateAmenity(NamedParameterJdbcTemplate db, AmenityRow a) {
+        db.update("UPDATE amenities SET name = :name, kind = :kind, details = :details, bookable = :bookable, "
+                + "open_hour = :open, close_hour = :close, slot_hours = :slot, places = :places, max_people = :people, "
+                + "price = :price, deposit = :deposit, days_ahead = :ahead, needs_approval = :approval, "
+                + "month_limit = :limit, no_dues = :noDues WHERE public_id = :id", params(a));
+    }
+
+    private static MapSqlParameterSource params(AmenityRow a) {
+        return new MapSqlParameterSource("id", a.publicId()).addValue("name", a.name()).addValue("kind", a.kind())
+                .addValue("details", a.details()).addValue("bookable", a.bookable()).addValue("open", a.openHour())
+                .addValue("close", a.closeHour()).addValue("slot", a.slotHours()).addValue("places", a.places())
+                .addValue("people", a.maxPeople()).addValue("price", a.price()).addValue("deposit", a.deposit())
+                .addValue("ahead", a.daysAhead()).addValue("approval", a.needsApproval())
+                .addValue("limit", a.monthLimit()).addValue("noDues", a.noDues());
+    }
+
+    public void setPhoto(NamedParameterJdbcTemplate db, long id, String photoKey) {
+        db.update("UPDATE amenities SET photo_key = :key WHERE amenity_id = :id",
+                new MapSqlParameterSource("id", id).addValue("key", photoKey));
+    }
+
+    /** One booking after the other for this facility, until the transaction ends. */
+    public void lockAmenity(NamedParameterJdbcTemplate db, long id) {
+        db.queryForObject("SELECT amenity_id FROM amenities WHERE amenity_id = :id FOR UPDATE",
+                new MapSqlParameterSource("id", id), Long.class);
+    }
+
+    // ----- closed days -----
+
+    /** Closures that are not over; amenityId null = of every facility. */
+    public List<ClosureRow> closures(NamedParameterJdbcTemplate db, Long amenityId, LocalDate from) {
+        return db.query("SELECT closure_id, public_id, amenity_id, from_day, to_day, reason FROM amenity_closures "
+                        + "WHERE to_day >= :from " + (amenityId == null ? "" : "AND amenity_id = :amenity ")
+                        + "ORDER BY from_day, closure_id LIMIT 200",
+                new MapSqlParameterSource("from", from).addValue("amenity", amenityId),
+                (rs, i) -> new ClosureRow(rs.getLong("closure_id"), rs.getString("public_id"), rs.getLong("amenity_id"),
+                        day(rs, "from_day"), day(rs, "to_day"), rs.getString("reason")));
+    }
+
+    public void insertClosure(NamedParameterJdbcTemplate db, ClosureRow c, long userId) {
+        db.update("INSERT INTO amenity_closures (public_id, amenity_id, from_day, to_day, reason, created_by_user_id) "
+                        + "VALUES (:id, :amenity, :from, :to, :reason, :by)",
+                new MapSqlParameterSource("id", c.publicId()).addValue("amenity", c.amenityId())
+                        .addValue("from", c.fromDay()).addValue("to", c.toDay()).addValue("reason", c.reason())
+                        .addValue("by", userId));
+    }
+
+    public boolean deleteClosure(NamedParameterJdbcTemplate db, long amenityId, String publicId) {
+        return db.update("DELETE FROM amenity_closures WHERE public_id = :id AND amenity_id = :amenity",
+                new MapSqlParameterSource("id", publicId).addValue("amenity", amenityId)) == 1;
+    }
+
+    /** Sent bills of a flat that were due before today and are not paid. */
+    public Set<String> flatsWithLateBills(NamedParameterJdbcTemplate db, LocalDate today) {
+        return new HashSet<>(db.queryForList("SELECT DISTINCT unit_public_id FROM bills WHERE status = 'DUE' "
+                + "AND due_on < :today", new MapSqlParameterSource("today", today), String.class));
     }
 
     public void removeAmenity(NamedParameterJdbcTemplate db, long id) {
@@ -150,12 +226,15 @@ public class LivingStore {
     /** Saves a booking; false when somebody else has this slot. */
     public boolean insertBooking(NamedParameterJdbcTemplate db, BookingRow b) {
         try {
-            db.update("INSERT INTO amenity_bookings (public_id, amenity_id, booked_on, start_hour, end_hour, price, "
-                            + "unit_public_id, unit_label, created_by_user_id, created_by_name) VALUES (:id, :amenity, "
-                            + ":day, :start, :end, :price, :unit, :label, :by, :byName)",
+            db.update("INSERT INTO amenity_bookings (public_id, amenity_id, booked_on, start_hour, end_hour, place_no, "
+                            + "price, deposit, guests, note, status, unit_public_id, unit_label, created_by_user_id, "
+                            + "created_by_name) VALUES (:id, :amenity, :day, :start, :end, :place, :price, :deposit, "
+                            + ":guests, :note, :status, :unit, :label, :by, :byName)",
                     new MapSqlParameterSource("id", b.publicId()).addValue("amenity", b.amenityId())
                             .addValue("day", b.day()).addValue("start", b.startHour()).addValue("end", b.endHour())
-                            .addValue("price", b.price()).addValue("unit", b.unitId()).addValue("label", b.unitLabel())
+                            .addValue("place", b.placeNo()).addValue("price", b.price()).addValue("deposit", b.deposit())
+                            .addValue("guests", b.guests()).addValue("note", b.note()).addValue("status", b.status())
+                            .addValue("unit", b.unitId()).addValue("label", b.unitLabel())
                             .addValue("by", b.createdByUserId()).addValue("byName", b.createdByName()));
             return true;
         } catch (DuplicateKeyException e) {
@@ -184,8 +263,21 @@ public class LivingStore {
     }
 
     public boolean cancelBooking(NamedParameterJdbcTemplate db, long id) {
-        return db.update("UPDATE amenity_bookings SET status = 'CANCELLED' WHERE booking_id = :id AND status = 'BOOKED'",
-                new MapSqlParameterSource("id", id)) == 1;
+        return db.update("UPDATE amenity_bookings SET status = 'CANCELLED' WHERE booking_id = :id "
+                + "AND status IN ('WAITING', 'BOOKED')", new MapSqlParameterSource("id", id)) == 1;
+    }
+
+    /** The Society Admin's answer to a waiting booking; false when it is not waiting any more. */
+    public boolean decideBooking(NamedParameterJdbcTemplate db, long id, boolean approve, String note, String byName) {
+        return db.update("UPDATE amenity_bookings SET status = :status, decision_note = :note, decided_by_name = :by "
+                        + "WHERE booking_id = :id AND status = 'WAITING'",
+                new MapSqlParameterSource("id", id).addValue("status", approve ? "BOOKED" : "REFUSED")
+                        .addValue("note", note).addValue("by", byName)) == 1;
+    }
+
+    private static Integer whole(ResultSet rs, String column) throws SQLException {
+        int value = rs.getInt(column);
+        return rs.wasNull() ? null : value;
     }
 
     private static LocalDate day(ResultSet rs, String column) throws SQLException {

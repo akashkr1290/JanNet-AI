@@ -47,25 +47,47 @@ public final class LivingDtos {
 
     // ----- amenities -----
 
-    public record AmenityRequest(String name, String details, Integer openHour, Integer closeHour, Integer slotHours,
-                                 Integer price, Integer daysAhead) {
+    /**
+     * What the Society Admin fills in. Left out: kind OTHER, bookable yes, 1 place, no price, no deposit,
+     * 30 days ahead, no approval, no limit.
+     */
+    public record AmenityRequest(String name, String kind, String details, Boolean bookable, Integer openHour,
+                                 Integer closeHour, Integer slotHours, Integer places, Integer maxPeople, Integer price,
+                                 Integer deposit, Integer daysAhead, Boolean needsApproval, Integer monthLimit,
+                                 Boolean noDues) {
     }
 
-    public record AmenityResponse(String amenityId, String name, String details, int openHour, int closeHour,
-                                  int slotHours, int price, int daysAhead) {
+    public record ClosureRequest(LocalDate fromDay, LocalDate toDay, String reason) {
     }
 
-    /** state: FREE, TAKEN, MINE or OVER. bookedBy is only for the Society Admin. */
-    public record SlotResponse(int startHour, int endHour, String state, String bookedBy) {
+    public record ClosureResponse(String closureId, LocalDate fromDay, LocalDate toDay, String reason) {
     }
 
-    public record AmenityDayResponse(AmenityResponse amenity, LocalDate day, List<SlotResponse> slots) {
+    /** closures: running and coming ones. photoUrl works for a short time. */
+    public record AmenityResponse(String amenityId, String name, String kind, String details, boolean bookable,
+                                  int openHour, int closeHour, int slotHours, int places, Integer maxPeople, int price,
+                                  int deposit, int daysAhead, boolean needsApproval, Integer monthLimit, boolean noDues,
+                                  String photoUrl, boolean closedToday, List<ClosureResponse> closures) {
     }
 
-    public record BookRequest(String unitId, LocalDate day, Integer startHour) {
+    /** state: FREE, TAKEN, MINE, CLOSED or OVER; free: places left. bookedBy is only for the Society Admin. */
+    public record SlotResponse(int startHour, int endHour, String state, int free, String bookedBy) {
     }
 
+    /** closedWhy: the reason when the facility is closed on this day. */
+    public record AmenityDayResponse(AmenityResponse amenity, LocalDate day, String closedWhy, List<SlotResponse> slots) {
+    }
+
+    public record BookRequest(String unitId, LocalDate day, Integer startHour, Integer guests, String note) {
+    }
+
+    public record BookingDecision(boolean approve, String note) {
+    }
+
+    /** status: WAITING or BOOKED. lateBills: only for the Society Admin. */
     public record BookingResponse(String bookingId, String amenityName, LocalDate day, int startHour, int endHour,
-                                  int price, String unitLabel, String createdByName, boolean canCancel) {
+                                  int price, int deposit, Integer guests, String note, String status, String decisionNote,
+                                  String unitLabel, String createdByName, Boolean lateBills, boolean canCancel,
+                                  boolean canDecide) {
     }
 }

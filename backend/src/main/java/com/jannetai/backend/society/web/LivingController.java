@@ -8,7 +8,9 @@ import com.jannetai.backend.society.living.dto.LivingDtos.AmenityDayResponse;
 import com.jannetai.backend.society.living.dto.LivingDtos.AmenityRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.AmenityResponse;
 import com.jannetai.backend.society.living.dto.LivingDtos.BookRequest;
+import com.jannetai.backend.society.living.dto.LivingDtos.BookingDecision;
 import com.jannetai.backend.society.living.dto.LivingDtos.BookingResponse;
+import com.jannetai.backend.society.living.dto.LivingDtos.ClosureRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ContactRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ContactResponse;
 import com.jannetai.backend.society.living.dto.LivingDtos.ExpectRequest;
@@ -20,15 +22,18 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -131,6 +136,31 @@ public class LivingController {
         return amenityService.add(request);
     }
 
+    @Operation(summary = "Society Admin changes hours, price and rules; coming bookings stay as they are")
+    @PutMapping("/amenities/{amenityId}")
+    public List<AmenityResponse> changeAmenity(@PathVariable String amenityId, @RequestBody AmenityRequest request) {
+        return amenityService.change(amenityId, request);
+    }
+
+    @Operation(summary = "Society Admin sets the photo; without a file the photo goes away")
+    @PostMapping(value = "/amenities/{amenityId}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public List<AmenityResponse> amenityPhoto(@PathVariable String amenityId,
+                                              @RequestParam(value = "photo", required = false) MultipartFile photo) {
+        return amenityService.photo(amenityId, photo);
+    }
+
+    @Operation(summary = "Society Admin closes it for some days; bookings on them are cancelled and the people told")
+    @PostMapping("/amenities/{amenityId}/closures")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<AmenityResponse> closeAmenity(@PathVariable String amenityId, @RequestBody ClosureRequest request) {
+        return amenityService.close(amenityId, request);
+    }
+
+    @DeleteMapping("/amenities/{amenityId}/closures/{closureId}")
+    public List<AmenityResponse> openAmenity(@PathVariable String amenityId, @PathVariable String closureId) {
+        return amenityService.openAgain(amenityId, closureId);
+    }
+
     @Operation(summary = "Society Admin removes it; coming bookings are cancelled and the people told")
     @DeleteMapping("/amenities/{amenityId}")
     public List<AmenityResponse> removeAmenity(@PathVariable String amenityId) {
@@ -154,6 +184,12 @@ public class LivingController {
     @GetMapping("/amenities/bookings")
     public List<BookingResponse> bookings() {
         return amenityService.bookings();
+    }
+
+    @Operation(summary = "Society Admin approves or refuses a waiting booking (a refusal needs a reason)")
+    @PostMapping("/amenities/bookings/{bookingId}/decide")
+    public BookingResponse decideBooking(@PathVariable String bookingId, @RequestBody BookingDecision request) {
+        return amenityService.decide(bookingId, request);
     }
 
     @PostMapping("/amenities/bookings/{bookingId}/cancel")
