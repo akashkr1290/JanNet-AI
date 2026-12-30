@@ -253,6 +253,9 @@ class MemberInfo {
   /// Only for waiting requests, and only the Society Admin gets them.
   final RequestChecks? checks;
 
+  /// Another Society Admin wants to remove this one; a second yes is missing.
+  final String? removalAskedBy;
+
   const MemberInfo({
     required this.membershipId,
     this.userId,
@@ -262,6 +265,7 @@ class MemberInfo {
     required this.status,
     this.unitLabel,
     this.checks,
+    this.removalAskedBy,
   });
 
   factory MemberInfo.fromJson(Map<String, dynamic> json) => MemberInfo(
@@ -272,6 +276,7 @@ class MemberInfo {
         role: json['role'] as String? ?? '',
         status: json['status'] as String? ?? '',
         unitLabel: json['unitLabel'] as String?,
+        removalAskedBy: json['removalAskedBy'] as String?,
         checks: json['checks'] == null ? null : RequestChecks.fromJson(json['checks'] as Map<String, dynamic>),
       );
 }
@@ -541,8 +546,15 @@ class SocietyApi {
   Future<void> reject(String membershipId) =>
       _inside((t) => _api.post('/society/members/$membershipId/reject', bearer: t));
 
-  Future<void> remove(String membershipId) =>
-      _inside((t) => _api.post('/society/members/$membershipId/remove', bearer: t));
+  /// False: it is another Society Admin and a second admin has to agree first.
+  Future<bool> remove(String membershipId) async {
+    final json = await _inside((t) => _api.post('/society/members/$membershipId/remove', bearer: t));
+    return (json as Map<String, dynamic>)['status'] == 'REMOVED';
+  }
+
+  /// A Society Admin somebody wants to remove stays.
+  Future<void> keepAdmin(String membershipId) =>
+      _inside((t) => _api.post('/society/members/$membershipId/keep', bearer: t));
 
   Future<void> addStaff(String mobileNumber, String role) => _inside(
       (t) => _api.post('/society/members/staff', body: {'mobileNumber': mobileNumber, 'role': role}, bearer: t));
@@ -574,6 +586,17 @@ class SocietyApi {
   Future<void> adminAddSocietyAdmin(String societyId, int userId) async {
     await _api.post('/admin/societies/$societyId/admins', body: {'userId': userId});
   }
+
+  /// The Society Admins of a society: membership id and name.
+  Future<List<(String, String)>> adminSocietyAdmins(String societyId) async =>
+      _admins(await _api.get('/admin/societies/$societyId/admins'));
+
+  Future<List<(String, String)>> adminRemoveSocietyAdmin(String societyId, String membershipId) async =>
+      _admins(await _api.delete('/admin/societies/$societyId/admins/$membershipId'));
+
+  static List<(String, String)> _admins(dynamic json) => [
+        for (final a in json as List<dynamic>) (a['membershipId'] as String? ?? '', a['fullName'] as String? ?? ''),
+      ];
 
   /// For other society features (helpdesk, gate): runs [call] with the
   /// current society token, entering the society again once on 401.

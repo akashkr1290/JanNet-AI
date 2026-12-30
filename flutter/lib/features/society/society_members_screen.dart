@@ -15,17 +15,28 @@ import 'society_api.dart';
 /// The people of a flat decide on MyFlatScreen.
 class SocietyMembersScreen extends StatefulWidget {
   final bool embedded;
-  const SocietyMembersScreen({super.key, this.embedded = false});
+
+  /// Starts with the waiting requests; false: with the members.
+  final bool requests;
+  final Future<List<MemberInfo>> Function(String status)? load;
+  const SocietyMembersScreen({super.key, this.embedded = false, this.requests = true, this.load});
 
   @override
   State<SocietyMembersScreen> createState() => _SocietyMembersScreenState();
 }
 
 class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
-  bool _showRequests = true;
+  late bool _showRequests = widget.requests;
+  final _search = TextEditingController();
   late Future<List<MemberInfo>> _future;
   final Set<String> _busy = {};
   String? _error;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   bool get _isAdmin => SocietySession.instance.isAdmin;
 
@@ -35,7 +46,7 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
     _future = _load();
   }
 
-  Future<List<MemberInfo>> _load() => SocietyApi.instance.members(_showRequests ? 'PENDING' : 'APPROVED');
+  Future<List<MemberInfo>> _load() => (widget.load ?? SocietyApi.instance.members)(_showRequests ? 'PENDING' : 'APPROVED');
 
   void _reload() => setState(() => _future = _load());
 
@@ -71,7 +82,10 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Remove member?'),
-        content: Text('{0} will lose access to this society.'.replaceAll('{0}', m.fullName)),
+        content: Text((m.role == SocietyRole.admin
+                ? '{0} is a Society Admin. A second Society Admin has to agree before the access ends.'
+                : '{0} will lose access to this society.')
+            .replaceAll('{0}', m.fullName)),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
           FilledButton(
@@ -82,7 +96,14 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
         ],
       ),
     );
-    if (ok == true) await _act(m, SocietyApi.instance.remove, trs('Member removed'));
+    if (ok != true) return;
+    var gone = true;
+    await _act(m, (id) async => gone = await SocietyApi.instance.remove(id), trs('Saved'));
+    if (!gone && mounted) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(const SnackBar(content: Text('The other admins were asked. One of them has to agree.')));
+    }
   }
 
   Widget _memberCard(MemberInfo m) {
@@ -152,7 +173,27 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
                   ),
                 ],
               )
-            else if (_isAdmin)
+            else if (_isAdmin && m.removalAskedBy != null) ...[
+              Text(trs('{0} wants to remove this Society Admin. A second admin has to agree.')
+                  .replaceAll('{0}', m.removalAskedBy!),
+                  style: TextStyle(color: JanColors.amberDark, fontWeight: FontWeight.w600)),
+              const SizedBox(height: JanSpace.xs),
+              Wrap(
+                spacing: JanSpace.xs,
+                runSpacing: JanSpace.xs,
+                children: [
+                  OutlinedButton(
+                    onPressed: () => _act(m, SocietyApi.instance.keepAdmin, trs('Society Admin stays')),
+                    child: const Text('Keep'),
+                  ),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(foregroundColor: JanColors.error),
+                    onPressed: () => _confirmRemove(m),
+                    child: const Text('Agree and remove'),
+                  ),
+                ],
+              ),
+            ] else if (_isAdmin)
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
@@ -197,6 +238,15 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
         ],
         if (_error != null) ...[const SizedBox(height: JanSpace.sm), ErrorText(_error!)],
         const SizedBox(height: JanSpace.sm),
+        if (!_showRequests) ...[
+          TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            decoration:
+                InputDecoration(labelText: trs('Name, flat or role'), prefixIcon: const Icon(Icons.search_rounded)),
+          ),
+          const SizedBox(height: JanSpace.sm),
+        ],
         FutureBuilder<List<MemberInfo>>(
           future: _future,
           builder: (context, snapshot) {
@@ -212,7 +262,15 @@ class _SocietyMembersScreenState extends State<SocietyMembersScreen> {
                     : 'Approved residents and staff appear here.',
               );
             }
-            return Column(children: [for (final m in list) _memberCard(m)]);
+            final words = _showRequests ? '' : _search.text.trim().toLowerCase();
+            final shown = words.isEmpty
+                ? list
+                : list
+                    .where((m) => [m.fullName, m.unitLabel ?? '', trs(SocietyRole.label(m.role)), m.mobileLast4 ?? '']
+                        .any((t) => t.toLowerCase().contains(words)))
+                    .toList();
+            if (shown.isEmpty) return Text('Nothing found.', style: TextStyle(color: JanColors.muted));
+            return Column(children: [for (final m in shown) _memberCard(m)]);
           },
         ),
       ],

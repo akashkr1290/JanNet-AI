@@ -106,7 +106,16 @@ class _AdminSocietiesScreenState extends State<AdminSocietiesScreen> {
                         ),
                         const SizedBox(width: JanSpace.sm),
                         if (s.status == 'ACTIVE')
-                          OutlinedButton(onPressed: () => _nameAdmin(s), child: const Text('Add admin')),
+                          Column(
+                            children: [
+                              OutlinedButton(onPressed: () => _nameAdmin(s), child: const Text('Add admin')),
+                              TextButton(
+                                onPressed: () => showDialog<void>(
+                                    context: context, builder: (_) => SocietyAdminsDialog(society: s)),
+                                child: const Text('Admins'),
+                              ),
+                            ],
+                          ),
                       ],
                     ),
                   ),
@@ -333,4 +342,73 @@ class _NameAdminDialogState extends State<_NameAdminDialog> {
       ],
     );
   }
+}
+
+/// The Society Admins of a society. Removing one here is for a society with no
+/// second admin who could agree.
+class SocietyAdminsDialog extends StatefulWidget {
+  final SocietyInfo society;
+  final Future<List<(String, String)>> Function()? load;
+  const SocietyAdminsDialog({super.key, required this.society, this.load});
+
+  @override
+  State<SocietyAdminsDialog> createState() => _SocietyAdminsDialogState();
+}
+
+class _SocietyAdminsDialogState extends State<SocietyAdminsDialog> {
+  List<(String, String)>? _admins;
+  String? _error;
+
+  /// Membership id that was tapped once; the second tap removes.
+  String? _sure;
+
+  @override
+  void initState() {
+    super.initState();
+    _run(widget.load ?? () => SocietyApi.instance.adminSocietyAdmins(widget.society.societyId));
+  }
+
+  Future<void> _run(Future<List<(String, String)>> Function() call) async {
+    try {
+      final admins = await call();
+      if (mounted) {
+        setState(() {
+          _admins = admins;
+          _error = null;
+          _sure = null;
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(trs('Society Admins of {0}').replaceAll('{0}', widget.society.name)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_error != null) ErrorText(_error!),
+              if (_admins == null && _error == null) const LinearProgressIndicator(),
+              if (_admins?.isEmpty ?? false) const Text('No Society Admin yet.'),
+              for (final (id, name) in _admins ?? const <(String, String)>[])
+                Row(
+                  children: [
+                    Expanded(child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700))),
+                    TextButton(
+                      onPressed: () => _sure == id
+                          ? _run(() => SocietyApi.instance.adminRemoveSocietyAdmin(widget.society.societyId, id))
+                          : setState(() => _sure = id),
+                      child: Text(_sure == id ? 'Yes, remove' : 'Remove', style: TextStyle(color: JanColors.error)),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
+      );
 }
