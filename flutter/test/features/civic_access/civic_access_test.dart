@@ -12,10 +12,19 @@ import 'package:jannet_ai/features/home_router.dart';
 import 'package:jannet_ai/features/society/mode_picker_screen.dart';
 
 void main() {
-  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    CivicAccess.instance.fetch = () async => throw ApiException.network();
+  });
 
   test('Civic is closed until the server says it is open', () async {
     expect(await CivicAccess.instance.isOpen(), isFalse); // no server here
+    CivicAccess.instance.fetch = () async => {'open': true, 'everyone': false};
+    expect(await CivicAccess.instance.isOpen(), isTrue);
+    expect(await CivicAccess.instance.forEveryone(), isFalse);
+    // The server's answer counts, not the one kept on the phone.
+    CivicAccess.instance.fetch = () async => {'open': false, 'everyone': false};
+    expect(await CivicAccess.instance.isOpen(), isFalse);
   });
 
   test('a person without access starts at the choice, also after using Civic before', () async {
@@ -23,10 +32,22 @@ void main() {
     expect(await resolveHomeScreen(), isA<ModePickerScreen>());
   });
 
-  test('a person with access goes straight to Civic, and signing out closes it', () async {
-    FlutterSecureStorage.setMockInitialValues({'jannet_mode': 'PUBLIC', 'jannet_civic_open': 'true'});
+  test('without internet the last answer counts, and signing out closes it', () async {
+    final later = DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch;
+    FlutterSecureStorage.setMockInitialValues({'jannet_mode': 'PUBLIC', 'jannet_civic_open_until': '$later'});
+    expect(await CivicAccess.instance.isOpen(), isTrue);
+    // Opened with the passcode: the app still starts at the choice.
+    expect(await resolveHomeScreen(), isA<ModePickerScreen>());
+
+    FlutterSecureStorage.setMockInitialValues(
+        {'jannet_mode': 'PUBLIC', 'jannet_civic_open_until': '$later', 'jannet_civic_everyone': 'true'});
     expect(await resolveHomeScreen(), isA<ComplaintHomeScreen>());
     await CivicAccess.instance.forget();
+    expect(await CivicAccess.instance.isOpen(), isFalse);
+  });
+
+  test('an answer older than 12 hours or from an older app opens nothing', () async {
+    FlutterSecureStorage.setMockInitialValues({'jannet_civic_open': 'true', 'jannet_civic_open_until': '1000'});
     expect(await CivicAccess.instance.isOpen(), isFalse);
   });
 

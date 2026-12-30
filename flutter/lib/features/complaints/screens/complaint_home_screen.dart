@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart' hide Text;
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/widgets/jan_liquid.dart';
 import '../../../core/widgets/jan_shell.dart';
 import '../../assistant/assistant_screen.dart';
 import '../../auth/auth_navigation.dart';
+import '../../civic_access/civic_access.dart';
 import '../../dashboard/screens/citizen_dashboard_screen.dart';
 import '../../dashboard/screens/community_heatmap_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
 import '../../settings/screens/personal_settings_screen.dart';
+import '../../society/mode_picker_screen.dart';
 import '../../society/mode_switch.dart';
 import '../pending_submission_sync.dart';
 import 'complaint_list_screen.dart';
@@ -31,12 +34,18 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
   static const _reportTab = 1;
   int _tab = 0;
 
+  /// Opened with the passcode while it is closed for everyone else.
+  bool _withPasscode = false;
+
   // Gap-backlog Patch 45: automatic upload of complaints queued while offline.
   @override
   void initState() {
     super.initState();
     PendingSubmissionSync.instance.messages.addListener(_onSyncMessage);
     PendingSubmissionSync.instance.start();
+    CivicAccess.instance.forEveryone().then((everyone) {
+      if (mounted) setState(() => _withPasscode = !everyone);
+    });
   }
 
   @override
@@ -50,6 +59,16 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
     if (message == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     PendingSubmissionSync.instance.messages.value = null;
+  }
+
+  Future<void> _lockCivic() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await CivicAccess.instance.lock();
+      if (mounted) openAsOnlyPage(Navigator.of(context), const ModePickerScreen());
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   Future<void> _logout() => confirmSignOut(context);
@@ -93,6 +112,7 @@ class _ComplaintHomeScreenState extends State<ComplaintHomeScreen> {
                   onPressed: _openAssistant,
                 ),
           actions: [
+            if (_withPasscode) JanShellAction(icon: Icons.lock_outline_rounded, tooltip: trs('Close Civic again'), onPressed: _lockCivic),
             JanShellAction(icon: Icons.notifications_outlined, tooltip: trs('Notifications'), onPressed: _openNotifications),
             JanShellAction(icon: Icons.settings_outlined, tooltip: trs(AppStrings.of('nav_settings')), onPressed: _openSettings),
           ],

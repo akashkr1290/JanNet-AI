@@ -73,7 +73,8 @@ Future<Widget> resolveHomeScreen() async {
 /// place; its Civic choice shows "Coming soon".
 Future<Widget> _citizenHome() async {
   final session = SocietySession.instance;
-  final open = await CivicAccess.instance.isOpen();
+  // Opened with the passcode only: the app still starts on the other side.
+  final open = await CivicAccess.instance.isOpen() && await CivicAccess.instance.forEveryone();
   try {
     final mode = await session.lastMode;
     if (open && mode == SocietySession.modePublic) return const ComplaintHomeScreen();
