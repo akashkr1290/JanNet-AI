@@ -106,13 +106,13 @@ class _PreApproveScreenState extends State<PreApproveScreen> {
   }
 
   Future<void> _shareWhatsApp(VisitorPass pass) async {
-    final text = pass.shareText ?? pass.code;
+    final text = pass.message;
     final opened = await openExternal(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}'));
     if (!opened) await _copy(pass);
   }
 
   Future<void> _copy(VisitorPass pass) async {
-    await Clipboard.setData(ClipboardData(text: pass.shareText ?? pass.code));
+    await Clipboard.setData(ClipboardData(text: pass.message));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(trs('Message copied. Paste it in any chat.'))));
     }

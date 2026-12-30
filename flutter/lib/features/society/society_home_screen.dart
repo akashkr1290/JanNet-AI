@@ -19,6 +19,10 @@ import 'community/community_board_screen.dart';
 import 'gate/guard_desk_screen.dart';
 import 'gate/resident_visitors_screen.dart';
 import 'gate/sos_screen.dart';
+import 'guard/reports_screen.dart';
+import 'guard/rounds_screen.dart';
+import 'guard/shift_screen.dart';
+import 'guard/sos_alarm.dart';
 import 'helpdesk/helpdesk_queue_screen.dart';
 import 'helpdesk/helpdesk_workers_screen.dart';
 import 'helpdesk/resident_helpdesk_screen.dart';
@@ -44,8 +48,8 @@ import 'workforce/workers_live_screen.dart';
 /// Home inside a society. Tabs depend on my roles in this society:
 /// everyone gets Home; the maintenance team and Society Admin get Queue (and
 /// the maintenance team Workers); workers get My jobs; other residents get
-/// Helpdesk (their complaints) and Visitors (visitors of their flats); guards get Gate (the Society Admin opens the
-/// gate desk from Home); the Society Admin also gets Flats and Members; workers
+/// Helpdesk (their complaints) and Visitors (visitors of their flats); guards get Gate (first, for a person who
+/// is only a guard) and My shift (the Society Admin opens the gate desk from Home); the Society Admin also gets Flats and Members; workers
 /// get Duty; residents get Community (the others open it from Home) and My flat
 /// (people, rights and requests); staff get My roles. A person who is only a
 /// resident sees ResidentHome, everyone else a list of what they can open.
@@ -59,17 +63,20 @@ class SocietyHomeScreen extends StatefulWidget {
 class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
   int _tab = 0;
   Timer? _messages;
+  SosWatch? _sos;
 
   @override
   void initState() {
     super.initState();
     UnreadMessages.instance.check();
+    if (_session.hasRole(SocietyRole.guard)) (_sos = SosWatch(navigator: () => Navigator.of(context))).start();
     _messages = Timer.periodic(const Duration(minutes: 1), (_) => UnreadMessages.instance.check());
   }
 
   @override
   void dispose() {
     _messages?.cancel();
+    _sos?.stop();
     super.dispose();
   }
 
@@ -78,6 +85,8 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
   bool get _resident => _session.isResident;
   /// Has no staff role: the home shows their flat.
   bool get _onlyResident => _resident && _session.roles.every(SocietyRole.residents.contains);
+  /// Only a guard: the gate opens first, and there is no page with everything else.
+  bool get _onlyGuard => _session.roles.isNotEmpty && _session.roles.every((r) => r == SocietyRole.guard);
   bool get _staff => _session.isAdmin || _session.hasRole(SocietyRole.maintenance);
 
   /// Opens the tab with this label, or does nothing when this person has no such tab.
@@ -101,15 +110,16 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ModePickerScreen()));
 
   List<JanDestination> get _destinations => [
-        JanDestination(
-          label: 'Home',
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home_rounded,
-          heading: _onlyResident ? null : _session.societyName ?? 'My society',
-          builder: (_) => _onlyResident
-              ? ResidentHome(onOpenTab: _openTab)
-              : _SocietyOverview(onOpenTab: _openTab),
-        ),
+        if (!_onlyGuard)
+          JanDestination(
+            label: 'Home',
+            icon: Icons.home_outlined,
+            selectedIcon: Icons.home_rounded,
+            heading: _onlyResident ? null : _session.societyName ?? 'My society',
+            builder: (_) => _onlyResident
+                ? ResidentHome(onOpenTab: _openTab)
+                : _SocietyOverview(onOpenTab: _openTab),
+          ),
         if (_staff)
           JanDestination(
             label: 'Queue',
@@ -133,6 +143,14 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
             selectedIcon: Icons.door_front_door_rounded,
             heading: 'Gate',
             builder: (_) => const GuardDeskScreen(embedded: true),
+          ),
+        if (_session.hasRole(SocietyRole.guard))
+          JanDestination(
+            label: 'My shift',
+            icon: Icons.schedule_outlined,
+            selectedIcon: Icons.schedule_rounded,
+            heading: 'My shift',
+            builder: (_) => const ShiftScreen(),
           ),
         if (_session.hasRole(SocietyRole.worker))
           JanDestination(
@@ -336,6 +354,18 @@ class _SocietyOverview extends StatelessWidget {
             onTap: () => session.hasRole(SocietyRole.guard)
                 ? onOpenTab('Gate')
                 : Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GuardDeskScreen())),
+          ),
+          _Step(
+            icon: Icons.report_problem_outlined,
+            title: 'Reports from the gate',
+            subtitle: 'What the guards reported, with photos.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GuardReportsScreen())),
+          ),
+          _Step(
+            icon: Icons.route_outlined,
+            title: 'Rounds',
+            subtitle: 'Places the guards pass, their QR codes and the last rounds.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RoundsScreen())),
           ),
           _Step(
             icon: Icons.badge_outlined,

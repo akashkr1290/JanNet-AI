@@ -8,17 +8,19 @@ import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/error_text.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../../complaints/picked_photo.dart';
+import '../guard/guard_api.dart';
 import '../helpdesk/helpdesk_widgets.dart';
 import '../society_api.dart';
 import 'gate_api.dart';
 import 'gate_sheets.dart';
 
 /// Guard: log a visitor and ask the flat (Figma "Guard: Log a visitor").
-/// Type, name, optional mobile and company, the flat, vehicle number (typed
-/// or read from a photo of the plate) and an optional photo. Returns the new
-/// register row.
+/// Type, optional mobile (fills in who came before), name, company, the flat (a
+/// delivery or service person: up to 5), vehicle number (typed or read from a
+/// photo of the plate) and an optional photo. Returns the new register rows.
 class LogVisitorScreen extends StatefulWidget {
-  const LogVisitorScreen({super.key});
+  final Future<KnownVisitor> Function(String phone)? known;
+  const LogVisitorScreen({super.key, this.known});
 
   @override
   State<LogVisitorScreen> createState() => _LogVisitorScreenState();
@@ -32,7 +34,9 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
   String _kind = GateKind.delivery;
   int _count = 1;
   String _vehicleType = 'BIKE';
-  UnitOption? _flat;
+  final List<UnitOption> _flats = [];
+  KnownVisitor? _known;
+  String _asked = '';
   PickedPhoto? _photo;
   bool _saving = false;
   bool _reading = false;
@@ -46,9 +50,50 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
     super.dispose();
   }
 
+  /// A delivery or service person may go to several flats.
+  bool get _several => _kind == GateKind.delivery || _kind == GateKind.service;
+  static const _maxFlats = 5;
+
   Future<void> _pickFlat() async {
     final flat = await pickFlat(context);
-    if (flat != null && mounted) setState(() => _flat = flat);
+    if (flat == null || !mounted || _flats.any((f) => f.unitId == flat.unitId)) return;
+    setState(() {
+      if (!_several) _flats.clear();
+      _flats.add(flat);
+    });
+  }
+
+  void _setKind(String kind) => setState(() {
+        _kind = kind;
+        if (!_several && _flats.length > 1) _flats.removeRange(1, _flats.length);
+      });
+
+  /// Ten digits typed: who came with this number before? Empty boxes are filled in.
+  Future<void> _phoneTyped(String text) async {
+    final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.length != 10) {
+      if (_known != null) setState(() => _known = null);
+      _asked = '';
+      return;
+    }
+    if (digits == _asked) return;
+    _asked = digits;
+    try {
+      final known = await (widget.known ?? GuardApi.instance.known)(digits);
+      if (!mounted || _asked != digits) return;
+      setState(() {
+        _known = known;
+        _error = known.blockedReason == null
+            ? null
+            : trs('Blocked by the Society Admin: {0}').replaceAll('{0}', known.blockedReason!);
+        if (!known.found) return;
+        if (_name.text.trim().isEmpty) _name.text = known.visitorName ?? '';
+        if (_company.text.trim().isEmpty) _company.text = known.company ?? '';
+      });
+      if (known.found && known.kind != null && GateKind.visitorKinds.contains(known.kind)) _setKind(known.kind!);
+    } on ApiException {
+      // Typing everything still works.
+    }
   }
 
   Future<PickedPhoto?> _camera() async {
@@ -107,8 +152,7 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
       setState(() => _error = trs('Enter the visitor name'));
       return;
     }
-    final flat = _flat;
-    if (flat == null) {
+    if (_flats.isEmpty) {
       setState(() => _error = trs('Choose the flat the visitor is going to'));
       return;
     }
@@ -117,10 +161,10 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
       _error = null;
     });
     try {
-      final entry = await GateApi.instance.logVisitor(
+      final entries = await GateApi.instance.logVisitor(
         kind: _kind,
         visitorName: _name.text.trim(),
-        unitId: flat.unitId,
+        unitIds: [for (final f in _flats) f.unitId],
         visitorPhone: _phone.text,
         guestCount: _count,
         vehiclePlate: cleanPlate(_plate.text),
@@ -128,7 +172,7 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
         company: _company.text,
         photo: _photo?.upload,
       );
-      if (mounted) Navigator.of(context).pop(entry);
+      if (mounted) Navigator.of(context).pop(entries);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -151,7 +195,7 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
             icon: _saving
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.notifications_active_outlined),
-            label: const Text('Ask the flat'),
+            label: Text(_flats.length > 1 ? trs('Ask {0} flats').replaceAll('{0}', '${_flats.length}') : 'Ask the flat'),
           ),
         ),
       ),
@@ -163,25 +207,49 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
             runSpacing: JanSpace.xs,
             children: [
               for (final k in GateKind.visitorKinds)
-                HelpdeskFilterChip(label: GateKind.label(k), selected: _kind == k, onTap: () => setState(() => _kind = k)),
+                HelpdeskFilterChip(label: GateKind.label(k), selected: _kind == k, onTap: () => _setKind(k)),
             ],
           ),
           const SizedBox(height: JanSpace.md),
           TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 80,
-            decoration: InputDecoration(labelText: trs('Name'), counterText: ''),
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            inputFormatters: mobileNumberInput,
+            onChanged: _phoneTyped,
+            decoration: InputDecoration(labelText: trs('Mobile (optional)')),
           ),
+          if (_known?.found ?? false) ...[
+            const SizedBox(height: JanSpace.xs),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: JanColors.tealLight, borderRadius: BorderRadius.circular(12)),
+              child: Row(
+                children: [
+                  Icon(Icons.how_to_reg_rounded, color: JanColors.teal),
+                  const SizedBox(width: JanSpace.sm),
+                  Expanded(
+                    child: Text(
+                      [
+                        trs('Came before: {0}').replaceAll('{0}', _known!.visitorName ?? ''),
+                        if (_known!.unitLabel != null) trs('last time to {0}').replaceAll('{0}', _known!.unitLabel!),
+                      ].join(', '),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: JanColors.teal),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: JanSpace.sm),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: TextField(
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: mobileNumberInput,
-                  decoration: InputDecoration(labelText: trs('Mobile (optional)')),
+                  controller: _name,
+                  textCapitalization: TextCapitalization.words,
+                  maxLength: 80,
+                  decoration: InputDecoration(labelText: trs('Name'), counterText: ''),
                 ),
               ),
               const SizedBox(width: JanSpace.sm),
@@ -194,6 +262,19 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
             ],
           ),
           const SizedBox(height: JanSpace.sm),
+          if (_flats.isNotEmpty)
+            Wrap(
+              spacing: JanSpace.xs,
+              children: [
+                for (final f in _flats)
+                  InputChip(
+                    label: Text(f.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    deleteButtonTooltipMessage: trs('Remove {0}').replaceAll('{0}', f.label),
+                    onDeleted: () => setState(() => _flats.remove(f)),
+                  ),
+              ],
+            ),
+          if (_flats.isEmpty || (_several && _flats.length < _maxFlats))
           JanCard(
             onTap: _pickFlat,
             semanticLabel: trs('Flat'),
@@ -204,11 +285,8 @@ class _LogVisitorScreenState extends State<LogVisitorScreen> {
                 Icon(Icons.apartment_rounded, color: JanColors.teal),
                 const SizedBox(width: JanSpace.sm),
                 Expanded(
-                  child: Text(_flat == null ? 'Choose the flat' : [_flat!.label, if (_flat!.blockName != null) _flat!.blockName!].join('  |  '),
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: _flat == null ? FontWeight.w500 : FontWeight.w700,
-                          color: _flat == null ? JanColors.muted : JanColors.navy)),
+                  child: Text(_flats.isEmpty ? 'Choose the flat' : 'Add another flat',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: JanColors.muted)),
                 ),
                 Icon(Icons.chevron_right_rounded, color: JanColors.primary),
               ],

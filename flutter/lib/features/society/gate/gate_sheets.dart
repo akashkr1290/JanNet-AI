@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart' hide Text;
+import 'package:flutter/services.dart';
 
 import '../../../core/api/api_exception.dart';
+import '../../../core/guard_device.dart';
 import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/error_text.dart';
@@ -180,17 +182,19 @@ class _ContactRow extends StatelessWidget {
 
 /// Guard: enter a guest's 6-digit code, see who it is for, let them in.
 /// Returns the new register row.
-Future<GateEntry?> showEnterCode(BuildContext context) {
+Future<GateEntry?> showEnterCode(BuildContext context, {bool scan = false}) {
   return showModalBottomSheet<GateEntry>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => const _CodeSheet(),
+    builder: (_) => _CodeSheet(scan: scan),
   );
 }
 
 class _CodeSheet extends StatefulWidget {
-  const _CodeSheet();
+  /// Opens the QR scanner at once.
+  final bool scan;
+  const _CodeSheet({this.scan = false});
 
   @override
   State<_CodeSheet> createState() => _CodeSheetState();
@@ -201,6 +205,29 @@ class _CodeSheetState extends State<_CodeSheet> {
   VisitorPass? _pass;
   bool _busy = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.scan) _scan();
+  }
+
+  /// The QR code of a guest says MYNIVJAN:482913.
+  Future<void> _scan() async {
+    try {
+      final text = await GuardDevice.scan();
+      if (!mounted || text == null) return;
+      final code = RegExp(r'^MYNIVJAN:([0-9]{6})$').firstMatch(text.trim())?.group(1);
+      if (code == null) {
+        setState(() => _error = trs('This is not an entry code of MyNivjan'));
+        return;
+      }
+      _code.text = code;
+      await _check();
+    } on PlatformException {
+      if (mounted) setState(() => _error = trs('This phone cannot scan. Type the code.'));
+    }
+  }
 
   @override
   void dispose() {
@@ -259,7 +286,7 @@ class _CodeSheetState extends State<_CodeSheet> {
             const SizedBox(height: JanSpace.sm),
             TextField(
               controller: _code,
-              autofocus: true,
+              autofocus: !widget.scan,
               keyboardType: TextInputType.number,
               maxLength: 7,
               textAlign: TextAlign.center,
@@ -303,6 +330,12 @@ class _CodeSheetState extends State<_CodeSheet> {
               onPressed: _busy ? null : (pass == null ? _check : _letIn),
               child: Text(pass == null ? 'Check code' : 'Let in'),
             ),
+            if (pass == null && GuardDevice.canScan)
+              TextButton.icon(
+                onPressed: _busy ? null : _scan,
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                label: const Text('Scan the QR code'),
+              ),
           ],
         ),
       ),

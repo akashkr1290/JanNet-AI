@@ -155,6 +155,14 @@ class GateEntry {
 
   bool get isWaiting => status == GateStatus.waiting;
 
+  /// Longer inside than usual: a delivery or cab over an hour, a service person
+  /// over 4 hours, a guest over 12. Residents' own vehicles never.
+  bool tooLong(DateTime now) {
+    final hours = switch (kind) { GateKind.delivery || GateKind.cab => 1, GateKind.service => 4, GateKind.guest => 12, _ => 0 };
+    final since = enteredAt;
+    return status == GateStatus.inside && hours > 0 && since != null && now.difference(since).inMinutes > hours * 60;
+  }
+
   /// "Ravi + 1" for a group, "Ravi" alone.
   String get displayName => guestCount > 1 ? '$visitorName + ${guestCount - 1}' : visitorName;
 
@@ -243,6 +251,9 @@ class VisitorPass {
   /// Works every time until [validUntil], not once.
   final bool regular;
 
+  /// A page with the code as a QR code, for the guest.
+  final String? link;
+
   const VisitorPass({
     required this.passId,
     required this.code,
@@ -259,9 +270,13 @@ class VisitorPass {
     this.createdByName,
     this.shareText,
     this.regular = false,
+    this.link,
   });
 
   bool get isActive => status == 'ACTIVE';
+
+  /// The message for the guest: the code, and the page with the QR code.
+  String get message => [shareText ?? code, if (link != null) link!].join('\n');
 
   /// "482913" -> "482 913".
   String get spacedCode => code.length == 6 ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
@@ -290,6 +305,7 @@ class VisitorPass {
         createdByName: json['createdByName'] as String?,
         shareText: json['shareText'] as String?,
         regular: json['regular'] == true,
+        link: _url(json['linkPath'] as String?),
       );
 }
 
@@ -422,6 +438,9 @@ class SosAlert {
   final bool canAcknowledge;
   final bool canResolve;
 
+  /// For the guard, while the alert is open.
+  final String? raisedByPhone;
+
   const SosAlert({
     required this.alertId,
     required this.raisedByName,
@@ -436,6 +455,7 @@ class SosAlert {
     this.mine = false,
     this.canAcknowledge = false,
     this.canResolve = false,
+    this.raisedByPhone,
   });
 
   bool get isOpen => status == 'OPEN' || status == 'ACKNOWLEDGED';
@@ -454,6 +474,7 @@ class SosAlert {
         mine: json['mine'] == true,
         canAcknowledge: json['canAcknowledge'] == true,
         canResolve: json['canResolve'] == true,
+        raisedByPhone: json['raisedByPhone'] as String?,
       );
 }
 
@@ -478,10 +499,11 @@ class GateApi {
   Future<GateDesk> desk() async =>
       GateDesk.fromJson(await _society.inSociety((t) => _api.get('$_base/desk', bearer: t)) as Map<String, dynamic>);
 
-  Future<GateEntry> logVisitor({
+  /// One row for every flat (a delivery or service person may go to up to 5).
+  Future<List<GateEntry>> logVisitor({
     required String kind,
     required String visitorName,
-    required String unitId,
+    required List<String> unitIds,
     String? visitorPhone,
     int guestCount = 1,
     String? vehiclePlate,
@@ -489,11 +511,11 @@ class GateApi {
     String? company,
     UploadFile? photo,
   }) async {
-    return _entry(await _society.inSociety((t) => _api.postMultipartFiles('$_base/entries',
+    return _entries(await _society.inSociety((t) => _api.postMultipartFiles('$_base/visits',
         fields: {
           'kind': kind,
           'visitorName': visitorName,
-          'unitId': unitId,
+          'unitId': unitIds.join(','),
           'guestCount': '$guestCount',
           if (visitorPhone != null && visitorPhone.trim().isNotEmpty) 'visitorPhone': visitorPhone.trim(),
           if (vehiclePlate != null && vehiclePlate.trim().isNotEmpty) 'vehiclePlate': vehiclePlate.trim(),
