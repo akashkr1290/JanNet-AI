@@ -1,4 +1,6 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_config.dart';
+import '../../../core/api/upload_file.dart';
 import '../society_api.dart';
 
 DateTime _day(dynamic v) => DateTime.tryParse(v as String? ?? '') ?? DateTime(2000);
@@ -106,48 +108,131 @@ class MoveRequest {
       );
 }
 
-/// Something residents can book.
-class Amenity {
-  final String amenityId;
-  final String name;
-  final String? details;
-  final int openHour;
-  final int closeHour;
-  final int slotHours;
-  final int price;
-  final int daysAhead;
-  const Amenity({
-    required this.amenityId,
-    required this.name,
-    this.details,
-    this.openHour = 6,
-    this.closeHour = 22,
-    this.slotHours = 1,
-    this.price = 0,
-    this.daysAhead = 30,
-  });
+/// Days a facility is closed.
+class FacilityClosure {
+  final String closureId;
+  final DateTime fromDay;
+  final DateTime toDay;
+  final String reason;
+  const FacilityClosure({required this.closureId, required this.fromDay, required this.toDay, required this.reason});
 
-  factory Amenity.fromJson(Map<String, dynamic> json) => Amenity(
-        amenityId: json['amenityId'] as String? ?? '',
-        name: json['name'] as String? ?? '',
-        details: json['details'] as String?,
-        openHour: _int(json['openHour']),
-        closeHour: _int(json['closeHour']),
-        slotHours: _int(json['slotHours']),
-        price: _int(json['price']),
-        daysAhead: _int(json['daysAhead']),
+  factory FacilityClosure.fromJson(Map<String, dynamic> json) => FacilityClosure(
+        closureId: json['closureId'] as String? ?? '',
+        fromDay: _day(json['fromDay']),
+        toDay: _day(json['toDay']),
+        reason: json['reason'] as String? ?? '',
       );
 }
 
-/// One time of a day. [state] is FREE, TAKEN, MINE or OVER.
+/// A facility of the society: something residents use, mostly with a booking.
+class Amenity {
+  final String amenityId;
+  final String name;
+
+  /// HALL, GYM, POOL... see FacilityKind.
+  final String kind;
+  final String? details;
+
+  /// False: open to everybody, no booking.
+  final bool bookable;
+  final int openHour;
+  final int closeHour;
+  final int slotHours;
+
+  /// How many flats can have the same time (guest parking).
+  final int places;
+  final int? maxPeople;
+  final int price;
+  final int deposit;
+  final int daysAhead;
+  final bool needsApproval;
+
+  /// Bookings of one flat in a month, null = no limit.
+  final int? monthLimit;
+
+  /// Flats with a late bill cannot book.
+  final bool noDues;
+  final String? photoUrl;
+  final bool closedToday;
+  final List<FacilityClosure> closures;
+  const Amenity({
+    required this.amenityId,
+    required this.name,
+    this.kind = 'OTHER',
+    this.details,
+    this.bookable = true,
+    this.openHour = 6,
+    this.closeHour = 22,
+    this.slotHours = 1,
+    this.places = 1,
+    this.maxPeople,
+    this.price = 0,
+    this.deposit = 0,
+    this.daysAhead = 30,
+    this.needsApproval = false,
+    this.monthLimit,
+    this.noDues = false,
+    this.photoUrl,
+    this.closedToday = false,
+    this.closures = const [],
+  });
+
+  factory Amenity.fromJson(Map<String, dynamic> json) {
+    final photo = json['photoUrl'] as String?;
+    return Amenity(
+      amenityId: json['amenityId'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      kind: json['kind'] as String? ?? 'OTHER',
+      details: json['details'] as String?,
+      bookable: json['bookable'] != false,
+      openHour: _int(json['openHour']),
+      closeHour: _int(json['closeHour']),
+      slotHours: _int(json['slotHours']),
+      places: json['places'] == null ? 1 : _int(json['places']),
+      maxPeople: (json['maxPeople'] as num?)?.toInt(),
+      price: _int(json['price']),
+      deposit: _int(json['deposit']),
+      daysAhead: _int(json['daysAhead']),
+      needsApproval: json['needsApproval'] == true,
+      monthLimit: (json['monthLimit'] as num?)?.toInt(),
+      noDues: json['noDues'] == true,
+      photoUrl: photo == null ? null : ApiConfig.resolve(photo),
+      closedToday: json['closedToday'] == true,
+      closures: LivingApi._list(json['closures'] ?? const [], FacilityClosure.fromJson),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'kind': kind,
+        if (details != null) 'details': details,
+        'bookable': bookable,
+        'openHour': openHour,
+        'closeHour': closeHour,
+        'slotHours': slotHours,
+        'places': places,
+        if (maxPeople != null) 'maxPeople': maxPeople,
+        'price': price,
+        'deposit': deposit,
+        'daysAhead': daysAhead,
+        'needsApproval': needsApproval,
+        if (monthLimit != null) 'monthLimit': monthLimit,
+        'noDues': noDues,
+      };
+}
+
+/// One time of a day. [state] is FREE, TAKEN, MINE, CLOSED or OVER.
 class AmenitySlot {
   final int startHour;
   final int endHour;
   final String state;
 
+  /// Places left when there is more than one.
+  final int free;
+
   /// Only for the Society Admin.
   final String? bookedBy;
-  const AmenitySlot({required this.startHour, required this.endHour, required this.state, this.bookedBy});
+  const AmenitySlot({required this.startHour, required this.endHour, required this.state, this.free = 0, this.bookedBy});
 
   bool get isFree => state == 'FREE';
 
@@ -155,6 +240,7 @@ class AmenitySlot {
         startHour: _int(json['startHour']),
         endHour: _int(json['endHour']),
         state: json['state'] as String? ?? 'OVER',
+        free: _int(json['free']),
         bookedBy: json['bookedBy'] as String?,
       );
 }
@@ -166,8 +252,19 @@ class AmenityBooking {
   final int startHour;
   final int endHour;
   final int price;
+  final int deposit;
+  final int? guests;
+  final String? note;
+
+  /// Waits for the Society Admin.
+  final bool waiting;
   final String unitLabel;
+  final String createdByName;
+
+  /// The flat has a late bill; only the Society Admin gets it.
+  final bool lateBills;
   final bool canCancel;
+  final bool canDecide;
   const AmenityBooking({
     required this.bookingId,
     required this.amenityName,
@@ -175,8 +272,15 @@ class AmenityBooking {
     required this.startHour,
     required this.endHour,
     this.price = 0,
+    this.deposit = 0,
+    this.guests,
+    this.note,
+    this.waiting = false,
     this.unitLabel = '',
+    this.createdByName = '',
+    this.lateBills = false,
     this.canCancel = false,
+    this.canDecide = false,
   });
 
   factory AmenityBooking.fromJson(Map<String, dynamic> json) => AmenityBooking(
@@ -186,8 +290,15 @@ class AmenityBooking {
         startHour: _int(json['startHour']),
         endHour: _int(json['endHour']),
         price: _int(json['price']),
+        deposit: _int(json['deposit']),
+        guests: (json['guests'] as num?)?.toInt(),
+        note: json['note'] as String?,
+        waiting: json['status'] == 'WAITING',
         unitLabel: json['unitLabel'] as String? ?? '',
+        createdByName: json['createdByName'] as String? ?? '',
+        lateBills: json['lateBills'] == true,
         canCancel: json['canCancel'] == true,
+        canDecide: json['canDecide'] == true,
       );
 }
 
@@ -268,15 +379,24 @@ class LivingApi {
 
   Future<List<Amenity>> amenities() async => _list(await _get('/amenities'), Amenity.fromJson);
 
-  Future<void> addAmenity(Amenity a) => _post('/amenities', {
-        'name': a.name,
-        if (a.details != null) 'details': a.details,
-        'openHour': a.openHour,
-        'closeHour': a.closeHour,
-        'slotHours': a.slotHours,
-        'price': a.price,
-        'daysAhead': a.daysAhead,
-      });
+  /// Adds a facility, or changes the one with an id. Returns all of them.
+  Future<List<Amenity>> saveAmenity(Amenity a) async => _list(
+      a.amenityId.isEmpty
+          ? await _post('/amenities', a.toJson())
+          : await _society.inSociety((t) => _api.put('$_base/amenities/${a.amenityId}', body: a.toJson(), bearer: t)),
+      Amenity.fromJson);
+
+  Future<List<Amenity>> amenityPhoto(String id, UploadFile photo) async => _list(
+      await _society.inSociety((t) => _api.postMultipartFiles('$_base/amenities/$id/photo',
+          fields: const {}, filePart: 'photo', files: [photo], bearer: t)),
+      Amenity.fromJson);
+
+  Future<List<Amenity>> closeAmenity(String id, DateTime from, DateTime to, String reason) async => _list(
+      await _post('/amenities/$id/closures', {'fromDay': _iso(from), 'toDay': _iso(to), 'reason': reason}),
+      Amenity.fromJson);
+
+  Future<List<Amenity>> openAmenity(String id, String closureId) async =>
+      _list(await _delete('/amenities/$id/closures/$closureId'), Amenity.fromJson);
 
   Future<void> removeAmenity(String id) => _delete('/amenities/$id');
 
@@ -285,8 +405,17 @@ class LivingApi {
     return _list(json['slots'], AmenitySlot.fromJson);
   }
 
-  Future<void> book(String id, String unitId, DateTime day, int startHour) =>
-      _post('/amenities/$id/bookings', {'unitId': unitId, 'day': _iso(day), 'startHour': startHour});
+  Future<void> book(String id, String unitId, DateTime day, int startHour, {int? guests, String note = ''}) =>
+      _post('/amenities/$id/bookings', {
+        'unitId': unitId,
+        'day': _iso(day),
+        'startHour': startHour,
+        if (guests != null) 'guests': guests,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+      });
+
+  Future<void> decideBooking(String id, bool approve, [String? note]) =>
+      _post('/amenities/bookings/$id/decide', {'approve': approve, if (note != null) 'note': note});
 
   Future<List<AmenityBooking>> bookings() async =>
       _list(await _get('/amenities/bookings'), AmenityBooking.fromJson);
