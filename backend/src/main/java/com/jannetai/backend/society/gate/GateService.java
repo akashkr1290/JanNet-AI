@@ -13,7 +13,6 @@ import com.jannetai.backend.society.gate.GateStore.UnitRef;
 import com.jannetai.backend.society.gate.dto.FlatContact;
 import com.jannetai.backend.society.gate.dto.GateDeskResponse;
 import com.jannetai.backend.society.gate.dto.GateEntryResponse;
-import com.jannetai.backend.storage.StoredObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -24,6 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -52,6 +53,8 @@ import java.util.UUID;
 @Service
 public class GateService {
 
+    static final int MAX_FLATS = 5;
+    private static final Set<String> SEVERAL_FLATS = Set.of("DELIVERY", "SERVICE");
     static final int DESK_LIMIT = 200;
     static final int REGISTER_LIMIT = 2000;
 
@@ -93,6 +96,14 @@ public class GateService {
     public GateEntryResponse logVisitor(String kind, String visitorName, String visitorPhone, Integer guestCount,
                                         String vehiclePlate, String vehicleType, String company, String unitPublicId,
                                         MultipartFile photo) {
+        return logVisitors(kind, visitorName, visitorPhone, guestCount, vehiclePlate, vehicleType, company,
+                Collections.singletonList(unitPublicId), photo).get(0);
+    }
+
+    /** Same for one person with parcels or work for up to 5 flats: every flat is asked and answers for itself. */
+    public List<GateEntryResponse> logVisitors(String kind, String visitorName, String visitorPhone, Integer guestCount,
+                                               String vehiclePlate, String vehicleType, String company,
+                                               List<String> unitPublicIds, MultipartFile photo) {
         CurrentSociety society = access.requireDesk();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         String cleanKind = GateRules.cleanKind(kind);
@@ -102,29 +113,59 @@ public class GateService {
         String plate = GateRules.cleanPlate(vehiclePlate);
         String type = plate == null ? null : GateRules.cleanVehicleType(vehicleType == null ? "CAR" : vehicleType, true);
         String cleanCompany = GateRules.optional(company, 60, "Company");
-        UnitRef unit = store.unit(db, unitPublicId).filter(UnitRef::active)
-                .orElseThrow(() -> new IllegalArgumentException("Choose the flat the visitor is going to"));
+        List<UnitRef> units = wanted(unitPublicIds).stream()
+                .map(id -> store.unit(db, id).filter(UnitRef::active)
+                        .orElseThrow(() -> new IllegalArgumentException("Choose the flat the visitor is going to")))
+                .toList();
+        if (units.size() > 1 && !SEVERAL_FLATS.contains(cleanKind)) {
+            throw new IllegalArgumentException("Only a delivery or a service visit can be for several flats");
+        }
         MultipartFile cleanPhoto = media.validate(photo);
         checkNotBlocked(db, phone, plate);
 
         LocalDateTime now = LocalDateTime.now();
-        String publicId = UUID.randomUUID().toString();
-        String photoKey = null;
-        if (cleanPhoto != null) {
-            StoredObject stored = media.store(cleanPhoto, society.publicId(), publicId);
-            photoKey = stored.storageKey();
+        String guard = access.personName(society.userId());
+        List<String> ids = units.stream().map(u -> UUID.randomUUID().toString()).toList();
+        String photoKey = cleanPhoto == null ? null
+                : media.store(cleanPhoto, society.publicId(), ids.get(0)).storageKey();
+        for (int i = 0; i < units.size(); i++) {
+            store.insertEntry(db, new NewEntry(ids.get(i), cleanKind, name, phone, count, plate, type, cleanCompany,
+                    units.get(i).publicId(), units.get(i).label(), GateStatus.WAITING, null, null, photoKey,
+                    society.userId(), guard, null, now));
         }
-        store.insertEntry(db, new NewEntry(publicId, cleanKind, name, phone, count, plate, type, cleanCompany,
-                unit.publicId(), unit.label(), GateStatus.WAITING, null, null, photoKey, society.userId(),
-                access.personName(society.userId()), null, now));
+        if (units.size() > 1) {
+            store.linkVisit(db, ids, UUID.randomUUID().toString());
+        }
+        List<GateEntryResponse> result = new ArrayList<>();
+        for (int i = 0; i < units.size(); i++) {
+            result.add(ask(society, db, ids.get(i), cleanKind, name, cleanCompany, units.get(i), now));
+        }
+        return result;
+    }
 
-        if ("DELIVERY".equals(cleanKind) && answeredBefore(society, db, publicId, name, cleanCompany, unit, now)) {
+    /** 1 to 5 different flats. */
+    private static List<String> wanted(List<String> unitPublicIds) {
+        List<String> ids = unitPublicIds == null ? List.of()
+                : unitPublicIds.stream().filter(id -> id != null && !id.isBlank()).distinct().toList();
+        if (ids.isEmpty()) {
+            throw new IllegalArgumentException("Choose the flat the visitor is going to");
+        }
+        if (ids.size() > MAX_FLATS) {
+            throw new IllegalArgumentException("At most " + MAX_FLATS + " flats at once");
+        }
+        return ids;
+    }
+
+    /** Uses the answer the flat gave before, or tells its people that somebody waits. */
+    private GateEntryResponse ask(CurrentSociety society, NamedParameterJdbcTemplate db, String publicId, String kind,
+                                  String name, String company, UnitRef unit, LocalDateTime now) {
+        if ("DELIVERY".equals(kind) && answeredBefore(society, db, publicId, name, company, unit, now)) {
             return toResponse(view(society), store.findEntry(db, publicId).orElseThrow());
         }
         List<SocietyMembership> residents = access.askedAtGate(society, unit.publicId());
         alerts.alertUsers(residents.stream().map(m -> m.getUser().getUserId()).distinct().toList(),
                 society.name() + ": visitor at the gate",
-                name + " (" + kindLabel(cleanKind) + (cleanCompany == null ? "" : ", " + cleanCompany)
+                name + " (" + kindLabel(kind) + (company == null ? "" : ", " + company)
                         + ") is at the gate for " + unit.label() + ". Open MyNivjan to let them in or not.");
         EntryRow saved = store.findEntry(db, publicId).orElseThrow();
         return toResponse(view(society), saved, residents.isEmpty());
@@ -168,7 +209,7 @@ public class GateService {
     }
 
     /** Why the Society Admin blocked this mobile number or vehicle, or null. */
-    String blockedReason(NamedParameterJdbcTemplate db, String phone, String plate) {
+    public String blockedReason(NamedParameterJdbcTemplate db, String phone, String plate) {
         return store.matchingBlock(db, phone, plate).map(GateStore.BlockRow::reason).orElse(null);
     }
 
@@ -272,10 +313,12 @@ public class GateService {
         NamedParameterJdbcTemplate db = societyJdbc.current();
         EntryRow e = store.findEntry(db, entryPublicId).orElseThrow(GateService::notFound);
         GateRules.requireStatus(e.status(), EnumSet.of(GateStatus.INSIDE), "mark the exit of");
+        LocalDateTime now = LocalDateTime.now();
         if (!store.updateEntry(db, e.id(), EnumSet.of(GateStatus.INSIDE), "status = 'LEFT', exited_at = :now, updated_at = :now",
-                new MapSqlParameterSource("now", LocalDateTime.now()))) {
+                new MapSqlParameterSource("now", now))) {
             throw changedMeanwhile();
         }
+        store.exitVisit(db, e.id(), now);
         return toResponse(view(society), store.findEntry(db, entryPublicId).orElseThrow());
     }
 
@@ -353,16 +396,16 @@ public class GateService {
     }
 
     /** What the viewer is allowed to see, worked out once per request. */
-    record View(CurrentSociety society, boolean desk, Map<String, LocalDateTime> homes, Set<String> mayAdmit,
+    public record View(CurrentSociety society, boolean desk, Map<String, LocalDateTime> homes, Set<String> mayAdmit,
                 LocalDateTime now) {
     }
 
-    View view(CurrentSociety society) {
+    public View view(CurrentSociety society) {
         return new View(society, GateRules.isDesk(society.roles()), access.myHomes(society),
                 access.myUnitIds(society, HomeRight.ADMIT), LocalDateTime.now());
     }
 
-    GateEntryResponse toResponse(View v, EntryRow e) {
+    public GateEntryResponse toResponse(View v, EntryRow e) {
         return toResponse(v, e, false);
     }
 

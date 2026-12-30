@@ -208,6 +208,63 @@ public class GateStore {
                 + " WHERE entry_id = :entryId AND status IN (:expected)", params) == 1;
     }
 
+    /** One person came for several flats: their rows belong together. */
+    public void linkVisit(NamedParameterJdbcTemplate db, Collection<String> publicIds, String visitId) {
+        db.update("UPDATE gate_entries SET visit_id = :visit WHERE public_id IN (:ids)",
+                new MapSqlParameterSource("visit", visitId).addValue("ids", publicIds));
+    }
+
+    /** The other rows of the same visit go out too. */
+    public void exitVisit(NamedParameterJdbcTemplate db, long entryId, LocalDateTime now) {
+        db.queryForList("SELECT visit_id FROM gate_entries WHERE entry_id = :id AND visit_id IS NOT NULL",
+                new MapSqlParameterSource("id", entryId), String.class).forEach(visit ->
+                db.update("UPDATE gate_entries SET status = 'LEFT', exited_at = :now, updated_at = :now "
+                                + "WHERE visit_id = :visit AND status = 'INSIDE'",
+                        new MapSqlParameterSource("visit", visit).addValue("now", now)));
+    }
+
+    /** Visits of one mobile number since a time, newest first. */
+    public List<EntryRow> entriesWithPhone(NamedParameterJdbcTemplate db, String phone, LocalDateTime since, int limit) {
+        return db.query(ENTRY_SELECT + "WHERE visitor_phone = :phone AND created_at >= :since "
+                        + "ORDER BY created_at DESC, entry_id DESC LIMIT :limit",
+                new MapSqlParameterSource("phone", phone).addValue("since", since).addValue("limit", limit), ENTRY);
+    }
+
+    /**
+     * Flat, name or company with {@code words} in it, or a mobile or vehicle
+     * number with {@code number} in it (null: numbers are not searched).
+     */
+    public List<EntryRow> searchEntries(NamedParameterJdbcTemplate db, String words, String number, LocalDateTime since,
+                                        int limit) {
+        MapSqlParameterSource p = new MapSqlParameterSource("words", like(words)).addValue("since", since)
+                .addValue("limit", limit).addValue("number", number == null ? null : like(number));
+        return db.query(ENTRY_SELECT + "WHERE created_at >= :since AND (unit_label LIKE :words OR visitor_name LIKE :words "
+                + "OR company LIKE :words" + (number == null ? "" : " OR visitor_phone LIKE :number OR vehicle_plate LIKE :number")
+                + ") ORDER BY status = 'INSIDE' DESC, created_at DESC, entry_id DESC LIMIT :limit", p, ENTRY);
+    }
+
+    /** Residents' vehicles with this in the number or the flat. */
+    public List<VehicleRow> searchVehicles(NamedParameterJdbcTemplate db, String words, String number, int limit) {
+        return db.query(VEHICLE_SELECT + "WHERE unit_label LIKE :words" + (number == null ? "" : " OR plate LIKE :number")
+                        + " ORDER BY unit_label, plate LIMIT :limit",
+                new MapSqlParameterSource("words", like(words)).addValue("number", number == null ? null : like(number))
+                        .addValue("limit", limit), VEHICLE);
+    }
+
+    /** What a person typed, anywhere in the text; % and _ are ordinary signs. */
+    static String like(String text) {
+        return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+    }
+
+    /** How many came in ({@code entered_at}) or went out ({@code exited_at}) in [from, to). */
+    public int countBetween(NamedParameterJdbcTemplate db, boolean in, LocalDateTime from, LocalDateTime to) {
+        String column = in ? "entered_at" : "exited_at";
+        Integer n = db.queryForObject("SELECT COUNT(DISTINCT COALESCE(visit_id, public_id)) FROM gate_entries WHERE "
+                        + column + " >= :from AND " + column + " < :to",
+                new MapSqlParameterSource("from", from).addValue("to", to), Integer.class);
+        return n == null ? 0 : n;
+    }
+
     // ---- visitor codes ----
 
     public long insertPass(NamedParameterJdbcTemplate db, PassRow p) {
@@ -477,14 +534,17 @@ public class GateStore {
 
     /** Photo keys of register rows created before the cutoff (at most {@code limit}). */
     public List<String> photoKeysBefore(NamedParameterJdbcTemplate db, LocalDateTime cutoff, int limit) {
-        return db.queryForList("SELECT photo_key FROM gate_entries WHERE created_at < :cutoff AND photo_key IS NOT NULL "
-                        + "ORDER BY entry_id LIMIT :limit",
+        return db.queryForList("SELECT DISTINCT photo_key FROM gate_entries WHERE created_at < :cutoff "
+                        + "AND photo_key IS NOT NULL UNION SELECT photo_key FROM guard_reports WHERE created_at < :cutoff "
+                        + "AND status = 'DONE' AND photo_key IS NOT NULL LIMIT :limit",
                 new MapSqlParameterSource("cutoff", cutoff).addValue("limit", limit), String.class);
     }
 
     /** Clears a photo key once the photo is deleted. */
     public void clearPhotoKey(NamedParameterJdbcTemplate db, String photoKey) {
         db.update("UPDATE gate_entries SET photo_key = NULL WHERE photo_key = :key",
+                new MapSqlParameterSource("key", photoKey));
+        db.update("UPDATE guard_reports SET photo_key = NULL WHERE photo_key = :key",
                 new MapSqlParameterSource("key", photoKey));
     }
 
@@ -499,6 +559,9 @@ public class GateStore {
         int entries = db.update("DELETE FROM gate_entries WHERE created_at < :cutoff AND photo_key IS NULL", params);
         db.update("DELETE FROM visitor_passes WHERE created_at < :cutoff AND status <> 'ACTIVE'", params);
         db.update("DELETE FROM expected_deliveries WHERE created_at < :cutoff", params);
+        db.update("DELETE FROM guard_reports WHERE created_at < :cutoff AND status = 'DONE' AND photo_key IS NULL", params);
+        db.update("DELETE FROM guard_handovers WHERE created_at < :cutoff", params);
+        db.update("DELETE FROM guard_rounds WHERE started_at < :cutoff", params);
         db.update("DELETE FROM sos_alerts WHERE created_at < :cutoff AND status = 'RESOLVED'", params);
         return entries;
     }

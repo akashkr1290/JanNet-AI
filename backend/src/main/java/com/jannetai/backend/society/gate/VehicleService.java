@@ -183,7 +183,7 @@ public class VehicleService {
                 gateService.blockedReason(db, null, plate), insideEntry);
     }
 
-    static VehicleResponse toResponse(VehicleRow v) {
+    public static VehicleResponse toResponse(VehicleRow v) {
         return new VehicleResponse(v.publicId(), v.unitPublicId(), v.unitLabel(), v.plate(),
                 GateRules.displayPlate(v.plate()), v.vehicleType(), v.note(), v.createdAt());
     }

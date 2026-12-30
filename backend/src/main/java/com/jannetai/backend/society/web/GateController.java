@@ -70,6 +70,22 @@ public class GateController {
                 unitId, photo);
     }
 
+    @Operation(summary = "Same for one delivery or service person who goes to up to 5 flats (repeat unitId)")
+    @PostMapping(value = "/visits", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<GateEntryResponse> logVisitors(@RequestParam("kind") String kind,
+                                               @RequestParam("visitorName") String visitorName,
+                                               @RequestParam(value = "visitorPhone", required = false) String visitorPhone,
+                                               @RequestParam(value = "guestCount", required = false) Integer guestCount,
+                                               @RequestParam(value = "vehiclePlate", required = false) String vehiclePlate,
+                                               @RequestParam(value = "vehicleType", required = false) String vehicleType,
+                                               @RequestParam(value = "company", required = false) String company,
+                                               @RequestParam("unitId") List<String> unitIds,
+                                               @RequestPart(value = "photo", required = false) MultipartFile photo) {
+        return gateService.logVisitors(kind, visitorName, visitorPhone, guestCount, vehiclePlate, vehicleType, company,
+                unitIds, photo);
+    }
+
     @GetMapping("/entries/{entryId}")
     public GateEntryResponse detail(@PathVariable String entryId) {
         return gateService.detail(entryId);
