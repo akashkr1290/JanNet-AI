@@ -130,7 +130,8 @@ public class SosService {
         return new SosResponse(a.publicId(), a.raisedByName(), a.raisedByRole(), a.unitLabel(), a.message(), a.status(),
                 a.acknowledgedByName(), a.acknowledgedAt(), a.resolvedByName(), a.resolvedAt(), a.resolutionNote(),
                 a.createdAt(), a.raisedByUserId() == society.userId(), desk && "OPEN".equals(a.status()),
-                desk && ACTIVE.contains(a.status()));
+                desk && ACTIVE.contains(a.status()),
+                desk && ACTIVE.contains(a.status()) ? access.personPhone(a.raisedByUserId()) : null);
     }
 
     static String roleLabel(String role) {

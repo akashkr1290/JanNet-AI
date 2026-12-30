@@ -18,6 +18,8 @@ public record SosResponse(
         LocalDateTime createdAt,
         boolean mine,
         boolean canAcknowledge,
-        boolean canResolve
+        boolean canResolve,
+        /* Mobile number of the person, for the guard desk while the alert is open. */
+        String raisedByPhone
 ) {
 }

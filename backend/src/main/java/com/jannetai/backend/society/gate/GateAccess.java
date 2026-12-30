@@ -165,6 +165,11 @@ public class GateAccess {
                 .toList();
     }
 
+    /** Mobile number of a person, or null. Only for the guard desk in an emergency. */
+    public String personPhone(Long userId) {
+        return userRepository.findById(userId).map(User::getMobileNumber).filter(n -> !n.isBlank()).orElse(null);
+    }
+
     public String personName(Long userId) {
         return userRepository.findById(userId).map(User::getFullName)
                 .filter(n -> n != null && !n.isBlank())
