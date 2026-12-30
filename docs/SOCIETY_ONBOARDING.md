@@ -89,7 +89,7 @@ Calls under `/api/v1/society/**` need the **society token** from
 | `GET /api/v1/society/members?status=` | Society Admin, owner, co-owner, tenant | Requests (default PENDING) or members (APPROVED) |
 | `POST /api/v1/society/members/{id}/approve` | Society Admin, or who manages the person (`SOCIETY_HOUSEHOLD.md`) | Approve |
 | `POST /api/v1/society/members/{id}/reject` | Same | Reject |
-| `POST /api/v1/society/members/{id}/remove` | Same | Remove; an admin cannot remove their own admin role |
+| `POST /api/v1/society/members/{id}/remove` | Same | Remove; an admin cannot remove their own admin role, and another admin only with a second yes (`SOCIETY_ADMIN.md`) |
 | `POST /api/v1/society/members/staff` | Society Admin | `{"mobileNumber", "role"}` for an existing account, added at once |
 
 Postman: folder **21. JanNet Society (Sections 1-2)** in

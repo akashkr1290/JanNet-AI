@@ -8,7 +8,7 @@ Society migration `V9__resident_tools.sql`. No platform migration.
 | Expected delivery | household that runs the flat, right "make entry codes" | company, day (today to 7 days ahead), let in or leave at gate; used by the first delivery of that company for the flat on that day; the flat is told |
 | Regular guest code | same | 2 to 90 days, works every time, can be cancelled |
 | Moving in or out | owner, co-owner, tenant ask; the Society Admin decides | up to 60 days ahead; a refusal needs a reason; the guard sees approved ones on the day |
-| Amenities | the Society Admin adds; household that runs the flat books | fixed times; at most 3 coming bookings per flat and amenity; with a price the right to pay is needed; the price is paid to the society, not in the app |
+| Facilities (`SOCIETY_ADMIN.md`) | the Society Admin adds; household that runs the flat books | fixed times; at most 3 coming bookings per flat and amenity; with a price the right to pay is needed; the price is paid to the society, not in the app |
 | Pay for daily help | household that runs the flat, right "daily help" | days in the gate register times the pay for one day; other flats never see it |
 | Repairs of a rented flat | owner, co-owner | to look at: repairs inside the flat of the last 12 months, not complaints about common areas; the tenant is told in the app |
 | Leave the flat | co-owner, tenant, family | with the last tenant their family leaves too; an owner asks the Society Admin |

@@ -452,3 +452,15 @@ approval of every post.
   and can be ended earlier. See docs/CIVIC_ACCESS.md.
 - [x] Every e-mail has the MyNivjan look and a plain text part (EmailPage.java); the code stands in a
   big box and the text says what it is for.
+
+## Society Admin, part A (31 Dec 2026)
+
+- [x] Home with what waits, the bills and who is inside; tabs People, Money, Repairs, All tools.
+- [x] People and flats with search; members with search; visitor register of any of the last 90 days.
+- [x] Facilities: kinds, photo, rules, deposit, places, approval, monthly limit, late bills, closed days.
+  Society migration V11. See docs/SOCIETY_ADMIN.md.
+- [x] A Society Admin is removed only with a second yes; member changes are in the society's audit log.
+- [ ] Part B: booking money in the ledger, dues of all months, extra charges, part payment, other income,
+  budget, staff attendance and salary.
+- [ ] Part C: machines and services, notices to chosen flats, documents, meetings, reports, treasurer and
+  committee, second person for big expenses.
