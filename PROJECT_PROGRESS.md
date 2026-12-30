@@ -441,3 +441,14 @@ approval of every post.
 - [x] Contacts, regular guest codes, expected deliveries, moving in or out, pay for daily help,
   amenities booking. Society migration V9. See docs/SOCIETY_RESIDENT_TOOLS.md.
 - [x] A release uses the ai-service image of the release before when nothing in it changed.
+
+## Guard tools, Civic lock and e-mails (30 Dec 2026)
+
+- [x] Guard: gate opens first, search, several flats for one delivery, known visitors, QR codes, "inside
+  too long", SOS alarm with sound, handover, reports with photo, rounds. Society migration V10.
+  See docs/SOCIETY_GUARD.md.
+- [ ] Guard without internet: entries saved on the phone and sent later.
+- [x] Civic is closed again for everybody (platform migration V45); the passcode now works for 12 hours
+  and can be ended earlier. See docs/CIVIC_ACCESS.md.
+- [x] Every e-mail has the MyNivjan look and a plain text part (EmailPage.java); the code stands in a
+  big box and the text says what it is for.

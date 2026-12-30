@@ -1,5 +1,7 @@
 # JanNet Society: gate and visitors (Section 4)
 
+Tools of the guard added later (several flats, search, SOS alarm, handover, reports, rounds): `SOCIETY_GUARD.md`.
+
 The guard writes every visitor and vehicle in the gate register. A visitor
 goes in only with the flat's yes (in the app or on a phone call), a one-time
 code the resident made in advance, or as a resident's own listed vehicle.

@@ -147,7 +147,7 @@ Postman: folder **21. JanNet Society (Sections 1-2)** in
   name and PIN code). No new tables.
 - Society databases: none. Blocks and units already exist from
   `database/society-migrations/V1__society_core.sql`.
-- The pending Sahayak insights patch must now use **V45** or later (V44 is taken).
+- The pending Sahayak insights patch must now use **V46** or later (V45 is taken).
 
 ## Privacy
 

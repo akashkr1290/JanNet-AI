@@ -18,11 +18,12 @@ does not mention it on purpose.
 **Set it:** sign in as an administrator, Setup, tab "Civic side". Set a passcode (at least 6 characters)
 or switch "Civic is open for everyone" on. Without a passcode nobody can open the closed Civic side.
 
-- The passcode opens Civic for one account and stays open for it on every device.
-- A new passcode closes it again for everyone who used the old one. A phone that already had it open
-  follows at the second start after that, because the answer is kept on the phone for use without internet.
+- The passcode opens Civic for one account for 12 hours. The lock at the top of the Civic side closes it
+  earlier, on every device. The app starts on the Society side also while it is open this way.
+- A new passcode closes it again for everyone who used the old one.
+- The app asks the server at every start. Only without internet the last answer counts, for 12 hours.
 - 5 wrong tries: that account waits 15 minutes.
-- The server keeps only a bcrypt hash of the passcode, in `settings`. No migration.
+- The server keeps only a bcrypt hash of the passcode, in `settings`. `V45__civic_closed_again.sql` closed it once for everybody (30 Dec 2026).
 
 It decides what the app and the website show. It does not close the complaint API, and app versions
 before this change still show Civic.
@@ -31,4 +32,5 @@ before this change still show Civic.
 |---|---|
 | `GET /api/v1/users/me/civic-access` | Any signed-in person |
 | `POST /api/v1/users/me/civic-access` `{passcode}` | Any signed-in person |
+| `DELETE /api/v1/users/me/civic-access` | Any signed-in person, closes it again |
 | `GET`, `PUT /api/v1/admin/civic-access` `{openForEveryone, newPasscode}` | Admin, Super Admin |
