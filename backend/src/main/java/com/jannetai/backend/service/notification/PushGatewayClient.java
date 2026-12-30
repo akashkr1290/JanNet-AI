@@ -88,10 +88,10 @@ public class PushGatewayClient {
                                 .setBody(message)
                                 .build())
                         // A visitor waits at the gate: show it at once, also when the phone sleeps.
-                        // The app makes this channel (PushMessages.kt).
+                        // The app makes these channels (PushMessages.kt).
                         .setAndroidConfig(AndroidConfig.builder()
                                 .setPriority(AndroidConfig.Priority.HIGH)
-                                .setNotification(AndroidNotification.builder().setChannelId("messages").build())
+                                .setNotification(AndroidNotification.builder().setChannelId(channel(title)).build())
                                 .build())
                         .build();
                 FirebaseMessaging.getInstance().send(fcmMessage);
@@ -113,6 +113,11 @@ public class PushGatewayClient {
         }
         // Audit GAP-022: every token turned out to be unregistered - nothing was delivered.
         return sent > 0 ? DeliveryOutcome.SENT : DeliveryOutcome.SKIPPED;
+    }
+
+    /** An SOS rings with the alarm sound; an app that does not know the channel yet uses "messages". */
+    static String channel(String title) {
+        return title != null && title.endsWith(": SOS") ? "sos" : "messages";
     }
 
     private synchronized boolean ensureFirebaseInitialized(String credentialsPath) {
