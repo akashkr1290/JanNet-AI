@@ -3,6 +3,7 @@ package com.jannetai.backend.society;
 import com.jannetai.backend.entity.User;
 import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.admin.AdminDeskService;
 import com.jannetai.backend.society.audit.SocietyAudit;
 import com.jannetai.backend.society.audit.SocietyRateLimiter;
 import com.jannetai.backend.society.entity.HouseSide;
@@ -11,6 +12,7 @@ import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.gate.ExpectedDeliveryService;
 import com.jannetai.backend.society.gate.GateAccess;
+import com.jannetai.backend.society.gate.GateMedia;
 import com.jannetai.backend.society.gate.GateRules;
 import com.jannetai.backend.society.gate.GateStore;
 import com.jannetai.backend.society.gate.GateStore.PassRow;
@@ -20,6 +22,8 @@ import com.jannetai.backend.society.living.LivingStore;
 import com.jannetai.backend.society.living.MoveService;
 import com.jannetai.backend.society.living.dto.LivingDtos.AmenityRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.BookRequest;
+import com.jannetai.backend.society.living.dto.LivingDtos.BookingDecision;
+import com.jannetai.backend.society.living.dto.LivingDtos.ClosureRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ContactRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ExpectRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.MoveRequest;
@@ -37,6 +41,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -112,7 +117,7 @@ class SocietyLivingMysqlTest {
         SocietyRateLimiter limiter = mock(SocietyRateLimiter.class);
         contacts = new ContactService(jdbc, store, audit);
         moves = new MoveService(jdbc, store, access, alerts, audit, limiter);
-        amenities = new AmenityService(jdbc, store, access, alerts, audit, limiter);
+        amenities = new AmenityService(jdbc, store, access, mock(GateMedia.class), alerts, audit, limiter);
         expected = new ExpectedDeliveryService(jdbc, new GateStore(), access, limiter);
     }
 
@@ -216,19 +221,19 @@ class SocietyLivingMysqlTest {
     @Test
     void aTimeIsBookedOnceAndFreeAgainAfterCancelling() {
         enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
-        assertThatThrownBy(() -> amenities.add(new AmenityRequest("Hall", null, 10, 11, 2, 0, 30)))
+        assertThatThrownBy(() -> amenities.add(facility("Hall", 10, 11, 2, 0, false, null)))
                 .isInstanceOf(IllegalArgumentException.class);
-        String hall = amenities.add(new AmenityRequest("Community hall", "Ground floor", 10, 19, 2, 500, 30)).get(0).amenityId();
+        String hall = amenities.add(facility("Community hall", 10, 19, 2, 500, false, null)).get(0).amenityId();
         LocalDate day = today.plusDays(2);
-        BookRequest noon = new BookRequest(unit, day, 12);
+        BookRequest noon = new BookRequest(unit, day, 12, null, null);
 
         enterAs(SON, SocietyRole.FAMILY);
         assertThatThrownBy(() -> amenities.book(hall, noon)).as("has a price, needs the right to pay")
                 .isInstanceOf(ResponseStatusException.class);
         enterAs(OWNER, SocietyRole.OWNER);
         assertThat(amenities.day(hall, day).slots()).extracting(SlotResponse::startHour).containsExactly(10, 12, 14, 16);
-        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(unit, day, 13))).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(unit, today.minusDays(1), 12)))
+        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(unit, day, 13, null, null))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(unit, today.minusDays(1), 12, null, null)))
                 .isInstanceOf(IllegalArgumentException.class);
         var booked = amenities.book(hall, noon);
         assertThat(booked.price()).isEqualTo(500);
@@ -237,17 +242,17 @@ class SocietyLivingMysqlTest {
         enterAs(NEIGHBOUR, SocietyRole.OWNER);
         assertThat(amenities.day(hall, day).slots().get(1).state()).isEqualTo("TAKEN");
         assertThat(amenities.day(hall, day).slots().get(1).bookedBy()).isNull();
-        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(other, day, 12))).hasMessageContaining("just booked");
+        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(other, day, 12, null, null))).hasMessageContaining("just booked");
         assertThatThrownBy(() -> amenities.cancel(booked.bookingId())).isInstanceOf(ResponseStatusException.class);
         assertThat(amenities.bookings()).isEmpty();
 
         enterAs(OWNER, SocietyRole.OWNER);
         amenities.cancel(booked.bookingId());
         enterAs(NEIGHBOUR, SocietyRole.OWNER);
-        assertThat(amenities.book(hall, new BookRequest(other, day, 12)).unitLabel()).isEqualTo("A-102");
-        amenities.book(hall, new BookRequest(other, day, 14));
-        amenities.book(hall, new BookRequest(other, day, 16));
-        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(other, day.plusDays(1), 10)))
+        assertThat(amenities.book(hall, new BookRequest(other, day, 12, null, null)).unitLabel()).isEqualTo("A-102");
+        amenities.book(hall, new BookRequest(other, day, 14, null, null));
+        amenities.book(hall, new BookRequest(other, day, 16, null, null));
+        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(other, day.plusDays(1), 10, null, null)))
                 .hasMessageContaining("already has 3");
 
         enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
@@ -256,6 +261,150 @@ class SocietyLivingMysqlTest {
         assertThat(amenities.remove(hall)).isEmpty();
         assertThat(amenities.bookings()).isEmpty();
         verify(alerts, org.mockito.Mockito.times(3)).alertUser(eq(NEIGHBOUR), contains("booking cancelled"), anyString());
+    }
+
+    private static AmenityRequest facility(String name, int open, int close, int slot, int price, boolean approval,
+                                           Integer monthLimit) {
+        return new AmenityRequest(name, "HALL", "Ground floor", null, open, close, slot, null, 80, price, 0, 30, approval,
+                monthLimit, false);
+    }
+
+    @Test
+    void theAdminApprovesClosesAndLimitsAFacility() {
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        String hall = amenities.add(facility("Community hall", 10, 18, 4, 0, true, 2)).get(0).amenityId();
+        LocalDate first = today.withDayOfMonth(1).plusMonths(1);
+        LocalDate day = first.isAfter(today.plusDays(28)) ? today.plusDays(1) : first;
+
+        enterAs(OWNER, SocietyRole.OWNER);
+        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(unit, day, 10, 81, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+        var asked = amenities.book(hall, new BookRequest(unit, day, 10, 60, "Birthday"));
+        assertThat(asked.status()).isEqualTo("WAITING");
+        assertThat(asked.canDecide()).isFalse();
+        enterAs(NEIGHBOUR, SocietyRole.OWNER);
+        assertThat(amenities.day(hall, day).slots().get(0).state()).as("a waiting booking holds the time").isEqualTo("TAKEN");
+        assertThatThrownBy(() -> amenities.decide(asked.bookingId(), new BookingDecision(true, null)))
+                .isInstanceOf(ResponseStatusException.class);
+
+        db.update("INSERT INTO bills (public_id, period, unit_public_id, unit_label, amount, status, due_on) VALUES "
+                + "(UUID(), '2026-01', :u, 'A-101', 2500, 'DUE', '2026-01-10')", Map.of("u", unit));
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        assertThat(amenities.bookings()).singleElement().satisfies(b -> {
+            assertThat(b.canDecide()).isTrue();
+            assertThat(b.lateBills()).isTrue();
+            assertThat(b.guests()).isEqualTo(60);
+            assertThat(b.note()).isEqualTo("Birthday");
+        });
+        assertThatThrownBy(() -> amenities.decide(asked.bookingId(), new BookingDecision(false, " ")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(amenities.decide(asked.bookingId(), new BookingDecision(false, "Painting")).status()).isEqualTo("REFUSED");
+        assertThatThrownBy(() -> amenities.decide(asked.bookingId(), new BookingDecision(true, null)))
+                .isInstanceOf(ResponseStatusException.class);
+        assertThat(amenities.bookings()).isEmpty();
+
+        enterAs(OWNER, SocietyRole.OWNER);
+        String again = amenities.book(hall, new BookRequest(unit, day, 10, null, null)).bookingId();
+        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(unit, day, 10, null, null))).hasMessageContaining("already has this time");
+        amenities.book(hall, new BookRequest(unit, day, 14, null, null));
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        assertThat(amenities.decide(again, new BookingDecision(true, null)).status()).isEqualTo("BOOKED");
+
+        // 2 a month for one flat, also when another time is free; then late bills
+        amenities.change(hall, facility("Community hall", 10, 22, 4, 0, true, 2));
+        enterAs(OWNER, SocietyRole.OWNER);
+        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(unit, day, 18, null, null))).hasMessageContaining("at most 2 times");
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        amenities.change(hall, new AmenityRequest("Community hall", "HALL", null, true, 10, 22, 4, 1, null, 0, 0, 30, false, null, true));
+        enterAs(OWNER, SocietyRole.OWNER);
+        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(unit, day, 18, null, null))).hasMessageContaining("late bills");
+
+        // closed: the bookings go, nobody can book, open again later
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        assertThatThrownBy(() -> amenities.close(hall, new ClosureRequest(day, day, ""))).isInstanceOf(IllegalArgumentException.class);
+        String closure = amenities.close(hall, new ClosureRequest(day, day.plusDays(1), "Cleaning")).get(0).closures().get(0).closureId();
+        assertThat(amenities.bookings()).isEmpty();
+        verify(alerts, org.mockito.Mockito.times(2)).alertUser(eq(OWNER), contains("booking cancelled"), contains("Cleaning"));
+        enterAs(NEIGHBOUR, SocietyRole.OWNER);
+        assertThat(amenities.day(hall, day).closedWhy()).isEqualTo("Cleaning");
+        assertThat(amenities.day(hall, day).slots()).allMatch(s -> "CLOSED".equals(s.state()));
+        assertThatThrownBy(() -> amenities.book(hall, new BookRequest(other, day, 10, null, null))).hasMessageContaining("Cleaning");
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        amenities.openAgain(hall, closure);
+        enterAs(NEIGHBOUR, SocietyRole.OWNER);
+        assertThat(amenities.book(hall, new BookRequest(other, day, 10, null, null)).status()).isEqualTo("BOOKED");
+    }
+
+    @Test
+    void guestParkingHasPlacesAndTheGymNeedsNoBooking() {
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        String parking = amenities.add(new AmenityRequest("Guest parking", "GUEST_PARKING", null, true, 0, 24, 24, 2, null,
+                0, 0, 30, false, null, false)).get(0).amenityId();
+        String gym = amenities.add(new AmenityRequest("Gym", "GYM", null, false, 5, 22, null, null, null, null, null, null,
+                null, null, null)).stream().filter(a -> a.name().equals("Gym")).findFirst().orElseThrow().amenityId();
+        LocalDate day = today.plusDays(3);
+        enterAs(OWNER, SocietyRole.OWNER);
+        amenities.book(parking, new BookRequest(unit, day, 0, null, null));
+        assertThat(amenities.day(gym, day).slots()).isEmpty();
+        assertThatThrownBy(() -> amenities.book(gym, new BookRequest(unit, day, 5, null, null))).hasMessageContaining("no booking needed");
+        enterAs(NEIGHBOUR, SocietyRole.OWNER);
+        assertThat(amenities.day(parking, day).slots().get(0)).satisfies(s -> {
+            assertThat(s.state()).isEqualTo("FREE");
+            assertThat(s.free()).isEqualTo(1);
+        });
+        amenities.book(parking, new BookRequest(other, day, 0, null, null));
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        assertThat(amenities.day(parking, day).slots().get(0).state()).isEqualTo("TAKEN");
+        assertThat(amenities.day(parking, day).slots().get(0).bookedBy()).contains("A-101").contains("A-102");
+    }
+
+    @Test
+    void theHomeCountsWhatWaitsAndTheListShowsEveryFlat() {
+        db.update("INSERT INTO units (public_id, label) VALUES (:a, 'A-101'), (:b, 'A-102')", Map.of("a", unit, "b", other));
+        SocietyMembership asks = SocietyMembership.builder().publicId("p").role(SocietyRole.TENANT).proofKey("k")
+                .status(MembershipStatus.PENDING).unitPublicId(other).user(User.builder().userId(30L).fullName("New").build()).build();
+        when(memberships.findInSociety(1L, MembershipStatus.PENDING)).thenReturn(List.of(asks));
+        when(memberships.findInSociety(1L, MembershipStatus.APPROVED)).thenReturn(List.of(son));
+        when(memberships.findInSocietyForUnits(1L, MembershipStatus.APPROVED, List.of(unit))).thenReturn(List.of(son));
+        db.update("INSERT INTO bills (public_id, period, unit_public_id, unit_label, amount, status, due_on) VALUES "
+                + "(UUID(), '2026-01', :a, 'A-101', 2500, 'DUE', '2026-01-10'), (UUID(), '2026-02', :a, 'A-101', 2500, 'DUE', "
+                + "'2026-02-10'), (UUID(), '2026-02', :b, 'A-102', 2600, 'PAID', '2026-02-10')", Map.of("a", unit, "b", other));
+        db.update("INSERT INTO bill_payments (public_id, bill_id, amount, method, paid_on, status, entered_by_user_id, entered_at) "
+                + "SELECT UUID(), bill_id, 2600, 'CASH', '2026-02-05', 'CONFIRMED', 1, NOW() FROM bills WHERE status = 'PAID'", Map.of());
+        db.update("INSERT INTO resident_vehicles (public_id, unit_public_id, unit_label, plate, vehicle_type, added_by_user_id, created_at) "
+                + "VALUES (UUID(), :a, 'A-101', 'UP32AB1234', 'CAR', 7, NOW())", Map.of("a", unit));
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        amenities.add(facility("Community hall", 10, 18, 4, 0, true, null));
+        String hall = amenities.list().get(0).amenityId();
+        enterAs(OWNER, SocietyRole.OWNER);
+        amenities.book(hall, new BookRequest(unit, today.plusDays(1), 10, null, null));
+
+        AdminDeskService desk = new AdminDeskService(new SocietyJdbc(registry), memberships);
+        assertThatThrownBy(desk::today).isInstanceOf(ResponseStatusException.class);
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        var now = desk.today();
+        assertThat(now.flats()).isEqualTo(2);
+        assertThat(now.joinRequests()).isEqualTo(1);
+        assertThat(now.joinRequestsWithProof()).isEqualTo(1);
+        assertThat(now.bookingsToApprove()).isEqualTo(1);
+        assertThat(now.lateRepairs() + now.gateReports() + now.visitorsInside() + now.openSos()).isZero();
+        assertThat(now.bills()).isEqualTo(new com.jannetai.backend.society.admin.dto.AdminDtos.BillsNow("2026-02", 2, 1, 2600, 2500, 1));
+        assertThat(desk.flats()).hasSize(2).first().satisfies(f -> {
+            assertThat(f.label()).isEqualTo("A-101");
+            assertThat(f.due()).isEqualTo(5000);
+            assertThat(f.lateBills()).isEqualTo(2);
+            assertThat(f.vehicles()).containsExactly("UP32AB1234");
+            assertThat(f.people()).singleElement().satisfies(x -> assertThat(x.phone()).isNull());
+        });
+        assertThat(desk.flat(unit).flat().people().get(0).membershipId()).isEqualTo("m8");
+        assertThatThrownBy(() -> desk.flat("nope")).isInstanceOf(ResponseStatusException.class);
+
+        AdminRemovals removals = new AdminRemovals(new SocietyJdbc(registry));
+        removals.ask("m2", 1L, "Person 1");
+        removals.ask("m2", 1L, "Person 1");
+        assertThat(removals.open()).containsOnlyKeys("m2");
+        removals.forget("m2");
+        assertThat(removals.open()).isEmpty();
     }
 
     @Test
