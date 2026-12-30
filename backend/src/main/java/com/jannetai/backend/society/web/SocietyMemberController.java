@@ -76,6 +76,13 @@ public class SocietyMemberController {
         memberService.leave(membershipId);
     }
 
+    @Operation(summary = "A Society Admin another admin wants to remove stays")
+    @PostMapping("/{membershipId}/keep")
+    public MemberResponse keep(@PathVariable String membershipId) {
+        return memberService.keepAdmin(membershipId);
+    }
+
+    @Operation(summary = "Remove a member; another Society Admin only goes when a second admin calls this too")
     @PostMapping("/{membershipId}/remove")
     public MemberResponse remove(@PathVariable String membershipId) {
         return memberService.remove(membershipId);

@@ -5,6 +5,7 @@ import com.jannetai.backend.entity.enums.Role;
 import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.service.AuditService;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.audit.SocietyAudit;
 import com.jannetai.backend.society.dto.MemberResponse;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.ProofType;
@@ -28,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -54,13 +56,16 @@ class SocietyMemberServiceTest {
     @Mock private SocietyInvitationRepository invitationRepository;
     @Mock private SocietyJdbc societyJdbc;
     @Mock private SocietyAlerts alerts;
+    @Mock private SocietyAudit societyAudit;
+    @Mock private AdminRemovals removals;
 
     private SocietyMemberService service;
 
     @BeforeEach
     void setUp() {
         service = new SocietyMemberService(membershipRepository, societyRepository, userRepository, auditService,
-                proofService, new HouseholdMoves(membershipRepository, invitationRepository, societyJdbc), alerts);
+                proofService, new HouseholdMoves(membershipRepository, invitationRepository, societyJdbc), alerts,
+                societyAudit, removals);
         lenient().when(membershipRepository.saveAndFlush(any(SocietyMembership.class)))
                 .thenAnswer(i -> i.getArgument(0));
         lenient().when(userRepository.findById(ME)).thenReturn(Optional.of(user(ME)));
@@ -313,5 +318,33 @@ class SocietyMemberServiceTest {
         assertThat(list.get(0).checks())
                 .isEqualTo(new MemberResponse.Checks(true, "Person 3", true, null, false, true));
         assertThat(list.get(1).checks()).isEqualTo(new MemberResponse.Checks(false, null, false, null, false, false));
+    }
+
+    @Test
+    void anotherSocietyAdminGoesOnlyWithASecondYes() {
+        enterAs(SocietyRole.SOCIETY_ADMIN);
+        SocietyMembership target = request("m9", SOCIETY_ID, SocietyRole.SOCIETY_ADMIN, null, MembershipStatus.APPROVED, 9L);
+        SocietyMembership mine = request("m7", SOCIETY_ID, SocietyRole.SOCIETY_ADMIN, null, MembershipStatus.APPROVED, ME);
+        SocietyMembership third = request("m8", SOCIETY_ID, SocietyRole.SOCIETY_ADMIN, null, MembershipStatus.APPROVED, 8L);
+        when(membershipRepository.findByPublicIdWithSocietyAndUser("m9")).thenReturn(Optional.of(target));
+
+        when(membershipRepository.findInSociety(SOCIETY_ID, MembershipStatus.APPROVED)).thenReturn(List.of(target, mine));
+        when(removals.open()).thenReturn(Map.of());
+        assertThatThrownBy(() -> service.remove("m9")).hasMessageContaining("Ask the MyNivjan team");
+
+        when(membershipRepository.findInSociety(SOCIETY_ID, MembershipStatus.APPROVED)).thenReturn(List.of(target, mine, third));
+        assertThat(service.remove("m9").removalAskedBy()).isEqualTo("Person 7");
+        assertThat(target.getStatus()).isEqualTo(MembershipStatus.APPROVED);
+        verify(removals).ask("m9", ME, "Person 7");
+        verify(alerts).alertUsers(eq(List.of(8L)), any(), any());
+
+        when(removals.open()).thenReturn(Map.of("m9", new AdminRemovals.Asked(ME, "Person 7")));
+        service.remove("m9");
+        assertThat(target.getStatus()).as("asking twice is not a second yes").isEqualTo(MembershipStatus.APPROVED);
+
+        when(removals.open()).thenReturn(Map.of("m9", new AdminRemovals.Asked(8L, "Person 8")));
+        service.remove("m9");
+        assertThat(target.getStatus()).isEqualTo(MembershipStatus.REMOVED);
+        verify(societyAudit).record("MEMBER_REMOVED", "MEMBER", "m9", "Person 9, Society Admin of A-101");
     }
 }

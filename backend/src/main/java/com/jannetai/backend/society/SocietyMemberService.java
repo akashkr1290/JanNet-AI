@@ -5,6 +5,7 @@ import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.service.AuditJson;
 import com.jannetai.backend.service.AuditService;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
+import com.jannetai.backend.society.audit.SocietyAudit;
 import com.jannetai.backend.society.dto.AddStaffRequest;
 import com.jannetai.backend.society.dto.MemberResponse;
 import com.jannetai.backend.society.entity.MembershipStatus;
@@ -23,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -46,6 +48,8 @@ public class SocietyMemberService {
     private final SocietyProofService proofService;
     private final HouseholdMoves moves;
     private final SocietyAlerts alerts;
+    private final SocietyAudit societyAudit;
+    private final AdminRemovals removals;
 
     public SocietyMemberService(SocietyMembershipRepository membershipRepository,
                                 SocietyRepository societyRepository,
@@ -53,7 +57,8 @@ public class SocietyMemberService {
                                 AuditService auditService,
                                 SocietyProofService proofService,
                                 HouseholdMoves moves,
-                                SocietyAlerts alerts) {
+                                SocietyAlerts alerts,
+                                SocietyAudit societyAudit, AdminRemovals removals) {
         this.membershipRepository = membershipRepository;
         this.societyRepository = societyRepository;
         this.userRepository = userRepository;
@@ -61,6 +66,8 @@ public class SocietyMemberService {
         this.proofService = proofService;
         this.moves = moves;
         this.alerts = alerts;
+        this.societyAudit = societyAudit;
+        this.removals = removals;
     }
 
     @Transactional(readOnly = true)
@@ -69,6 +76,12 @@ public class SocietyMemberService {
         MembershipStatus wanted = status == null ? MembershipStatus.PENDING : status;
         if (society.hasRole(SocietyRole.SOCIETY_ADMIN)) {
             List<SocietyMembership> found = membershipRepository.findInSociety(society.societyId(), wanted);
+            if (wanted == MembershipStatus.APPROVED) {
+                Map<String, AdminRemovals.Asked> asked = removals.open();
+                return found.stream().map(m -> asked.containsKey(m.getPublicId())
+                        ? MemberResponse.of(m).askedToRemoveBy(asked.get(m.getPublicId()).byName())
+                        : MemberResponse.of(m)).toList();
+            }
             if (wanted != MembershipStatus.PENDING || found.isEmpty()) {
                 return found.stream().map(MemberResponse::of).toList();
             }
@@ -100,7 +113,8 @@ public class SocietyMemberService {
 
     /**
      * The Society Admin removes a member or a request; an owner or a tenant
-     * removes the people they manage. Nobody removes their own admin role.
+     * removes the people they manage. Nobody removes their own admin role, and
+     * another Society Admin only goes when a second admin says yes too.
      */
     @Transactional
     public MemberResponse remove(String membershipPublicId) {
@@ -116,6 +130,9 @@ public class SocietyMemberService {
         if (membership.getStatus() == MembershipStatus.REMOVED) {
             return MemberResponse.of(membership);
         }
+        if (membership.getRole() == SocietyRole.SOCIETY_ADMIN && !secondYes(society, membership)) {
+            return MemberResponse.of(membership).askedToRemoveBy(actor(society).getFullName());
+        }
         proofService.discard(membership);
         audit(society, membership, "SOCIETY_MEMBER_REMOVED");
         boolean wasIn = membership.getStatus() == MembershipStatus.APPROVED;
@@ -124,6 +141,46 @@ public class SocietyMemberService {
             tell(gone, society.userId(), society.name() + ": access ended", "Your access as ");
         }
         return MemberResponse.of(membership);
+    }
+
+    /** True when another admin asked before; else this is the question and every admin is told. */
+    private boolean secondYes(CurrentSociety society, SocietyMembership admin) {
+        Long target = admin.getUser().getUserId();
+        List<Long> others = membershipRepository.findInSociety(society.societyId(), MembershipStatus.APPROVED).stream()
+                .filter(m -> m.getRole() == SocietyRole.SOCIETY_ADMIN).map(m -> m.getUser().getUserId())
+                .filter(id -> !id.equals(target) && !id.equals(society.userId())).distinct().toList();
+        AdminRemovals.Asked asked = removals.open().get(admin.getPublicId());
+        if (asked != null && asked.byUserId() != society.userId()) {
+            removals.forget(admin.getPublicId());
+            return true;
+        }
+        if (others.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A second Society Admin has to agree, and there is none. Ask the MyNivjan team");
+        }
+        if (asked == null) {
+            String me = actor(society).getFullName();
+            removals.ask(admin.getPublicId(), society.userId(), me);
+            societyAudit.record("ADMIN_REMOVAL_ASKED", "MEMBER", admin.getPublicId(), admin.getUser().getFullName());
+            alerts.alertUsers(others, society.name() + ": remove a Society Admin?", me + " wants to remove "
+                    + admin.getUser().getFullName() + " as Society Admin. It needs your yes: People, Members.");
+            alerts.alertUser(target, society.name() + ": your admin role",
+                    me + " asked to end your role as Society Admin. A second admin has to agree.");
+        }
+        return false;
+    }
+
+    /** The Society Admin stays: said by any admin but the person. */
+    @Transactional
+    public MemberResponse keepAdmin(String membershipPublicId) {
+        CurrentSociety society = SocietyPermissions.requireAdmin();
+        SocietyMembership admin = inThisSociety(society, membershipPublicId);
+        if (admin.getUser().getUserId().equals(society.userId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Another Society Admin has to decide this");
+        }
+        removals.forget(membershipPublicId);
+        societyAudit.record("ADMIN_REMOVAL_REFUSED", "MEMBER", membershipPublicId, admin.getUser().getFullName());
+        return MemberResponse.of(admin);
     }
 
     /**
@@ -206,6 +263,11 @@ public class SocietyMemberService {
                 .build();
         membership = membershipRepository.save(membership);
         audit(society, membership, "SOCIETY_STAFF_ADDED");
+        if (request.role() == SocietyRole.SOCIETY_ADMIN) {
+            alerts.alertRoles(society.societyId(), Set.of(SocietyRole.SOCIETY_ADMIN), society.userId(),
+                    society.name() + ": new Society Admin",
+                    actor(society).getFullName() + " made " + person.getFullName() + " a Society Admin.");
+        }
         return MemberResponse.of(membership);
     }
 
@@ -296,5 +358,9 @@ public class SocietyMemberService {
         auditService.record(actor(society), action, "SOCIETY", society.societyId(),
                 AuditJson.of("society_id", society.publicId(), "membership_id", membership.getPublicId(),
                         "role", membership.getRole().name()));
+        // The same in the society's own list of changes: MEMBER_APPROVED, MEMBER_REMOVED, STAFF_ADDED...
+        societyAudit.record(action.substring("SOCIETY_".length()), "MEMBER", membership.getPublicId(),
+                membership.getUser().getFullName() + ", " + label(membership.getRole())
+                        + (membership.getUnitLabel() == null ? "" : " of " + membership.getUnitLabel()));
     }
 }

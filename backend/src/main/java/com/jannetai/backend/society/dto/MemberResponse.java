@@ -11,7 +11,8 @@ import java.time.LocalDateTime;
 /**
  * A member or join request as the Society Admin (or a flat's owner) sees it.
  * The mobile number is masked to its last 4 digits. checks is filled for the
- * Society Admin only.
+ * Society Admin only. removalAskedBy: another Society Admin wants to remove this
+ * one and a second yes is missing.
  */
 public record MemberResponse(
         String membershipId,
@@ -23,7 +24,9 @@ public record MemberResponse(
         String unitLabel,
         LocalDateTime requestedAt,
         HouseSide familyOf,
-        Checks checks) {
+        Checks checks,
+        String unitId,
+        String removalAskedBy) {
 
     /**
      * What the Society Admin can check before approving.
@@ -36,6 +39,11 @@ public record MemberResponse(
                          boolean proofAdded, boolean proofRequested) {
     }
 
+    public MemberResponse askedToRemoveBy(String name) {
+        return new MemberResponse(membershipId, userId, fullName, mobileLast4, role, status, unitLabel, requestedAt,
+                familyOf, checks, unitId, name);
+    }
+
     public static MemberResponse of(SocietyMembership m) {
         return of(m, null);
     }
@@ -44,6 +52,7 @@ public record MemberResponse(
         String mobile = m.getUser().getMobileNumber();
         String last4 = mobile == null || mobile.length() < 4 ? null : mobile.substring(mobile.length() - 4);
         return new MemberResponse(m.getPublicId(), m.getUser().getUserId(), m.getUser().getFullName(), last4,
-                m.getRole(), m.getStatus(), m.getUnitLabel(), m.getCreatedAt(), m.getFamilyOf(), checks);
+                m.getRole(), m.getStatus(), m.getUnitLabel(), m.getCreatedAt(), m.getFamilyOf(), checks,
+                m.getUnitPublicId(), null);
     }
 }
