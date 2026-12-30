@@ -187,6 +187,9 @@ public class SocietyStructureService {
             }
             if (!old.equals(label)) {
                 db.update("UPDATE resident_vehicles SET unit_label = :label WHERE unit_public_id = :id", params);
+                db.update("UPDATE amenity_bookings SET unit_label = :label WHERE unit_public_id = :id", params);
+                db.update("UPDATE move_requests SET unit_label = :label WHERE unit_public_id = :id AND status = 'WAITING'",
+                        params);
                 db.update("UPDATE daily_helper_units SET unit_label = :label WHERE unit_public_id = :id", params);
                 db.update("UPDATE visitor_passes SET unit_label = :label WHERE unit_public_id = :id AND status = 'ACTIVE'",
                         params);
