@@ -93,4 +93,6 @@ flutter {
 dependencies {
     // Messages while the app is closed, see PushMessages.kt and docs/PHONE_MESSAGES.md.
     implementation("com.google.firebase:firebase-messaging:24.1.0")
+    // The guard scans entry codes and round points, see GuardTools.kt.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }

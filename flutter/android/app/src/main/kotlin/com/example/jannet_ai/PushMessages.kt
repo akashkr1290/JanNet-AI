@@ -9,6 +9,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -64,6 +66,7 @@ class PushMessages(private val activity: Activity) : MethodChannel.MethodCallHan
 
     companion object {
         const val CHANNEL = "messages"
+        const val SOS = "sos"
         private const val STORE = "push"
         private const val PERMISSION_REQUEST = 4713
         private val keys = listOf("appId", "apiKey", "projectId", "senderId")
@@ -87,8 +90,16 @@ class PushMessages(private val activity: Activity) : MethodChannel.MethodCallHan
 
         fun makeChannel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-            val channel = NotificationChannel(CHANNEL, "MyNivjan", NotificationManager.IMPORTANCE_HIGH)
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, "MyNivjan", NotificationManager.IMPORTANCE_HIGH))
+            // Rings with the alarm sound and the alarm volume, also while the app is closed.
+            val sos = NotificationChannel(SOS, "SOS", NotificationManager.IMPORTANCE_HIGH)
+            sos.enableVibration(true)
+            sos.vibrationPattern = longArrayOf(0, 700, 400, 700, 400, 700, 400, 700)
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)?.let {
+                sos.setSound(it, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            }
+            manager.createNotificationChannel(sos)
         }
     }
 }
@@ -110,7 +121,7 @@ class PushService : FirebaseMessagingService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, PushMessages.CHANNEL)
+            Notification.Builder(this, if (content.channelId == PushMessages.SOS) PushMessages.SOS else PushMessages.CHANNEL)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this).setPriority(Notification.PRIORITY_HIGH)

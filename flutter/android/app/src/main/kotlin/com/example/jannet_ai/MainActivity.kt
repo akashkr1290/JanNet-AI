@@ -37,12 +37,15 @@ class MainActivity : FlutterActivity() {
     private val permissionRequest = 4712
     private var pendingPick: MethodChannel.Result? = null
     private var updater: AppUpdater? = null
+    private var guardTools: GuardTools? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val updates = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jannet/update")
         updater = AppUpdater(this, updates).also { updates.setMethodCallHandler(it) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jannet/push").setMethodCallHandler(PushMessages(this))
+        guardTools = GuardTools(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "jannet/guard").setMethodCallHandler(guardTools)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickOriginal" -> startPick(result)
@@ -63,6 +66,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         updater?.stop()
+        guardTools?.alarmOff()
         super.onDestroy()
     }
 
