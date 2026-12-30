@@ -101,6 +101,10 @@ public class SecurityConfig {
                         // Accepting it is under /api/v1/societies and needs an account.
                         .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/v1/public/society-invitations/*").permitAll()
+                        // The entry code of a guest as a QR code (VisitorCodePage) and the QR codes of the
+                        // round points to print (RoundService): the random address is the permission.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET,
+                                "/api/v1/public/visitor-codes/*/*", "/api/v1/public/society-rounds/*").permitAll()
                         // Receipts and ledgers behind a random link that works for ten minutes (BillingFiles).
                         .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/v1/public/society-files/*").permitAll()

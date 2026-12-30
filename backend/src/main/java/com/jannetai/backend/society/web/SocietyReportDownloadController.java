@@ -1,6 +1,8 @@
 package com.jannetai.backend.society.web;
 
 import com.jannetai.backend.society.gate.GateReportService;
+import com.jannetai.backend.society.gate.VisitorCodePage;
+import com.jannetai.backend.society.guard.RoundService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpHeaders;
@@ -28,20 +30,41 @@ public class SocietyReportDownloadController {
     private static final MediaType HTML = new MediaType("text", "html", StandardCharsets.UTF_8);
 
     private final GateReportService reportService;
+    private final VisitorCodePage visitorCodes;
+    private final RoundService rounds;
 
-    public SocietyReportDownloadController(GateReportService reportService) {
+    public SocietyReportDownloadController(GateReportService reportService, VisitorCodePage visitorCodes,
+                                           RoundService rounds) {
         this.reportService = reportService;
+        this.visitorCodes = visitorCodes;
+        this.rounds = rounds;
     }
 
     @Operation(summary = "The gate register of a link, as a page with a Download button")
     @GetMapping(GateReportService.PUBLIC_PATH + "{token}")
     public ResponseEntity<String> open(@PathVariable String token) {
+        return page(reportService.openPage(token));
+    }
+
+    @Operation(summary = "A guest's entry code as a QR code")
+    @GetMapping(VisitorCodePage.PUBLIC_PATH + "{societyId}/{passId}")
+    public ResponseEntity<String> visitorCode(@PathVariable String societyId, @PathVariable String passId) {
+        return page(visitorCodes.open(societyId, passId));
+    }
+
+    @Operation(summary = "The QR codes of the round points, to print")
+    @GetMapping(RoundService.PUBLIC_PATH + "{token}")
+    public ResponseEntity<String> roundPoints(@PathVariable String token) {
+        return page(rounds.openSheet(token));
+    }
+
+    private static ResponseEntity<String> page(String html) {
         return ResponseEntity.ok()
                 .contentType(HTML)
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header("Content-Security-Policy", PAGE_POLICY)
                 .header("Referrer-Policy", "no-referrer")
-                .body(reportService.openPage(token));
+                .body(html);
     }
 
     @Operation(summary = "The gate register PDF of a link")
