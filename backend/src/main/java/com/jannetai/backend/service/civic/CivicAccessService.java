@@ -31,8 +31,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Without any setting it is closed and no passcode works. The passcode is
  * stored as a bcrypt hash. An account that entered it keeps a fingerprint of
- * that hash, so a new passcode closes the Civic side again for everybody who
- * used the old one.
+ * that hash and the time until it counts ({@value #OPEN_HOURS} hours, or until
+ * the person closes it), so nobody leaves the Civic side open by mistake and a
+ * new passcode closes it for everybody who used the old one.
  *
  * <p>This decides what the app shows. It does not close the complaint API.
  */
@@ -43,6 +44,7 @@ public class CivicAccessService {
     static final String KEY_OPEN = "civic_open";
     static final String KEY_PASSCODE = "civic_passcode_hash";
     static final String KEY_UNLOCKED = "civic_unlocked_with";
+    static final int OPEN_HOURS = 12;
     static final int MIN_PASSCODE = 6;
     static final int MAX_TRIES = 5;
     static final long WAIT_MILLIS = 15 * 60_000L;
@@ -59,13 +61,14 @@ public class CivicAccessService {
 
     @Transactional(readOnly = true)
     public CivicAccessResponse mine(User user) {
-        return new CivicAccessResponse(openForEveryone() || unlocked(user));
+        boolean everyone = openForEveryone();
+        return new CivicAccessResponse(everyone || unlocked(user, System.currentTimeMillis()), everyone);
     }
 
     @Transactional
     public CivicAccessResponse unlock(User user, String passcode) {
         if (openForEveryone()) {
-            return new CivicAccessResponse(true);
+            return new CivicAccessResponse(true, true);
         }
         long now = System.currentTimeMillis();
         tries.values().removeIf(t -> t.until() <= now);
@@ -82,10 +85,18 @@ public class CivicAccessService {
         tries.remove(user.getUserId());
         Setting row = settings.findByScopeAndScopeIdAndKey(SettingScope.USER, user.getUserId(), KEY_UNLOCKED)
                 .orElseGet(() -> Setting.builder().scope(SettingScope.USER).scopeId(user.getUserId()).key(KEY_UNLOCKED).build());
-        row.setValue(fingerprint(hash));
+        row.setValue(fingerprint(hash) + ":" + (now + OPEN_HOURS * 3_600_000L));
         row.setUpdatedBy(user);
         settings.save(row);
-        return new CivicAccessResponse(true);
+        return new CivicAccessResponse(true, false);
+    }
+
+    /** The person closes it again for their account, on every device. */
+    @Transactional
+    public CivicAccessResponse lock(User user) {
+        settings.findByScopeAndScopeIdAndKey(SettingScope.USER, user.getUserId(), KEY_UNLOCKED).ifPresent(settings::delete);
+        boolean everyone = openForEveryone();
+        return new CivicAccessResponse(everyone, everyone);
     }
 
     @Transactional(readOnly = true)
@@ -112,10 +123,12 @@ public class CivicAccessService {
         return platform(KEY_OPEN).map(Boolean::parseBoolean).orElse(false);
     }
 
-    private boolean unlocked(User user) {
+    private boolean unlocked(User user, long now) {
         String hash = platform(KEY_PASSCODE).orElse(null);
         return hash != null && settings.findByScopeAndScopeIdAndKey(SettingScope.USER, user.getUserId(), KEY_UNLOCKED)
-                .map(Setting::getValue).filter(fingerprint(hash)::equals).isPresent();
+                .map(Setting::getValue).filter(v -> v.matches("[0-9a-f]+:[0-9]{1,18}"))
+                .filter(v -> v.startsWith(fingerprint(hash) + ":") && Long.parseLong(v.substring(v.indexOf(':') + 1)) > now)
+                .isPresent();
     }
 
     private Optional<String> platform(String key) {

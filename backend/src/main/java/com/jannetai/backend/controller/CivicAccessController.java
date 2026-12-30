@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -34,6 +35,11 @@ public class CivicAccessController {
     public CivicAccessResponse unlock(@AuthenticationPrincipal UserPrincipal principal,
                                       @Valid @RequestBody CivicPasscodeRequest request) {
         return civicAccess.unlock(principal.getUser(), request.passcode());
+    }
+
+    @DeleteMapping("/api/v1/users/me/civic-access")
+    public CivicAccessResponse lock(@AuthenticationPrincipal UserPrincipal principal) {
+        return civicAccess.lock(principal.getUser());
     }
 
     @GetMapping("/api/v1/admin/civic-access")

@@ -52,6 +52,7 @@ class CivicAccessServiceTest {
             }
             return s;
         });
+        lenient().doAnswer(inv -> rows.remove((Setting) inv.getArgument(0))).when(settings).delete(any(Setting.class));
         service = new CivicAccessService(settings, new BCryptPasswordEncoder(4), auditService);
     }
 
@@ -106,5 +107,26 @@ class CivicAccessServiceTest {
     void openForEveryoneNeedsNoPasscode() {
         service.update(admin, new CivicAccessUpdateRequest(true, null));
         assertThat(service.mine(sita).open()).isTrue();
+    }
+
+    @Test
+    void thePersonCanCloseItAgain() {
+        passcode("river-42");
+        service.unlock(ravi, "river-42");
+        assertThat(service.lock(ravi).open()).isFalse();
+        assertThat(service.mine(ravi).open()).isFalse();
+        assertThat(service.unlock(ravi, "river-42").everyone()).isFalse();
+    }
+
+    @Test
+    void thePasscodeOpensItForTwelveHoursOnly() {
+        passcode("river-42");
+        service.unlock(ravi, "river-42");
+        Setting mine = rows.stream().filter(r -> r.getKey().equals(CivicAccessService.KEY_UNLOCKED)).findFirst().orElseThrow();
+        String print = mine.getValue().substring(0, mine.getValue().indexOf(':'));
+        mine.setValue(print + ":" + (System.currentTimeMillis() - 1));
+        assertThat(service.mine(ravi).open()).isFalse();
+        mine.setValue(print); // as saved before this rule
+        assertThat(service.mine(ravi).open()).isFalse();
     }
 }

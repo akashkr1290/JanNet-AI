@@ -10,8 +10,8 @@ public final class CivicAccessDtos {
     private CivicAccessDtos() {
     }
 
-    /** May this person open the Civic side? */
-    public record CivicAccessResponse(boolean open) {
+    /** May this person open the Civic side? everyone: it is open without a passcode. */
+    public record CivicAccessResponse(boolean open, boolean everyone) {
     }
 
     public record CivicPasscodeRequest(@NotBlank @Size(max = 64) String passcode) {
