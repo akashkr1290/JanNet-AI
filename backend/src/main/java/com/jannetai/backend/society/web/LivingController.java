@@ -1,6 +1,7 @@
 package com.jannetai.backend.society.web;
 
 import com.jannetai.backend.society.gate.ExpectedDeliveryService;
+import com.jannetai.backend.society.living.AmenityMoneyService;
 import com.jannetai.backend.society.living.AmenityService;
 import com.jannetai.backend.society.living.ContactService;
 import com.jannetai.backend.society.living.MoveService;
@@ -9,7 +10,10 @@ import com.jannetai.backend.society.living.dto.LivingDtos.AmenityRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.AmenityResponse;
 import com.jannetai.backend.society.living.dto.LivingDtos.BookRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.BookingDecision;
+import com.jannetai.backend.society.living.dto.LivingDtos.BookingMoneyResponse;
+import com.jannetai.backend.society.living.dto.LivingDtos.BookingPaidRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.BookingResponse;
+import com.jannetai.backend.society.living.dto.LivingDtos.BookingSettleRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ClosureRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ContactRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ContactResponse;
@@ -48,13 +52,15 @@ public class LivingController {
     private final ExpectedDeliveryService expectedDeliveryService;
     private final MoveService moveService;
     private final AmenityService amenityService;
+    private final AmenityMoneyService amenityMoneyService;
 
     public LivingController(ContactService contactService, ExpectedDeliveryService expectedDeliveryService,
-                            MoveService moveService, AmenityService amenityService) {
+                            MoveService moveService, AmenityService amenityService, AmenityMoneyService amenityMoneyService) {
         this.contactService = contactService;
         this.expectedDeliveryService = expectedDeliveryService;
         this.moveService = moveService;
         this.amenityService = amenityService;
+        this.amenityMoneyService = amenityMoneyService;
     }
 
     @Operation(summary = "Numbers everybody in the society may call")
@@ -190,6 +196,30 @@ public class LivingController {
     @PostMapping("/amenities/bookings/{bookingId}/decide")
     public BookingResponse decideBooking(@PathVariable String bookingId, @RequestBody BookingDecision request) {
         return amenityService.decide(bookingId, request);
+    }
+
+    @Operation(summary = "Society Admin: bookings that are not paid, paid, or have money to give back")
+    @GetMapping("/amenities/bookings/money")
+    public List<BookingMoneyResponse> bookingMoney() {
+        return amenityMoneyService.list();
+    }
+
+    @Operation(summary = "Society Admin: price and deposit arrived; the price goes into the ledger")
+    @PostMapping("/amenities/bookings/{bookingId}/paid")
+    public List<BookingMoneyResponse> bookingPaid(@PathVariable String bookingId, @RequestBody BookingPaidRequest request) {
+        return amenityMoneyService.paid(bookingId, request);
+    }
+
+    @PostMapping("/amenities/bookings/{bookingId}/not-paid")
+    public List<BookingMoneyResponse> bookingNotPaid(@PathVariable String bookingId) {
+        return amenityMoneyService.notPaid(bookingId);
+    }
+
+    @Operation(summary = "Society Admin: deposit (or the money of a cancelled booking) given back, less what is kept")
+    @PostMapping("/amenities/bookings/{bookingId}/settle")
+    public List<BookingMoneyResponse> settleBooking(@PathVariable String bookingId,
+                                                    @RequestBody BookingSettleRequest request) {
+        return amenityMoneyService.settle(bookingId, request);
     }
 
     @PostMapping("/amenities/bookings/{bookingId}/cancel")

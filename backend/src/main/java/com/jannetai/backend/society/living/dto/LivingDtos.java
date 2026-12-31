@@ -88,6 +88,20 @@ public final class LivingDtos {
     public record BookingResponse(String bookingId, String amenityName, LocalDate day, int startHour, int endHour,
                                   int price, int deposit, Integer guests, String note, String status, String decisionNote,
                                   String unitLabel, String createdByName, Boolean lateBills, boolean canCancel,
-                                  boolean canDecide) {
+                                  boolean canDecide, boolean paid) {
+    }
+
+    /** state: UNPAID, PAID (the day is not over) or GIVE_BACK; giveBack: rupees to give back at the most. */
+    public record BookingMoneyResponse(String bookingId, String amenityName, LocalDate day, int startHour, int endHour,
+                                       String unitLabel, int price, int deposit, String state, boolean cancelled,
+                                       LocalDate paidOn, String paidMethod, int giveBack) {
+    }
+
+    /** method: UPI, CASH, CHEQUE or BANK. paidOn: today when missing. */
+    public record BookingPaidRequest(String method, LocalDate paidOn) {
+    }
+
+    /** kept: rupees the society keeps, with the reason. */
+    public record BookingSettleRequest(Integer kept, String reason) {
     }
 }

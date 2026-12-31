@@ -45,7 +45,7 @@ public class LivingStore {
     public record BookingRow(long id, String publicId, long amenityId, String amenityName, LocalDate day, int startHour,
                              int endHour, int placeNo, int price, int deposit, Integer guests, String note, String status,
                              String decisionNote, String unitId, String unitLabel, long createdByUserId,
-                             String createdByName) {
+                             String createdByName, LocalDate paidOn) {
     }
 
     private static final RowMapper<ContactRow> CONTACT = (rs, i) -> new ContactRow(rs.getString("public_id"),
@@ -59,6 +59,22 @@ public class LivingStore {
     private static final String MOVE_SELECT = "SELECT move_id, public_id, unit_public_id, unit_label, direction, move_on, "
             + "day_part, vehicle_plate, note, status, decision_note, decided_by_name, created_by_user_id, "
             + "created_by_name, created_at FROM move_requests ";
+
+    /** The money side of a booking. incomeId: the price in the income of the society. */
+    public record BookingMoneyRow(long id, String publicId, String amenityName, LocalDate day, int startHour, int endHour,
+                                  String unitLabel, long createdByUserId, int price, int deposit, boolean cancelled,
+                                  LocalDate paidOn, String paidMethod, String incomeId, LocalDate settledOn) {
+    }
+
+    private static final String BOOKING_MONEY = "SELECT b.booking_id, b.public_id, a.name AS amenity_name, b.booked_on, "
+            + "b.start_hour, b.end_hour, b.unit_label, b.created_by_user_id, b.price, b.deposit, b.status, b.paid_on, "
+            + "b.paid_method, b.income_public_id, b.settled_on FROM amenity_bookings b "
+            + "JOIN amenities a ON a.amenity_id = b.amenity_id ";
+    private static final RowMapper<BookingMoneyRow> MONEY = (rs, i) -> new BookingMoneyRow(rs.getLong("booking_id"),
+            rs.getString("public_id"), rs.getString("amenity_name"), day(rs, "booked_on"), rs.getInt("start_hour"),
+            rs.getInt("end_hour"), rs.getString("unit_label"), rs.getLong("created_by_user_id"), rs.getInt("price"),
+            rs.getInt("deposit"), !"BOOKED".equals(rs.getString("status")), day(rs, "paid_on"), rs.getString("paid_method"),
+            rs.getString("income_public_id"), day(rs, "settled_on"));
 
     private static final RowMapper<AmenityRow> AMENITY = (rs, i) -> new AmenityRow(rs.getLong("amenity_id"),
             rs.getString("public_id"), rs.getString("name"), rs.getString("kind"), rs.getString("details"),
@@ -75,10 +91,10 @@ public class LivingStore {
             rs.getInt("start_hour"), rs.getInt("end_hour"), rs.getInt("place_no"), rs.getInt("price"),
             rs.getInt("deposit"), whole(rs, "guests"), rs.getString("note"), rs.getString("status"),
             rs.getString("decision_note"), rs.getString("unit_public_id"), rs.getString("unit_label"),
-            rs.getLong("created_by_user_id"), rs.getString("created_by_name"));
+            rs.getLong("created_by_user_id"), rs.getString("created_by_name"), day(rs, "paid_on"));
     private static final String BOOKING_SELECT = "SELECT b.booking_id, b.public_id, b.amenity_id, a.name AS amenity_name, "
             + "b.booked_on, b.start_hour, b.end_hour, b.place_no, b.price, b.deposit, b.guests, b.note, b.status, "
-            + "b.decision_note, b.unit_public_id, b.unit_label, b.created_by_user_id, b.created_by_name "
+            + "b.decision_note, b.unit_public_id, b.unit_label, b.created_by_user_id, b.created_by_name, b.paid_on "
             + "FROM amenity_bookings b JOIN amenities a ON a.amenity_id = b.amenity_id "
             + "WHERE b.status IN ('WAITING', 'BOOKED') ";
 
@@ -265,6 +281,33 @@ public class LivingStore {
     public boolean cancelBooking(NamedParameterJdbcTemplate db, long id) {
         return db.update("UPDATE amenity_bookings SET status = 'CANCELLED' WHERE booking_id = :id "
                 + "AND status IN ('WAITING', 'BOOKED')", new MapSqlParameterSource("id", id)) == 1;
+    }
+
+    /** Bookings with a price or a deposit that are not settled, since a day; newest day last. */
+    public List<BookingMoneyRow> bookingMoney(NamedParameterJdbcTemplate db, LocalDate since) {
+        return db.query(BOOKING_MONEY + "WHERE b.settled_on IS NULL AND b.price + b.deposit > 0 AND (b.status = 'BOOKED' "
+                        + "OR (b.status = 'CANCELLED' AND b.paid_on IS NOT NULL)) AND (b.booked_on >= :since "
+                        + "OR b.paid_on IS NOT NULL) ORDER BY b.booked_on, b.start_hour LIMIT 500",
+                new MapSqlParameterSource("since", since), MONEY);
+    }
+
+    /** One booking (approved or cancelled), locked until the transaction ends. */
+    public Optional<BookingMoneyRow> bookingMoney(NamedParameterJdbcTemplate db, String publicId) {
+        return db.query(BOOKING_MONEY + "WHERE b.public_id = :id AND b.status IN ('BOOKED', 'CANCELLED') FOR UPDATE",
+                new MapSqlParameterSource("id", publicId), MONEY).stream().findFirst();
+    }
+
+    /** day null: not paid after all. */
+    public void bookingPaid(NamedParameterJdbcTemplate db, long id, LocalDate day, String method, String incomeId) {
+        db.update("UPDATE amenity_bookings SET paid_on = :day, paid_method = :method, income_public_id = :income "
+                        + "WHERE booking_id = :id",
+                new MapSqlParameterSource("id", id).addValue("day", day).addValue("method", method)
+                        .addValue("income", incomeId));
+    }
+
+    public void bookingSettled(NamedParameterJdbcTemplate db, long id, LocalDate day, int kept) {
+        db.update("UPDATE amenity_bookings SET settled_on = :day, kept = :kept WHERE booking_id = :id",
+                new MapSqlParameterSource("id", id).addValue("day", day).addValue("kept", kept));
     }
 
     /** The Society Admin's answer to a waiting booking; false when it is not waiting any more. */

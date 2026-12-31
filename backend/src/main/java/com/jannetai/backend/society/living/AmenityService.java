@@ -185,7 +185,7 @@ public class AmenityService {
         return response(society, new BookingRow(b.id(), b.publicId(), b.amenityId(), b.amenityName(), b.day(), b.startHour(),
                 b.endHour(), b.placeNo(), b.price(), b.deposit(), b.guests(), b.note(),
                 decision.approve() ? "BOOKED" : "REFUSED", note, b.unitId(), b.unitLabel(), b.createdByUserId(),
-                b.createdByName()), Set.of());
+                b.createdByName(), b.paidOn()), Set.of());
     }
 
     // ----- everybody -----
@@ -253,7 +253,7 @@ public class AmenityService {
             BookingRow b = new BookingRow(0, UUID.randomUUID().toString(), a.id(), a.name(), day, start,
                     start + a.slotHours(), place, a.price(), a.deposit(), guests, note,
                     a.needsApproval() ? "WAITING" : "BOOKED", null, flat.getUnitPublicId(), flat.getUnitLabel(),
-                    society.userId(), name);
+                    society.userId(), name, null);
             if (place > a.places() || !store.insertBooking(tx, b)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Somebody just booked this time. Pick another one");
             }
@@ -420,6 +420,6 @@ public class AmenityService {
         return new BookingResponse(b.publicId(), b.amenityName(), b.day(), b.startHour(), b.endHour(), b.price(), b.deposit(),
                 b.guests(), b.note(), b.status(), b.decisionNote(), b.unitLabel(), b.createdByName(),
                 admin ? late.contains(b.unitId()) : null, coming && mayCancel(society, b),
-                coming && admin && "WAITING".equals(b.status()));
+                coming && admin && "WAITING".equals(b.status()), b.paidOn() != null);
     }
 }
