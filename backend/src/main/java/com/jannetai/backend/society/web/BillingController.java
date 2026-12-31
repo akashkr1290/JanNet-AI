@@ -7,13 +7,20 @@ import com.jannetai.backend.society.billing.LedgerService;
 import com.jannetai.backend.society.billing.dto.BillingDtos.AmountRequest;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillingSettings;
+import com.jannetai.backend.society.billing.dto.BillingDtos.BudgetRequest;
+import com.jannetai.backend.society.billing.dto.BillingDtos.BudgetResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.CountResponse;
+import com.jannetai.backend.society.billing.dto.BillingDtos.DuesResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.ExpenseResponse;
+import com.jannetai.backend.society.billing.dto.BillingDtos.ExtraChargeRequest;
+import com.jannetai.backend.society.billing.dto.BillingDtos.IncomeRequest;
+import com.jannetai.backend.society.billing.dto.BillingDtos.IncomeResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.LedgerResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.LinkResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.MonthResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.MyBillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.PayRequest;
+import com.jannetai.backend.society.billing.dto.BillingDtos.PaymentResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.PendingPaymentResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.PeriodRequest;
 import com.jannetai.backend.society.billing.dto.BillingDtos.ReasonRequest;
@@ -179,13 +186,61 @@ public class BillingController {
         return paymentService.refuse(paymentId, request.reason());
     }
 
+    @Operation(summary = "Society Admin: every payment of a bill, newest first")
+    @GetMapping(BASE + "/bills/{billId}/payments")
+    public List<PaymentResponse> payments(@PathVariable String billId) {
+        return paymentService.payments(billId);
+    }
+
+    @Operation(summary = "Society Admin: an extra charge for some or all flats, sent at once")
+    @PostMapping(BASE + "/extra-charges")
+    public CountResponse extraCharge(@Valid @RequestBody ExtraChargeRequest request) {
+        return billingService.extraCharge(request);
+    }
+
+    @Operation(summary = "Society Admin: unpaid bills of all months, by flat")
+    @GetMapping(BASE + "/dues")
+    public DuesResponse dues() {
+        return billingService.dues();
+    }
+
+    @Operation(summary = "Society Admin: remind one flat, or every late flat without unitId (each at most once a day)")
+    @PostMapping(BASE + "/dues/remind")
+    public CountResponse remindDues(@RequestParam(required = false) String unitId) {
+        return new CountResponse(billingService.remindDues(unitId));
+    }
+
+    @PostMapping(BASE + "/income")
+    @ResponseStatus(HttpStatus.CREATED)
+    public IncomeResponse addIncome(@RequestBody IncomeRequest request) {
+        return ledgerService.addIncome(request);
+    }
+
+    @PostMapping(BASE + "/income/{incomeId}/remove")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeIncome(@PathVariable String incomeId, @RequestBody ReasonRequest request) {
+        ledgerService.removeIncome(incomeId, request.reason());
+    }
+
+    @Operation(summary = "Society Admin: planned and spent of a financial year (2026 = April 2026 to March 2027)")
+    @GetMapping(BASE + "/budget")
+    public BudgetResponse budget(@RequestParam(required = false) Integer year) {
+        return ledgerService.budget(year);
+    }
+
+    @PutMapping(BASE + "/budget")
+    public BudgetResponse saveBudget(@RequestBody BudgetRequest request) {
+        return ledgerService.saveBudget(request);
+    }
+
     @PostMapping(value = BASE + "/expenses", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ExpenseResponse addExpense(@RequestParam String title, @RequestParam Integer amount,
                                       @RequestParam(required = false)
                                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate spentOn,
+                                      @RequestParam(required = false) String category,
                                       @RequestPart(value = "photo", required = false) MultipartFile photo) {
-        return ledgerService.addExpense(title, amount, spentOn, photo);
+        return ledgerService.addExpense(title, amount, spentOn, category, photo);
     }
 
     @PostMapping(BASE + "/expenses/{expenseId}/remove")
