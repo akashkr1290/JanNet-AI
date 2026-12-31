@@ -44,6 +44,7 @@ import 'society_api.dart';
 import 'society_members_screen.dart';
 import 'society_staff_screen.dart';
 import 'society_units_screen.dart';
+import 'staff/staff_pay_screen.dart';
 import 'workforce/duty_screen.dart';
 import 'workforce/my_daily_help_screen.dart';
 import 'workforce/staff_gate_screen.dart';
@@ -321,6 +322,12 @@ class _SocietyOverview extends StatelessWidget {
             title: 'Manage Facility Staff',
             subtitle: 'Invite guards, workers and maintenance staff with a link.',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SocietyStaffScreen())),
+          ),
+          _Step(
+            icon: Icons.event_note_outlined,
+            title: 'Attendance and salary',
+            subtitle: 'Days each guard and worker was on duty, and the salary for them.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffPayScreen())),
           ),
           _Step(
             icon: Icons.engineering_outlined,
