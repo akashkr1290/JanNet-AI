@@ -5,6 +5,8 @@ import com.jannetai.backend.repository.UserRepository;
 import com.jannetai.backend.society.SocietyContext.CurrentSociety;
 import com.jannetai.backend.society.admin.AdminDeskService;
 import com.jannetai.backend.society.audit.SocietyAudit;
+import com.jannetai.backend.society.billing.BillingStore;
+import com.jannetai.backend.society.billing.MoneyStore;
 import com.jannetai.backend.society.audit.SocietyRateLimiter;
 import com.jannetai.backend.society.entity.HouseSide;
 import com.jannetai.backend.society.entity.MembershipStatus;
@@ -16,6 +18,7 @@ import com.jannetai.backend.society.gate.GateMedia;
 import com.jannetai.backend.society.gate.GateRules;
 import com.jannetai.backend.society.gate.GateStore;
 import com.jannetai.backend.society.gate.GateStore.PassRow;
+import com.jannetai.backend.society.living.AmenityMoneyService;
 import com.jannetai.backend.society.living.AmenityService;
 import com.jannetai.backend.society.living.ContactService;
 import com.jannetai.backend.society.living.LivingStore;
@@ -23,6 +26,8 @@ import com.jannetai.backend.society.living.MoveService;
 import com.jannetai.backend.society.living.dto.LivingDtos.AmenityRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.BookRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.BookingDecision;
+import com.jannetai.backend.society.living.dto.LivingDtos.BookingPaidRequest;
+import com.jannetai.backend.society.living.dto.LivingDtos.BookingSettleRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ClosureRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ContactRequest;
 import com.jannetai.backend.society.living.dto.LivingDtos.ExpectRequest;
@@ -356,6 +361,53 @@ class SocietyLivingMysqlTest {
         enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
         assertThat(amenities.day(parking, day).slots().get(0).state()).isEqualTo("TAKEN");
         assertThat(amenities.day(parking, day).slots().get(0).bookedBy()).contains("A-101").contains("A-102");
+    }
+
+    @Test
+    void thePriceIsIncomeAndTheDepositGoesBack() {
+        BillingStore bills = new BillingStore();
+        MoneyStore money = new MoneyStore();
+        AmenityMoneyService booking = new AmenityMoneyService(new SocietyJdbc(registry), new LivingStore(), money, bills, alerts, mock(SocietyAudit.class));
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        String hall = amenities.add(new AmenityRequest("Hall", "HALL", null, true, 6, 22, 4, 1, null, 1500, 2000, 30, false, null,
+                false)).get(0).amenityId();
+        enterAs(OWNER, SocietyRole.OWNER);
+        String first = amenities.book(hall, new BookRequest(unit, today.plusDays(1), 6, null, null)).bookingId();
+        String second = amenities.book(hall, new BookRequest(unit, today.plusDays(1), 10, null, null)).bookingId();
+        assertThatThrownBy(booking::list).isInstanceOf(ResponseStatusException.class);
+
+        enterAs(ADMIN, SocietyRole.SOCIETY_ADMIN);
+        assertThat(booking.list()).extracting(b -> b.state()).containsExactly("UNPAID", "UNPAID");
+        assertThatThrownBy(() -> booking.paid(first, new BookingPaidRequest("CARD", null))).isInstanceOf(IllegalArgumentException.class);
+        booking.paid(first, new BookingPaidRequest("CASH", null));
+        assertThatThrownBy(() -> booking.paid(first, new BookingPaidRequest("CASH", null))).hasMessageContaining("already paid");
+        booking.paid(second, new BookingPaidRequest("UPI", null));
+        assertThat(money.incomes(db, today, today)).extracting(i -> i.amount()).containsExactly(1500, 1500);
+        booking.notPaid(second);
+        assertThat(money.incomes(db, today, today)).hasSize(1);
+        booking.paid(second, new BookingPaidRequest("UPI", null));
+        assertThatThrownBy(() -> booking.settle(first, new BookingSettleRequest(0, null))).hasMessageContaining("nothing to give back");
+        assertThat(amenities.bookings()).allMatch(b -> b.paid());
+
+        // the day is over: 500 of the deposit is kept
+        db.update("UPDATE amenity_bookings SET booked_on = :d WHERE public_id = :id", Map.of("d", today.minusDays(1), "id", first));
+        assertThat(booking.list()).filteredOn(b -> b.bookingId().equals(first)).allMatch(b -> b.giveBack() == 2000 && b.state().equals("GIVE_BACK"));
+        assertThatThrownBy(() -> booking.settle(first, new BookingSettleRequest(500, null))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> booking.settle(first, new BookingSettleRequest(2001, "x"))).isInstanceOf(IllegalArgumentException.class);
+        assertThat(booking.settle(first, new BookingSettleRequest(500, "Broken chair"))).hasSize(1);
+        assertThat(money.incomes(db, today, today)).extracting(i -> i.amount()).containsExactly(1500, 1500, 500);
+
+        // cancelled after paying: price and deposit go back, 300 are kept
+        amenities.cancel(second);
+        assertThat(booking.list()).singleElement().satisfies(b -> {
+            assertThat(b.cancelled()).isTrue();
+            assertThat(b.giveBack()).isEqualTo(3500);
+        });
+        assertThat(booking.settle(second, new BookingSettleRequest(300, "Late cancel"))).isEmpty();
+        assertThat(bills.expenses(db, today, today)).singleElement().satisfies(e -> {
+            assertThat(e.amount()).isEqualTo(1200);
+            assertThat(e.source()).isEqualTo("BOOKING");
+        });
     }
 
     @Test

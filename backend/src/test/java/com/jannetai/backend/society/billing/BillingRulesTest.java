@@ -3,6 +3,7 @@ package com.jannetai.backend.society.billing;
 import com.jannetai.backend.society.billing.BillingStore.PenaltyRule;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.ExpenseResponse;
+import com.jannetai.backend.society.billing.dto.BillingDtos.IncomeResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.LedgerResponse;
 import org.junit.jupiter.api.Test;
 
@@ -92,9 +93,10 @@ class BillingRulesTest {
     @Test
     void receiptAndLedgerArePdfs() {
         BillResponse paid = new BillResponse("b", "2026-12", "A-103", 2500, 50, 2550, "PAID", false, DUE, null, null,
-                "p", "UPI", "612345678901", DUE.plusDays(8), "R-000042", null, null);
+                "p", "UPI", "612345678901", DUE.plusDays(8), "R-000042", null, null, null, 0);
         LedgerResponse ledger = new LedgerResponse("2026-12", 230000, 92, 92, 120, 142000, 88000,
-                List.of(new ExpenseResponse("e", "Security staff", 72000, DUE, true)));
+                List.of(new ExpenseResponse("e", "Security staff", 72000, DUE, true, "SECURITY", false)), 220000,
+                List.of(new IncomeResponse("i", "Booking: Community hall", 10000, DUE, true)));
         BillingPdf pdf = new BillingPdf();
         for (byte[] file : List.of(pdf.receipt("Green Park", paid), pdf.ledger("Green Park", ledger))) {
             assertThat(new String(file, 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");

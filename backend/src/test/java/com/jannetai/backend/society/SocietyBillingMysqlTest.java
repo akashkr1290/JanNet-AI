@@ -14,10 +14,15 @@ import com.jannetai.backend.society.billing.BillingRules;
 import com.jannetai.backend.society.billing.BillingService;
 import com.jannetai.backend.society.billing.BillingStore;
 import com.jannetai.backend.society.billing.LedgerService;
+import com.jannetai.backend.society.billing.MoneyStore;
 import com.jannetai.backend.society.billing.dto.BillingDtos.AmountRequest;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillingSettings;
+import com.jannetai.backend.society.billing.dto.BillingDtos.BudgetRequest;
+import com.jannetai.backend.society.billing.dto.BillingDtos.ExtraChargeRequest;
+import com.jannetai.backend.society.billing.dto.BillingDtos.IncomeRequest;
 import com.jannetai.backend.society.billing.dto.BillingDtos.MonthResponse;
+import com.jannetai.backend.society.billing.dto.BillingDtos.PlannedAmount;
 import com.jannetai.backend.society.billing.dto.BillingDtos.MyBillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.RecordPaymentRequest;
 import com.jannetai.backend.society.dto.UpdateUnitRequest;
@@ -26,6 +31,8 @@ import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
 import com.jannetai.backend.society.gate.GateAccess;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
+import com.jannetai.backend.society.staffpay.StaffPayService;
+import com.jannetai.backend.society.staffpay.dto.StaffPayDtos;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +65,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Bills, payments, expenses and the ledger (society migration V7) against a real society database. Same setup and
+ * Bills, payments, expenses and the ledger (society migrations V7 and V12) against a real society database. Same setup and
  * skip rule as SocietyIsolationTest.
  */
 class SocietyBillingMysqlTest {
@@ -73,6 +80,7 @@ class SocietyBillingMysqlTest {
     private NamedParameterJdbcTemplate db;
     private String dbName;
     private final BillingStore store = new BillingStore();
+    private final MoneyStore money = new MoneyStore();
     private final SocietyMembershipRepository memberships = mock(SocietyMembershipRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final SocietyAlerts alerts = mock(SocietyAlerts.class);
@@ -116,7 +124,7 @@ class SocietyBillingMysqlTest {
         billing = new BillingService(jdbc, store, views, memberships, alerts, audit);
         payments = new BillPaymentService(jdbc, store, views, billing, new GateAccess(memberships, users), alerts, audit,
                 mock(SocietyRateLimiter.class), new BillingPdf(), files);
-        ledger = new LedgerService(jdbc, store, mock(ProofMedia.class), audit, new BillingPdf(), files);
+        ledger = new LedgerService(jdbc, store, money, mock(ProofMedia.class), audit, new BillingPdf(), files);
     }
 
     @AfterEach
@@ -292,13 +300,13 @@ class SocietyBillingMysqlTest {
     void theAdminEntersCashAndCanTakeAWrongPaymentBack() {
         String billId = of(sent(), "A-101").billId();
         dueDaysAgo(20);
-        BillResponse paid = payments.record(billId, new RecordPaymentRequest("CASH", null, today.minusDays(20)));
+        BillResponse paid = payments.record(billId, new RecordPaymentRequest("CASH", null, today.minusDays(20), null));
         assertThat(paid.total()).as("paid in time, so no penalty").isEqualTo(2500);
-        assertStatus(() -> payments.record(billId, new RecordPaymentRequest("CASH", null, null)), HttpStatus.CONFLICT);
+        assertStatus(() -> payments.record(billId, new RecordPaymentRequest("CASH", null, null, null)), HttpStatus.CONFLICT);
         BillResponse open = payments.refuse(paid.paymentId(), "Wrong unit");
         assertThat(open.status()).isEqualTo("DUE");
         assertThat(open.total()).isEqualTo(2550);
-        assertThatThrownBy(() -> payments.record(billId, new RecordPaymentRequest("UPI", "123", null)))
+        assertThatThrownBy(() -> payments.record(billId, new RecordPaymentRequest("UPI", "123", null, null)))
                 .hasMessageContaining("12 digits");
     }
 
@@ -325,12 +333,12 @@ class SocietyBillingMysqlTest {
     @Test
     void residentsReadTheLedgerWithoutNamesOfUnits() {
         String billId = of(sent(), "A-101").billId();
-        payments.record(billId, new RecordPaymentRequest("BANK", "NEFT 42", null));
-        String wrong = ledger.addExpense("Wrong", 1, null, null).expenseId();
-        ledger.addExpense("Lift service", 900, today, null);
+        payments.record(billId, new RecordPaymentRequest("BANK", "NEFT 42", null, null));
+        String wrong = ledger.addExpense("Wrong", 1, null, null, null).expenseId();
+        ledger.addExpense("Lift service", 900, today, null, null);
         ledger.removeExpense(wrong, "Typed twice");
-        assertThatThrownBy(() -> ledger.addExpense("Lift", 0, null, null)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> ledger.addExpense("Lift", 5, today.plusDays(1), null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ledger.addExpense("Lift", 0, null, null, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ledger.addExpense("Lift", 5, today.plusDays(1), null, null)).isInstanceOf(IllegalArgumentException.class);
 
         enterAs(RAVI, SocietyRole.TENANT);
         var seen = ledger.ledger(null);
@@ -342,7 +350,7 @@ class SocietyBillingMysqlTest {
         assertThat(seen.expenses()).hasSize(1);
         assertThat(seen.toString()).doesNotContain("A-101", "A-102");
         assertThat(ledger.ledgerPdf(month).url()).isNotBlank();
-        assertStatus(() -> ledger.addExpense("x", 1, null, null), HttpStatus.FORBIDDEN);
+        assertStatus(() -> ledger.addExpense("x", 1, null, null, null), HttpStatus.FORBIDDEN);
         assertStatus(() -> ledger.removeExpense(wrong, "x"), HttpStatus.FORBIDDEN);
         enterAs(9L, SocietyRole.GUARD);
         assertStatus(() -> ledger.ledger(null), HttpStatus.FORBIDDEN);
@@ -372,5 +380,130 @@ class SocietyBillingMysqlTest {
         assertThat(db.queryForObject("SELECT COUNT(*) FROM units", Map.of(), Integer.class)).isEqualTo(1);
         verify(alerts, atLeastOnce()).alertUsers(any(), anyString(), anyString());
         verify(memberships).changeUnitLabel(anyLong(), eq(unitA), eq("A-111"));
+    }
+
+    @Test
+    void aPartPaymentLeavesTheRestDueAndCanBeUndone() {
+        String billId = of(sent(), "A-101").billId();
+        dueDaysAgo(10); // 50 rupees penalty
+        assertThatThrownBy(() -> payments.record(billId, new RecordPaymentRequest("CASH", null, null, 2600)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> payments.record(billId, new RecordPaymentRequest("CASH", null, null, 2500)))
+                .as("all of the bill but not the penalty").hasMessageContaining("penalty");
+        BillResponse rest = payments.record(billId, new RecordPaymentRequest("CASH", null, null, 1000));
+        assertThat(rest.status()).isEqualTo("DUE");
+        assertThat(rest.paidPart()).isEqualTo(1000);
+        assertThat(rest.total()).isEqualTo(1550);
+        assertThat(billing.month(month).received()).isEqualTo(1000);
+        assertThat(billing.month(month).stillDue()).isEqualTo(4000);
+        assertStatus(() -> billing.cancel(billId, "x"), HttpStatus.CONFLICT);
+
+        BillResponse paid = payments.record(billId, new RecordPaymentRequest("BANK", null, null, 1550));
+        assertThat(paid.status()).isEqualTo("PAID");
+        assertThat(paid.total()).isEqualTo(2550);
+        assertThat(paid.receiptNo()).isNotNull();
+        assertThat(ledger.ledger(month).moneyIn()).isEqualTo(2550);
+        assertThat(payments.receipt(billId).url()).isNotBlank();
+
+        var all = payments.payments(billId);
+        assertThat(all).extracting(x -> x.part()).containsExactly(false, true);
+        assertStatus(() -> payments.refuse(all.get(1).paymentId(), "wrong"), HttpStatus.CONFLICT);
+        assertThat(payments.refuse(all.get(0).paymentId(), "wrong").total()).isEqualTo(1550);
+        BillResponse open = payments.refuse(all.get(1).paymentId(), "wrong flat");
+        assertThat(open.paidPart()).isZero();
+        assertThat(open.total()).isEqualTo(2550);
+    }
+
+    @Test
+    void anExtraChargeIsItsOwnBillAndDuesAddUpByFlat() {
+        sent();
+        assertThat(billing.extraCharge(new ExtraChargeRequest("Lost gate card", 300, null, List.of(unitA))).count()).isEqualTo(1);
+        assertStatus(() -> billing.extraCharge(new ExtraChargeRequest("lost gate CARD", 300, null, List.of(unitA))), HttpStatus.CONFLICT);
+        assertThat(billing.extraCharge(new ExtraChargeRequest("Painting", 1000, today.plusDays(30), null)).count()).isEqualTo(2);
+        assertThatThrownBy(() -> billing.extraCharge(new ExtraChargeRequest("Painting 2", 1000, null, List.of()))).isInstanceOf(IllegalArgumentException.class);
+        assertStatus(() -> billing.createDrafts(month), HttpStatus.CONFLICT);
+        verify(alerts).alertUsers(eq(Set.of(ASHA)), anyString(), contains("Lost gate card for A-101: Rs 300"));
+
+        db.update("UPDATE bills SET due_on = :d WHERE title IS NULL", Map.of("d", today.minusDays(40)));
+        var dues = billing.dues();
+        // 2500 + 2 x 50 penalty for both, 300 for one, 1000 for both
+        assertThat(dues.total()).isEqualTo(7500);
+        assertThat(dues.upTo90()).isEqualTo(5200);
+        assertThat(dues.notLate()).isEqualTo(2300);
+        assertThat(dues.flats()).extracting(f -> f.unitLabel()).containsExactly("A-101", "A-102");
+        assertThat(dues.flats().get(0).daysLate()).isEqualTo(40);
+        assertThat(dues.flats().get(0).bills()).extracting(b -> b.title()).containsExactly(null, "Lost gate card", "Painting");
+        assertThat(billing.remindDues(unitA)).isEqualTo(1);
+        verify(alerts).alertUsers(eq(Set.of(ASHA)), anyString(), contains("Rs 3,900 for A-101, 3 bills"));
+        assertStatus(() -> billing.remindDues(unitA), HttpStatus.CONFLICT);
+        assertThat(billing.remindDues(null)).as("A-101 was reminded today").isEqualTo(1);
+
+        enterAs(ASHA, SocietyRole.OWNER);
+        assertThat(payments.mine()).hasSize(3);
+        assertThat(ledger.ledger(null).billsSent()).as("only maintenance bills").isEqualTo(2);
+        assertStatus(() -> billing.dues(), HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void otherIncomeAndTheBudget() {
+        asAdmin();
+        var income = ledger.addIncome(new IncomeRequest("Tower rent", 12000, today));
+        ledger.addExpense("Lift service", 900, today, "LIFT", null);
+        ledger.addExpense("Old bulb", 100, today, null, null);
+        assertThatThrownBy(() -> ledger.addExpense("x", 100, today, "CAR", null)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(ledger.ledger(null).left()).isEqualTo(11000);
+        assertThat(ledger.ledger(null).otherIncome()).extracting(i -> i.title()).containsExactly("Tower rent");
+        int year = today.getYear() - (today.getMonthValue() < 4 ? 1 : 0);
+        ledger.saveBudget(new BudgetRequest(year, List.of(new PlannedAmount("LIFT", 5000), new PlannedAmount("WATER", 800))));
+        var budget = ledger.saveBudget(new BudgetRequest(year, List.of(new PlannedAmount("WATER", 0))));
+        assertThat(budget.planned()).isEqualTo(5000);
+        assertThat(budget.spent()).isEqualTo(1000);
+        assertThat(budget.lines()).filteredOn(l -> l.category().equals("LIFT")).allMatch(l -> l.spent() == 900 && l.planned() == 5000);
+        ledger.removeIncome(income.incomeId(), "Twice");
+        assertThat(ledger.ledger(null).moneyIn()).isZero();
+        enterAs(ASHA, SocietyRole.OWNER);
+        assertStatus(() -> ledger.budget(null), HttpStatus.FORBIDDEN);
+        assertStatus(() -> ledger.addIncome(new IncomeRequest("x", 1, null)), HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void salariesComeFromTheAttendanceAndTheLedgerHasNoNames() {
+        SocietyMembership guard = SocietyMembership.builder().publicId("g").role(SocietyRole.GUARD).status(MembershipStatus.APPROVED)
+                .user(User.builder().userId(20L).fullName("Raju").build()).build();
+        SocietyMembership plumber = SocietyMembership.builder().publicId("w").role(SocietyRole.WORKER).status(MembershipStatus.APPROVED)
+                .user(User.builder().userId(21L).fullName("Imran").build()).build();
+        when(memberships.findInSociety(1L, MembershipStatus.APPROVED)).thenReturn(List.of(guard, plumber));
+        YearMonth last = YearMonth.from(today).minusMonths(1);
+        // 30 minutes after midnight in India is still the day before in UTC; twice on one day counts once
+        for (String at : List.of(last.atDay(2) + " 19:00:00", last.atDay(3) + " 10:00:00", last.atDay(5) + " 10:00:00")) {
+            db.update("INSERT INTO staff_duty (public_id, user_id, membership_public_id, person_name, role, started_at, started_via, "
+                    + "ended_at) VALUES (UUID(), 20, 'g', 'Raju', 'GUARD', :at, 'SELF', DATE_ADD(:at, INTERVAL 1 HOUR))", Map.of("at", at));
+        }
+        StaffPayService staff = new StaffPayService(jdbc, money, store, memberships, audit);
+        asAdmin();
+        staff.setPay(20L, new StaffPayDtos.PayRequest(13000, 26));
+        assertThatThrownBy(() -> staff.setPay(20L, new StaffPayDtos.PayRequest(0, 26))).isInstanceOf(IllegalArgumentException.class);
+        assertStatus(() -> staff.setPay(99L, new StaffPayDtos.PayRequest(1, 26)), HttpStatus.NOT_FOUND);
+        var month = staff.month(last.toString());
+        assertThat(month.staff()).hasSize(2);
+        var raju = month.staff().stream().filter(x -> x.staffId() == 20L).findFirst().orElseThrow();
+        assertThat(raju.workedDays()).containsExactly(3, 5);
+        assertThat(raju.amount()).isEqualTo(1000);
+        assertThatThrownBy(() -> staff.pay(new StaffPayDtos.PayMonthRequest(last.toString(), List.of(new StaffPayDtos.PayItem(21L, 3)))))
+                .hasMessageContaining("monthly pay");
+
+        var paid = staff.pay(new StaffPayDtos.PayMonthRequest(last.toString(), List.of(new StaffPayDtos.PayItem(20L, 4))));
+        assertThat(paid.paid()).isEqualTo(2000);
+        assertStatus(() -> staff.pay(new StaffPayDtos.PayMonthRequest(last.toString(), List.of(new StaffPayDtos.PayItem(20L, 4)))),
+                HttpStatus.CONFLICT);
+        staff.setPay(20L, new StaffPayDtos.PayRequest(20000, 26));
+        assertThat(staff.month(last.toString()).paid()).as("a later raise does not change it").isEqualTo(2000);
+        var expense = ledger.ledger(null).expenses().get(0);
+        assertThat(expense.title()).startsWith("Salaries of ").doesNotContain("Raju");
+        assertThat(expense.category()).isEqualTo("SALARY");
+        ledger.removeExpense(expense.expenseId(), "Wrong days");
+        assertThat(staff.month(last.toString()).paid()).isZero();
+        enterAs(20L, SocietyRole.GUARD);
+        assertStatus(() -> staff.month(null), HttpStatus.FORBIDDEN);
     }
 }
