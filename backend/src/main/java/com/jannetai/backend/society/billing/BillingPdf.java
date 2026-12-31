@@ -2,6 +2,7 @@ package com.jannetai.backend.society.billing;
 
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.ExpenseResponse;
+import com.jannetai.backend.society.billing.dto.BillingDtos.IncomeResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.LedgerResponse;
 import com.lowagie.text.Document;
 import com.lowagie.text.Element;
@@ -35,11 +36,15 @@ public class BillingPdf {
             doc.add(new Paragraph(" ", BODY));
             PdfPTable table = table();
             row(table, "Unit", printable(b.unitLabel(), "(name in the app)"), BODY);
-            row(table, "Maintenance, " + BillingRules.monthName(b.period()), BillingRules.rupees(b.amount()), BODY);
+            row(table, b.title() == null ? "Maintenance, " + BillingRules.monthName(b.period())
+                    : printable(b.title(), "Extra charge (name in the app)"), BillingRules.rupees(b.amount()), BODY);
             if (b.penalty() > 0) {
                 row(table, "Late penalty", BillingRules.rupees(b.penalty()), BODY);
             }
             row(table, "Paid", BillingRules.rupees(b.total()), BOLD);
+            if (b.paidPart() > 0) {
+                row(table, "Of this earlier, in parts", BillingRules.rupees(b.paidPart()), BODY);
+            }
             row(table, "Paid on", BillingRules.day(b.paidOn()), BODY);
             row(table, "Paid by", method(b.method()) + (b.reference() == null ? "" : ", " + printable(b.reference(), "(note in the app)")), BODY);
             doc.add(table);
@@ -54,8 +59,12 @@ public class BillingPdf {
             doc.add(new Paragraph(BillingRules.monthName(l.period()), BODY));
             doc.add(new Paragraph(" ", BODY));
             PdfPTable table = table();
-            row(table, "Maintenance received, " + l.payments() + (l.payments() == 1 ? " payment" : " payments"),
-                    "+ " + BillingRules.rupees(l.moneyIn()), BODY);
+            row(table, "Received for bills, " + l.payments() + (l.payments() == 1 ? " payment" : " payments"),
+                    "+ " + BillingRules.rupees(l.fromBills()), BODY);
+            for (IncomeResponse i : l.otherIncome()) {
+                row(table, printable(i.title(), "Income (name in the app)") + ", " + BillingRules.day(i.receivedOn()),
+                        "+ " + BillingRules.rupees(i.amount()), BODY);
+            }
             for (ExpenseResponse e : l.expenses()) {
                 row(table, printable(e.title(), "Expense (name in the app)") + ", " + BillingRules.day(e.spentOn()) + (e.billAdded() ? " (bill added)" : ""),
                         "- " + BillingRules.rupees(e.amount()), BODY);

@@ -12,6 +12,7 @@ import com.jannetai.backend.society.billing.BillingStore.PaymentRow;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.LinkResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.MyBillResponse;
+import com.jannetai.backend.society.billing.dto.BillingDtos.PaymentResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.PendingPaymentResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.RecordPaymentRequest;
 import com.jannetai.backend.society.entity.HomeRight;
@@ -38,7 +39,8 @@ import java.util.UUID;
  * see it. So the resident enters the UTR number of the payment and the Society Admin looks into the society's bank
  * account and confirms it, or enters cash, cheques and transfers directly.
  *
- * <p>A payment always covers the whole bill with the penalty of the day it was paid.
+ * <p>A payment covers everything that is due with the penalty of the day it was paid. Only the Society Admin can enter
+ * a part of it; the rest stays due.
  */
 @Service
 public class BillPaymentService {
@@ -88,7 +90,7 @@ public class BillPaymentService {
         boolean payable = mayPay && upiId != null && "DUE".equals(bill.status());
         return new MyBillResponse(bill, mayPay, payable ? upiId : null, payable
                 ? BillingRules.upiLink(upiId, society.name(), bill.total(),
-                        bill.unitLabel() + " " + BillingRules.monthName(bill.period())) : null);
+                        bill.unitLabel() + " " + BillingRules.what(bill.title(), bill.period())) : null);
     }
 
     /** "I have paid": the UTR number waits for the Society Admin. */
@@ -98,10 +100,10 @@ public class BillPaymentService {
         LocalDate day = BillingRules.paidOn(paidOn, BillingRules.today());
         Set<String> units = access.myUnitIds(society, HomeRight.PAY);
         rateLimiter.check(SocietyRateLimiter.Action.BILL_PAYMENT);
-        BillRow bill = enter(society, billId, "UPI", reference, day, "PENDING", units);
+        BillRow bill = enter(society, billId, "UPI", reference, day, "PENDING", units, null);
         alerts.alertRoles(society.societyId(), Set.of(SocietyRole.SOCIETY_ADMIN), society.userId(),
                 society.name() + ": payment to check", bill.unitLabel() + " paid the "
-                        + BillingRules.monthName(bill.period()) + " bill. Check the UTR number and confirm it.");
+                        + BillingRules.what(bill) + " bill. Check the UTR number and confirm it.");
         return withUpi(society, views.one(society, societyJdbc.current(), bill), null, true);
     }
 
@@ -126,8 +128,9 @@ public class BillPaymentService {
         String reference = "UPI".equals(request.method()) ? BillingRules.cleanUtr(request.reference())
                 : GateRules.optional(request.reference(), 40, "Reference");
         LocalDate day = BillingRules.paidOn(request.paidOn(), BillingRules.today());
-        BillRow bill = enter(society, billId, request.method(), reference, day, "CONFIRMED", null);
-        return confirmed(society, bill, "PAYMENT_ENTERED");
+        BillRow bill = enter(society, billId, request.method(), reference, day, "CONFIRMED", null,
+                request.amount());
+        return "PAID".equals(bill.status()) ? confirmed(society, bill, "PAYMENT_ENTERED") : part(society, bill, request.amount());
     }
 
     public BillResponse confirm(String paymentId) {
@@ -142,20 +145,37 @@ public class BillPaymentService {
         String why = BillingRules.reason(reason);
         BillRow bill = decide(society, paymentId, Set.of("PENDING", "CONFIRMED"), "REFUSED", why, "DUE");
         audit.record("PAYMENT_REFUSED", "BILL", bill.publicId(), bill.unitLabel() + ", "
-                + BillingRules.monthName(bill.period()) + ": " + why);
+                + BillingRules.what(bill) + ": " + why);
         billing.tell(society, List.of(bill), b -> "The payment for " + b.unitLabel() + ", "
-                + BillingRules.monthName(b.period()) + ", was not confirmed: " + why + ". The bill is open again.");
+                + BillingRules.what(b) + ", was not confirmed: " + why + ". The bill is open again.");
         return views.one(society, societyJdbc.current(), bill);
     }
 
     private BillResponse confirmed(CurrentSociety society, BillRow bill, String action) {
         BillResponse view = views.one(society, societyJdbc.current(), bill);
-        audit.record(action, "BILL", bill.publicId(), bill.unitLabel() + ", " + BillingRules.monthName(bill.period())
+        audit.record(action, "BILL", bill.publicId(), bill.unitLabel() + ", " + BillingRules.what(bill)
                 + ": " + BillingRules.rupees(view.total()) + ", " + view.method()
                 + (view.reference() == null ? "" : " " + view.reference()) + ", " + view.receiptNo());
         billing.tell(society, List.of(bill), b -> BillingRules.rupees(view.total()) + " for " + b.unitLabel() + ", "
-                + BillingRules.monthName(b.period()) + ", is confirmed. Receipt " + view.receiptNo() + ".");
+                + BillingRules.what(b) + ", is confirmed. Receipt " + view.receiptNo() + ".");
         return view;
+    }
+
+    private BillResponse part(CurrentSociety society, BillRow bill, int amount) {
+        BillResponse view = views.one(society, societyJdbc.current(), bill);
+        String text = BillingRules.rupees(amount) + " for " + bill.unitLabel() + ", " + BillingRules.what(bill);
+        audit.record("PART_PAYMENT", "BILL", bill.publicId(), text + ". Still due " + BillingRules.rupees(view.total()));
+        billing.tell(society, List.of(bill), b -> text + ", arrived. Still due: " + BillingRules.rupees(view.total()) + ".");
+        return view;
+    }
+
+    /** Every payment of a bill, newest first; the Society Admin can undo a confirmed one. */
+    public List<PaymentResponse> payments(String billId) {
+        SocietyPermissions.requireAdmin();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        BillRow bill = store.bill(db, billId, false).orElseThrow(BillingService::notFound);
+        return store.paymentsOf(db, bill.id()).stream().map(p -> new PaymentResponse(p.publicId(), p.amount(), p.penalty(),
+                p.part(), p.method(), p.reference(), p.paidOn(), p.status(), p.refuseReason())).toList();
     }
 
     // ----- receipt -----
@@ -175,9 +195,12 @@ public class BillPaymentService {
 
     // ----- helpers -----
 
-    /** @param units only a bill of these units (404 otherwise); null for the Society Admin */
+    /**
+     * @param units only a bill of these units (404 otherwise); null for the Society Admin
+     * @param amount less than what is due: a part payment; null: everything
+     */
     private BillRow enter(CurrentSociety society, String billId, String method, String reference, LocalDate day,
-                          String status, Set<String> units) {
+                          String status, Set<String> units, Integer amount) {
         LocalDateTime now = LocalDateTime.now();
         try {
             return societyJdbc.inTransaction(db -> {
@@ -190,8 +213,22 @@ public class BillPaymentService {
                     default -> "This bill is not open";
                 });
                 int penalty = BillingRules.penalty(bill, day);
+                int due = bill.rest() + penalty;
+                if (amount != null && (amount < 1 || amount > due)) {
+                    throw new IllegalArgumentException("Enter an amount up to " + BillingRules.rupees(due));
+                }
+                if (amount != null && amount >= bill.rest() && amount < due) {
+                    throw new IllegalArgumentException("With the penalty " + BillingRules.rupees(due)
+                            + " is due. Enter it all, or remove the penalty first");
+                }
+                boolean part = amount != null && amount < due;
                 store.insertPayment(db, new PaymentRow(0, UUID.randomUUID().toString(), bill.id(),
-                        bill.amount() + penalty, penalty, method, reference, day, status, society.userId(), now, null));
+                        part ? amount : due, part ? 0 : penalty, method, reference, day, status, society.userId(), now, null,
+                        part));
+                if (part) {
+                    store.updateBill(db, bill.id(), "paid_part = paid_part + :part", new MapSqlParameterSource("part", amount));
+                    return store.bill(db, billId, false).orElseThrow();
+                }
                 store.updateBill(db, bill.id(), "status = :s", new MapSqlParameterSource("s",
                         "CONFIRMED".equals(status) ? "PAID" : "CHECK"));
                 return store.bill(db, billId, false).orElseThrow();
@@ -207,10 +244,18 @@ public class BillPaymentService {
             PaymentRow payment = store.payment(db, paymentId).orElseThrow(() ->
                     new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment not found"));
             BillRow bill = store.bill(db, payment.billId(), true).orElseThrow(BillingService::notFound);
+            if (payment.part() && !"DUE".equals(bill.status())) {
+                throw BillingService.conflict("Undo the last payment of this bill first");
+            }
             if (!store.decidePayment(db, payment.id(), expected, status, reason, society.userId(), LocalDateTime.now())) {
                 throw BillingService.conflict("This payment has already changed. Refresh and try again");
             }
-            store.updateBill(db, bill.id(), "status = :s", new MapSqlParameterSource("s", billStatus));
+            if (payment.part()) {
+                store.updateBill(db, bill.id(), "paid_part = paid_part - :part",
+                        new MapSqlParameterSource("part", payment.amount()));
+            } else {
+                store.updateBill(db, bill.id(), "status = :s", new MapSqlParameterSource("s", billStatus));
+            }
             return store.bill(db, bill.id(), false).orElseThrow();
         });
     }

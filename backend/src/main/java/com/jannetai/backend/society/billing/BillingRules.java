@@ -33,7 +33,7 @@ public final class BillingRules {
 
     /**
      * The penalty of an unpaid bill on a day: none until the extra days are over, then the rule's amount for every
-     * started month. It never grows above the bill itself.
+     * started month. It never grows above what is still due.
      */
     static int penalty(int amount, LocalDate dueOn, PenaltyRule rule, boolean removed, LocalDate day) {
         if (removed || dueOn == null || "NONE".equals(rule.kind())) {
@@ -51,7 +51,7 @@ public final class BillingRules {
     }
 
     static int penalty(BillRow bill, LocalDate day) {
-        return penalty(bill.amount(), bill.dueOn(), bill.rule(), bill.penaltyRemovedWhy() != null, day);
+        return penalty(bill.rest(), bill.dueOn(), bill.rule(), bill.penaltyRemovedWhy() != null, day);
     }
 
     static boolean late(BillRow bill, LocalDate day) {
@@ -141,6 +141,15 @@ public final class BillingRules {
 
     static String monthName(String period) {
         return YearMonth.parse(period).format(MONTH);
+    }
+
+    /** "December 2026" for the maintenance bill, else the name of the extra charge. */
+    static String what(String title, String period) {
+        return title == null ? monthName(period) : title;
+    }
+
+    static String what(BillRow bill) {
+        return what(bill.title(), bill.period());
     }
 
     static String day(LocalDate day) {

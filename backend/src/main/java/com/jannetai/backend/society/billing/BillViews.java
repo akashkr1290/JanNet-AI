@@ -38,10 +38,11 @@ public class BillViews {
         int penalty = p != null ? p.penalty() : "DUE".equals(b.status()) ? BillingRules.penalty(b, today) : 0;
         boolean maySeeReference = p != null && (viewer.hasRole(SocietyRole.SOCIETY_ADMIN)
                 || p.enteredByUserId() == viewer.userId());
-        return new BillResponse(b.publicId(), b.period(), b.unitLabel(), b.amount(), penalty, b.amount() + penalty,
+        int total = ("PAID".equals(b.status()) ? b.amount() : b.rest()) + penalty;
+        return new BillResponse(b.publicId(), b.period(), b.unitLabel(), b.amount(), penalty, total,
                 b.status(), BillingRules.late(b, today), b.dueOn(), b.penaltyRemovedWhy(), b.cancelReason(),
                 p == null ? null : p.publicId(), p == null ? null : p.method(), maySeeReference ? p.reference() : null,
                 p == null ? null : p.paidOn(), "PAID".equals(b.status()) && p != null ? BillingRules.receiptNo(p.id()) : null,
-                refused && "DUE".equals(b.status()) ? newest.refuseReason() : null, b.remindedAt());
+                refused && "DUE".equals(b.status()) ? newest.refuseReason() : null, b.remindedAt(), b.title(), b.paidPart());
     }
 }

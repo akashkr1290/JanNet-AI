@@ -51,21 +51,29 @@ public final class BillingDtos {
     public record PayRequest(String utr, LocalDate paidOn) {
     }
 
-    /** The Society Admin enters money that arrived: UPI (reference = UTR number), CASH, CHEQUE or BANK. */
+    /** The Society Admin enters money that arrived: UPI (reference = UTR number), CASH, CHEQUE or BANK.
+     *  amount: less than what is due = a part payment, missing = everything that is due. */
     public record RecordPaymentRequest(
             @NotNull @Pattern(regexp = "UPI|CASH|CHEQUE|BANK", message = "must be UPI, CASH, CHEQUE or BANK") String method,
-            String reference, LocalDate paidOn) {
+            String reference, LocalDate paidOn, Integer amount) {
+    }
+
+    /** An extra charge. unitIds: these flats, missing = every flat. dueOn: ten days from today when missing. */
+    public record ExtraChargeRequest(String title, @NotNull @Min(1) @Max(1_000_000) Integer amount, LocalDate dueOn,
+                                     List<String> unitIds) {
     }
 
     /**
      * status: DRAFT, DUE, CHECK (a payment waits for the Society Admin), PAID or CANCELLED. penalty and total are
      * today's for a DUE bill and the ones that were paid otherwise. reference: only for the Society Admin and the
-     * person who entered it.
+     * person who entered it. title: the name of an extra charge, missing for maintenance. paidPart: already paid in
+     * parts. total: what is left with the penalty, or everything that was paid once the bill is PAID.
      */
     public record BillResponse(String billId, String period, String unitLabel, int amount, int penalty, int total,
                                String status, boolean late, LocalDate dueOn, String penaltyRemovedWhy,
                                String cancelReason, String paymentId, String method, String reference,
-                               LocalDate paidOn, String receiptNo, String refuseReason, LocalDateTime remindedAt) {
+                               LocalDate paidOn, String receiptNo, String refuseReason, LocalDateTime remindedAt,
+                               String title, int paidPart) {
     }
 
     /** upiLink opens a UPI app with the amount filled in; both are missing while the society has no UPI ID.
@@ -85,15 +93,51 @@ public final class BillingDtos {
     public record CountResponse(int count) {
     }
 
-    public record ExpenseResponse(String expenseId, String title, int amount, LocalDate spentOn, boolean billAdded) {
+    /** One payment of a bill. part: not the whole bill. */
+    public record PaymentResponse(String paymentId, int amount, int penalty, boolean part, String method,
+                                  String reference, LocalDate paidOn, String status, String refuseReason) {
+    }
+
+    /** total: with today's penalties. daysLate: of the oldest bill, 0 = not late. */
+    public record FlatDues(String unitId, String unitLabel, int total, int daysLate, List<BillResponse> bills) {
+    }
+
+    /** All sent and unpaid bills of all months; flats with the highest sum first. */
+    public record DuesResponse(long total, long notLate, long upTo30, long upTo90, long over90, List<FlatDues> flats) {
+    }
+
+    public record ExpenseResponse(String expenseId, String title, int amount, LocalDate spentOn, boolean billAdded,
+                                  String category, boolean byApp) {
+    }
+
+    public record IncomeRequest(String title, Integer amount, LocalDate receivedOn) {
+    }
+
+    /** Money that is not from bills. byApp: from a booking, it is corrected there. */
+    public record IncomeResponse(String incomeId, String title, int amount, LocalDate receivedOn, boolean byApp) {
+    }
+
+    public record BudgetLine(String category, int planned, long spent) {
+    }
+
+    /** year: 2026 = April 2026 to March 2027. */
+    public record BudgetResponse(int year, long planned, long spent, List<BudgetLine> lines) {
+    }
+
+    public record PlannedAmount(String category, Integer planned) {
+    }
+
+    public record BudgetRequest(Integer year, List<PlannedAmount> lines) {
     }
 
     /**
      * What every resident may see: totals and expenses, never which unit has not paid. payments: confirmed payments
-     * of the month, also for bills of other months. billsPaid of billsSent: bills of this month.
+     * of the month, also for bills of other months. moneyIn: fromBills and otherIncome. billsPaid of billsSent:
+     * maintenance bills of this month. byApp in an expense: salaries or a booking.
      */
     public record LedgerResponse(String period, long moneyIn, int payments, int billsPaid, int billsSent,
-                                 long moneyOut, long left, List<ExpenseResponse> expenses) {
+                                 long moneyOut, long left, List<ExpenseResponse> expenses, long fromBills,
+                                 List<IncomeResponse> otherIncome) {
     }
 
     /** A PDF or photo to open in the browser; works for a few minutes. */

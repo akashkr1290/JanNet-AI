@@ -90,10 +90,11 @@ public class AdminDeskService {
     /** Money counts as received when the payment is confirmed; late penalties are part of it. */
     private static BillsNow bills(NamedParameterJdbcTemplate db) {
         return db.query("SELECT b.period, COUNT(*) AS sent, SUM(b.status = 'PAID') AS paid, "
-                        + "SUM(IF(b.status = 'PAID', 0, b.amount)) AS due, SUM(b.status <> 'PAID') AS due_count, "
+                        + "SUM(IF(b.status = 'PAID', 0, b.amount - b.paid_part)) AS due, SUM(b.status <> 'PAID') AS due_count, "
                         + "(SELECT COALESCE(SUM(p.amount), 0) FROM bill_payments p JOIN bills x ON x.bill_id = p.bill_id "
-                        + "WHERE p.status = 'CONFIRMED' AND x.period = b.period) AS received FROM bills b "
-                        + "WHERE b.status IN ('DUE', 'CHECK', 'PAID') GROUP BY b.period ORDER BY b.period DESC LIMIT 1",
+                        + "WHERE p.status = 'CONFIRMED' AND x.period = b.period "
+                        + "AND x.title IS NULL) AS received FROM bills b "
+                        + "WHERE b.title IS NULL AND b.status IN ('DUE', 'CHECK', 'PAID') GROUP BY b.period ORDER BY b.period DESC LIMIT 1",
                 (rs, i) -> new BillsNow(rs.getString("period"), rs.getInt("sent"), rs.getInt("paid"),
                         rs.getLong("received"), rs.getLong("due"), rs.getInt("due_count"))).stream().findFirst().orElse(null);
     }
@@ -137,7 +138,7 @@ public class AdminDeskService {
             plates.computeIfAbsent(rs.getString("unit_public_id"), k -> new ArrayList<>()).add(rs.getString("plate"));
         });
         Map<String, long[]> dues = new HashMap<>();
-        db.query("SELECT unit_public_id, SUM(amount) AS due, SUM(due_on < :today) AS late FROM bills WHERE status = 'DUE' "
+        db.query("SELECT unit_public_id, SUM(amount - paid_part) AS due, SUM(due_on < :today) AS late FROM bills WHERE status = 'DUE' "
                 + only + "GROUP BY unit_public_id", p, rs -> {
             dues.put(rs.getString("unit_public_id"), new long[] {rs.getLong("due"), rs.getLong("late")});
         });
