@@ -460,7 +460,7 @@ approval of every post.
 - [x] Facilities: kinds, photo, rules, deposit, places, approval, monthly limit, late bills, closed days.
   Society migration V11. See docs/SOCIETY_ADMIN.md.
 - [x] A Society Admin is removed only with a second yes; member changes are in the society's audit log.
-- [ ] Part B: booking money in the ledger, dues of all months, extra charges, part payment, other income,
-  budget, staff attendance and salary.
+- [x] Part B: booking money in the ledger, dues of all months, extra charges, part payment, other income,
+  budget, staff attendance and salary. Society migration V12. See docs/SOCIETY_BILLING.md.
 - [ ] Part C: machines and services, notices to chosen flats, documents, meetings, reports, treasurer and
   committee, second person for big expenses.
