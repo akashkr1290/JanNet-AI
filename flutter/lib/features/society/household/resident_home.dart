@@ -376,7 +376,7 @@ class _BillCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('${monthLabel(b.period)}, ${rupees(b.total)}',
+          Text('${b.name}, ${rupees(b.total)}',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           Text(
               b.status == BillStatus.check

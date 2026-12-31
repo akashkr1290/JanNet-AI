@@ -93,18 +93,22 @@ class LedgerCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AmountLine('Maintenance received', '+ ${rupees(l.moneyIn)}'),
+              AmountLine('Received from bills', '+ ${rupees(l.fromBills)}'),
               Text(
                 trs('{0} of {1} bills of this month are paid')
                     .replaceAll('{0}', '${l.billsPaid}')
                     .replaceAll('{1}', '${l.billsSent}'),
                 style: TextStyle(fontSize: 13, color: JanColors.muted),
               ),
+              for (final i in l.otherIncome) ...[
+                AmountLine(i.title, '+ ${rupees(i.amount)}'),
+                Text(dayLabel(i.receivedOn), style: TextStyle(fontSize: 13, color: JanColors.muted)),
+              ],
               const Divider(),
               if (l.expenses.isEmpty) Text('No expenses this month.', style: TextStyle(color: JanColors.muted)),
               for (final e in l.expenses) ...[
                 AmountLine(e.title, '- ${rupees(e.amount)}'),
-                Text([dayLabel(e.spentOn), if (e.billAdded) trs('Bill added')].join('  |  '),
+                Text([dayLabel(e.spentOn), trs(ExpenseKind.label(e.kind)), if (e.billAdded) trs('Bill added')].join('  |  '),
                     style: TextStyle(fontSize: 13, color: JanColors.muted)),
               ],
               const Divider(),

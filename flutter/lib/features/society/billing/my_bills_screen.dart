@@ -77,7 +77,7 @@ class _MyBillsScreenState extends State<MyBillsScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(monthLabel(b.bill.period), style: const TextStyle(fontWeight: FontWeight.w700)),
+                                Text(b.bill.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                                 Text(
                                   b.bill.cancelReason ??
                                       '${b.bill.unitLabel}  |  ${rupees(b.bill.total)}  |  ${dayLabel(b.bill.paidOn)}',
@@ -182,7 +182,7 @@ class _OpenBillCardState extends State<OpenBillCard> {
           Row(
             children: [
               Expanded(
-                child: Text(monthLabel(b.period), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                child: Text(b.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               ),
               BillChip(b),
             ],
@@ -192,7 +192,8 @@ class _OpenBillCardState extends State<OpenBillCard> {
             style: TextStyle(color: JanColors.muted),
           ),
           const SizedBox(height: JanSpace.xs),
-          AmountLine('Maintenance', rupees(b.amount)),
+          AmountLine(b.title ?? 'Maintenance', rupees(b.amount)),
+          if (b.paidPart > 0) AmountLine('Already paid', rupees(-b.paidPart)),
           if (b.penalty > 0) AmountLine('Late penalty', rupees(b.penalty)),
           AmountLine('Total', rupees(b.total), strong: true),
           if (b.refuseReason != null) ...[

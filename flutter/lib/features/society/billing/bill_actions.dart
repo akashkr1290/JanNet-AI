@@ -4,6 +4,7 @@ import '../../../core/api/api_exception.dart';
 import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/error_text.dart';
+import '../living/living_widgets.dart';
 import 'billing_api.dart';
 import 'billing_widgets.dart';
 
@@ -87,6 +88,12 @@ class _BillActionsSheetState extends State<BillActionsSheet> {
     _close(done == true, 'Amount changed');
   }
 
+  Future<void> _payments() async {
+    final changed = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => BillPaymentsScreen(bill: _bill)));
+    _close(changed == true, '');
+  }
+
   Future<void> _enterPayment() async {
     final done = await showDialog<bool>(context: context, builder: (_) => EnterPaymentDialog(bill: _bill));
     _close(done == true, 'Payment entered');
@@ -105,6 +112,7 @@ class _BillActionsSheetState extends State<BillActionsSheet> {
             _button(Icons.payments_outlined, 'Enter a payment', _enterPayment),
             _button(Icons.notifications_active_outlined, 'Remind',
                 () => _do(() => BillingApi.instance.remind(_bill.billId), 'Reminder sent')),
+            if (_bill.paidPart > 0) _button(Icons.receipt_long_outlined, 'Payments of this bill', _payments),
             if (_bill.penalty > 0)
               _button(
                 Icons.money_off_rounded,
@@ -117,7 +125,8 @@ class _BillActionsSheetState extends State<BillActionsSheet> {
                   (r) => BillingApi.instance.removePenalty(_bill.billId, r),
                 ),
               ),
-            _button(
+            if (_bill.paidPart == 0)
+              _button(
               Icons.cancel_outlined,
               'Cancel this bill',
               () => _reason(
@@ -149,6 +158,7 @@ class _BillActionsSheetState extends State<BillActionsSheet> {
         BillStatus.paid => [
             _button(Icons.download_rounded, 'Receipt',
                 () => openFile(context, () => BillingApi.instance.receipt(_bill.billId))),
+            if (_bill.paidPart > 0) _button(Icons.receipt_long_outlined, 'Payments of this bill', _payments),
             _button(
               Icons.undo_rounded,
               'Confirmed by mistake',
@@ -178,13 +188,14 @@ class _BillActionsSheetState extends State<BillActionsSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text('${b.unitLabel}, ${monthLabel(b.period)}',
+                  child: Text('${b.unitLabel}, ${b.name}',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 ),
                 BillChip(b),
               ],
             ),
-            AmountLine('Maintenance', rupees(b.amount)),
+            AmountLine(b.title ?? 'Maintenance', rupees(b.amount)),
+            if (b.paidPart > 0 && b.status != BillStatus.paid) AmountLine('Already paid', rupees(-b.paidPart)),
             if (b.penalty > 0) AmountLine('Late penalty', rupees(b.penalty)),
             AmountLine('Total', rupees(b.total), strong: true),
             if (b.dueOn != null) AmountLine('Pay by', dayLabel(b.dueOn)),
@@ -217,12 +228,14 @@ class EnterPaymentDialog extends StatefulWidget {
 
 class _EnterPaymentDialogState extends State<EnterPaymentDialog> {
   final _reference = TextEditingController();
+  late final _amount = TextEditingController(text: '${widget.bill.total}');
   String _method = 'CASH';
   DateTime _paidOn = todayDate();
 
   @override
   void dispose() {
     _reference.dispose();
+    _amount.dispose();
     super.dispose();
   }
 
@@ -234,8 +247,16 @@ class _EnterPaymentDialogState extends State<EnterPaymentDialog> {
       title: 'Enter a payment',
       action: 'Save payment',
       fields: (context, refresh) => [
-        Text(trs('{0} pays the whole bill. The penalty is counted up to the day it was paid.')
-            .replaceAll('{0}', widget.bill.unitLabel)),
+        TextField(
+          controller: _amount,
+          keyboardType: TextInputType.number,
+          inputFormatters: rupeeInput,
+          decoration: InputDecoration(labelText: trs('Amount'), prefixText: '₹ '),
+        ),
+        const SizedBox(height: JanSpace.xs),
+        Text(
+            'Leave the amount as it is when everything was paid; the penalty is counted up to the day of the payment. With a smaller amount the rest stays due.',
+            style: TextStyle(color: JanColors.muted)),
         const SizedBox(height: JanSpace.sm),
         Wrap(
           spacing: JanSpace.xs,
@@ -267,9 +288,68 @@ class _EnterPaymentDialogState extends State<EnterPaymentDialog> {
       onDone: () async {
         final reference = _reference.text.trim();
         if (upi && !isUtr(reference)) return 'The UTR number has 12 digits. You find it in your UPI app';
-        await BillingApi.instance.enterPayment(widget.bill.billId, _method, reference, _paidOn);
+        final amount = int.tryParse(_amount.text) ?? 0;
+        if (amount < 1) return 'Enter the amount in whole rupees';
+        await BillingApi.instance.enterPayment(widget.bill.billId, _method, reference, _paidOn,
+            amount: amount == widget.bill.total ? null : amount);
         return null;
       },
     );
+  }
+}
+
+/// Every payment of one bill, also the parts. Closes with true when one was
+/// taken back.
+class BillPaymentsScreen extends StatefulWidget {
+  final Bill bill;
+  final Future<List<BillPayment>> Function()? loadAll;
+  const BillPaymentsScreen({super.key, required this.bill, this.loadAll});
+
+  @override
+  State<BillPaymentsScreen> createState() => _BillPaymentsScreenState();
+}
+
+class _BillPaymentsScreenState extends LivingState<BillPaymentsScreen, List<BillPayment>> {
+  @override
+  String get title => 'Payments of this bill';
+
+  @override
+  Future<List<BillPayment>> load() => widget.loadAll?.call() ?? BillingApi.instance.payments(widget.bill.billId);
+
+  Future<void> _takeBack(BillPayment p) async {
+    final navigator = Navigator.of(context);
+    final done = await askReason(
+      context,
+      title: 'Take the payment back?',
+      message: 'The bill is open again and the unit is told the reason.',
+      action: 'Take the payment back',
+      run: (r) => BillingApi.instance.refuse(p.paymentId, r),
+    );
+    if (done && navigator.mounted) navigator.pop(true);
+  }
+
+  @override
+  List<Widget> rows(List<BillPayment> data) {
+    // Only the newest one can be taken back.
+    final newest = data.where((p) => p.confirmed).firstOrNull;
+    return [
+      Text('${widget.bill.unitLabel}, ${widget.bill.name}',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      const SizedBox(height: JanSpace.sm),
+      for (final p in data)
+        LivingRow(
+          icon: p.confirmed ? Icons.check_circle_outline_rounded : Icons.cancel_outlined,
+          title: rupees(p.amount + p.penalty),
+          lines: [
+            [dayLabel(p.paidOn), trs(PayMethod.label(p.method)), if (p.reference != null) p.reference!].join('  |  '),
+            if (p.part) trs('Part payment'),
+            if (p.status == 'REFUSED') trs('Not confirmed or taken back'),
+          ],
+          trailing: identical(p, newest)
+              ? TextButton(
+                  onPressed: () => _takeBack(p), child: Text('Take back', style: TextStyle(color: JanColors.error)))
+              : null,
+        ),
+    ];
   }
 }
