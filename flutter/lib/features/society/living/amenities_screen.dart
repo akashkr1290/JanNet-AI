@@ -9,6 +9,7 @@ import '../billing/billing_widgets.dart';
 import '../gate/gate_widgets.dart';
 import '../household/household_api.dart';
 import '../society_api.dart';
+import 'booking_money_screen.dart';
 import 'facility_form_screen.dart';
 import 'facility_kinds.dart';
 import 'living_api.dart';
@@ -116,6 +117,7 @@ class _AmenitiesScreenState extends LivingState<AmenitiesScreen, (List<Amenity>,
   String _money(AmenityBooking b) => [
         if (b.price > 0) rupees(b.price),
         if (b.deposit > 0) trs('{0} deposit').replaceAll('{0}', rupees(b.deposit)),
+        if (b.price + b.deposit > 0 && !b.waiting) trs(b.paid ? 'Paid' : 'Not paid yet'),
         if (b.guests != null) trs('{0} people').replaceAll('{0}', '${b.guests}'),
       ].join('  |  ');
 
@@ -162,6 +164,14 @@ class _AmenitiesScreenState extends LivingState<AmenitiesScreen, (List<Amenity>,
     final waiting = bookings.where((b) => b.canDecide).toList();
     final others = bookings.where((b) => !b.canDecide).toList();
     return [
+      if (_admin && amenities.any((a) => a.price + a.deposit > 0))
+        LivingRow(
+          icon: Icons.payments_outlined,
+          title: 'Booking money',
+          lines: [trs('Mark as paid and give deposits back')],
+          onTap: () => _open(const BookingMoneyScreen()),
+          trailing: Icon(Icons.chevron_right_rounded, color: JanColors.muted),
+        ),
       if (waiting.isNotEmpty) ...[const JanSectionHeader(title: 'To approve'), for (final b in waiting) _toDecide(b)],
       if (waiting.isNotEmpty) const JanSectionHeader(title: 'Facilities'),
       if (amenities.isEmpty)
