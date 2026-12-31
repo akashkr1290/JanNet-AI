@@ -214,7 +214,10 @@ void main() {
       Scaffold(
         body: LedgerCard(
           ledger: Ledger.fromJson({
-            'period': '2026-12', 'moneyIn': 14500, 'fromBills': 2500, 'moneyOut': 0, 'left': 14500, 'expenses': [], //
+            'period': '2026-12', 'moneyIn': 14500, 'fromBills': 2500, 'moneyOut': 900, 'left': 13600, //
+            'expenses': [
+              {'expenseId': 'e', 'title': 'Service', 'amount': 900, 'spentOn': '2026-12-06', 'category': 'LIFT'},
+            ],
             'otherIncome': [
               {'incomeId': 'i', 'title': 'Rent of the tower', 'amount': 12000, 'receivedOn': '2026-12-05'},
             ],
@@ -225,5 +228,6 @@ void main() {
     expect(find.text('+ ₹2,500'), findsOneWidget);
     expect(find.text('+ ₹12,000'), findsOneWidget);
     expect(find.text('Rent of the tower'), findsOneWidget);
+    expect(find.text('6/12/2026  |  Lift'), findsOneWidget);
   });
 }

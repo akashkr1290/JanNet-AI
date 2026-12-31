@@ -108,7 +108,12 @@ class LedgerCard extends StatelessWidget {
               if (l.expenses.isEmpty) Text('No expenses this month.', style: TextStyle(color: JanColors.muted)),
               for (final e in l.expenses) ...[
                 AmountLine(e.title, '- ${rupees(e.amount)}'),
-                Text([dayLabel(e.spentOn), trs(ExpenseKind.label(e.kind)), if (e.billAdded) trs('Bill added')].join('  |  '),
+                Text(
+                    [
+                      dayLabel(e.spentOn),
+                      if (e.kind != ExpenseKind.other) trs(ExpenseKind.label(e.kind)),
+                      if (e.billAdded) trs('Bill added'),
+                    ].join('  |  '),
                     style: TextStyle(fontSize: 13, color: JanColors.muted)),
               ],
               const Divider(),
