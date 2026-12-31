@@ -11,10 +11,15 @@ import com.jannetai.backend.society.billing.BillingStore.SettingsRow;
 import com.jannetai.backend.society.billing.dto.BillingDtos.AmountRequest;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillingSettings;
+import com.jannetai.backend.society.billing.dto.BillingDtos.CountResponse;
+import com.jannetai.backend.society.billing.dto.BillingDtos.DuesResponse;
+import com.jannetai.backend.society.billing.dto.BillingDtos.ExtraChargeRequest;
+import com.jannetai.backend.society.billing.dto.BillingDtos.FlatDues;
 import com.jannetai.backend.society.billing.dto.BillingDtos.MonthResponse;
 import com.jannetai.backend.society.entity.MembershipStatus;
 import com.jannetai.backend.society.entity.SocietyMembership;
 import com.jannetai.backend.society.entity.SocietyRole;
+import com.jannetai.backend.society.gate.GateRules;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -25,6 +30,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -138,8 +147,8 @@ public class BillingService {
         List<BillResponse> open = sent.stream().filter(b -> !b.status().equals("PAID")).toList();
         return new MonthResponse(period, (int) bills.stream().filter(b -> b.status().equals("DRAFT")).count(),
                 sent.stream().mapToLong(BillResponse::amount).sum(), sent.size(),
-                paid.stream().mapToLong(BillResponse::total).sum(), paid.size(),
-                open.stream().mapToLong(BillResponse::amount).sum(), open.size(),
+                paid.stream().mapToLong(BillResponse::total).sum() + open.stream().mapToLong(BillResponse::paidPart).sum(),
+                paid.size(), open.stream().mapToLong(b -> b.amount() - b.paidPart()).sum(), open.size(),
                 BillingRules.defaultDueOn(YearMonth.parse(period), store.settings(db, false).payByDay(),
                         BillingRules.today()), bills);
     }
@@ -215,9 +224,102 @@ public class BillingService {
         audit.record("BILLS_SENT", "BILL", null, bills.size() + " bills for " + BillingRules.monthName(month.toString())
                 + ", " + BillingRules.rupees(bills.stream().mapToLong(BillRow::amount).sum()) + ", pay by "
                 + BillingRules.day(sent.dueOn()));
-        tell(society, bills, b -> "Your " + BillingRules.monthName(b.period()) + " bill for " + b.unitLabel() + " is "
+        tell(society, bills, b -> "Your " + BillingRules.what(b) + " bill for " + b.unitLabel() + " is "
                 + BillingRules.rupees(b.amount()) + ". Pay by " + BillingRules.day(b.dueOn()) + ".");
         return month(society, db, month.toString());
+    }
+
+    /** An extra charge (parking, painting, a lost key) for some or all flats, sent at once. */
+    public CountResponse extraCharge(ExtraChargeRequest request) {
+        CurrentSociety society = SocietyPermissions.requireAdmin();
+        String title = GateRules.optional(request.title(), 60, "Name");
+        if (title == null) {
+            throw new IllegalArgumentException("Write what the charge is for");
+        }
+        LocalDate today = BillingRules.today();
+        LocalDate due = request.dueOn() == null ? today.plusDays(10) : request.dueOn();
+        if (due.isBefore(today) || due.isAfter(today.plusDays(180))) {
+            throw new IllegalArgumentException("The last day to pay is between today and 180 days from now");
+        }
+        if (request.unitIds() != null && request.unitIds().isEmpty()) {
+            throw new IllegalArgumentException("Choose at least one flat");
+        }
+        String period = YearMonth.from(today).toString();
+        Set<String> made = Set.copyOf(societyJdbc.inTransaction(db -> {
+            store.settings(db, true);
+            return store.createExtra(db, period, title, request.amount(), due, request.unitIds(), LocalDateTime.now());
+        }));
+        if (made.isEmpty()) {
+            throw conflict("These flats already have this charge this month");
+        }
+        List<BillRow> bills = store.bills(societyJdbc.current(), period).stream()
+                .filter(b -> made.contains(b.publicId())).toList();
+        audit.record("EXTRA_CHARGE", "BILL", null, title + ": " + BillingRules.rupees(request.amount()) + " for "
+                + bills.size() + (bills.size() == 1 ? " flat" : " flats") + ", pay by " + BillingRules.day(due));
+        tell(society, bills, b -> title + " for " + b.unitLabel() + ": " + BillingRules.rupees(b.amount()) + ". Pay by "
+                + BillingRules.day(b.dueOn()) + ".");
+        return new CountResponse(made.size());
+    }
+
+    // ----- unpaid bills of all months -----
+
+    public DuesResponse dues() {
+        CurrentSociety society = SocietyPermissions.requireAdmin();
+        NamedParameterJdbcTemplate db = societyJdbc.current();
+        LocalDate today = BillingRules.today();
+        Map<String, List<BillRow>> byFlat = store.open(db, null, false).stream()
+                .collect(Collectors.groupingBy(BillRow::unitPublicId, LinkedHashMap::new, Collectors.toList()));
+        long[] sums = new long[4];
+        List<FlatDues> flats = new ArrayList<>();
+        byFlat.forEach((unit, rows) -> {
+            rows.forEach(b -> sums[ageGroup(b, today)] += due(b, today));
+            flats.add(new FlatDues(unit, rows.get(0).unitLabel(), rows.stream().mapToInt(b -> due(b, today)).sum(),
+                    (int) Math.max(0, ChronoUnit.DAYS.between(rows.get(0).dueOn(), today)), views.of(society, db, rows)));
+        });
+        flats.sort(Comparator.comparingInt(FlatDues::total).reversed().thenComparing(FlatDues::unitLabel));
+        return new DuesResponse(sums[0] + sums[1] + sums[2] + sums[3], sums[0], sums[1], sums[2], sums[3], flats);
+    }
+
+    private static int due(BillRow b, LocalDate today) {
+        return b.rest() + BillingRules.penalty(b, today);
+    }
+
+    /** 0 not late, 1 up to 30 days late, 2 up to 90, 3 more. */
+    private static int ageGroup(BillRow b, LocalDate today) {
+        long days = ChronoUnit.DAYS.between(b.dueOn(), today);
+        return days <= 0 ? 0 : days <= 30 ? 1 : days <= 90 ? 2 : 3;
+    }
+
+    /** One message per flat with everything it owes; unit null = every flat with a late bill. At most once a day. */
+    public int remindDues(String unitId) {
+        CurrentSociety society = SocietyPermissions.requireAdmin();
+        LocalDate today = BillingRules.today();
+        LocalDateTime now = LocalDateTime.now();
+        List<List<BillRow>> flats = societyJdbc.inTransaction(db -> {
+            List<List<BillRow>> free = new ArrayList<>(store.open(db, unitId, true).stream()
+                    .collect(Collectors.groupingBy(BillRow::unitPublicId)).values());
+            if (unitId != null && free.isEmpty()) {
+                throw conflict("This flat has nothing to pay");
+            }
+            free.removeIf(rows -> rows.stream().anyMatch(b -> b.remindedAt() != null
+                    && b.remindedAt().isAfter(now.minusHours(REMIND_AGAIN_HOURS)))
+                    || unitId == null && rows.stream().noneMatch(b -> BillingRules.late(b, today)));
+            if (unitId != null && free.isEmpty()) {
+                throw conflict("This unit was already reminded today");
+            }
+            free.forEach(rows -> rows.forEach(b -> store.updateBill(db, b.id(),
+                    "reminded_at = :now, updated_at = updated_at", new MapSqlParameterSource("now", now))));
+            return free;
+        });
+        Map<String, List<BillRow>> byFlat = flats.stream()
+                .collect(Collectors.toMap(rows -> rows.get(0).unitPublicId(), rows -> rows));
+        tell(society, flats.stream().map(rows -> rows.get(0)).toList(), b -> {
+            List<BillRow> rows = byFlat.get(b.unitPublicId());
+            return "Reminder: " + BillingRules.rupees(rows.stream().mapToLong(x -> due(x, today)).sum()) + " for "
+                    + b.unitLabel() + (rows.size() == 1 ? ", " + BillingRules.what(b) : ", " + rows.size() + " bills")
+                    + (BillingRules.late(b, today) ? ", due since " : ", due on ") + BillingRules.day(b.dueOn()) + ".";
+        });
+        return flats.size();
     }
 
     // ----- one bill -----
@@ -246,8 +348,8 @@ public class BillingService {
                     new MapSqlParameterSource("now", now)));
             return free;
         });
-        tell(society, reminded, b -> "Reminder: " + BillingRules.rupees((long) b.amount() + BillingRules.penalty(b, today))
-                + " for " + b.unitLabel() + ", " + BillingRules.monthName(b.period()) + ", "
+        tell(society, reminded, b -> "Reminder: " + BillingRules.rupees((long) b.rest() + BillingRules.penalty(b, today))
+                + " for " + b.unitLabel() + ", " + BillingRules.what(b) + ", "
                 + (BillingRules.late(b, today) ? "was due on " : "is due on ") + BillingRules.day(b.dueOn()) + ".");
         return reminded.size();
     }
@@ -269,12 +371,15 @@ public class BillingService {
             BillRow bill = locked(db, billId);
             require(bill, "DUE", "CHECK".equals(bill.status()) ? "A payment for this bill waits for you. Decide it first"
                     : "This bill is not open");
+            if (bill.paidPart() > 0 && "BILL_CANCELLED".equals(action)) {
+                throw conflict("A part of this bill is paid. Undo that payment first");
+            }
             store.updateBill(db, bill.id(), set, new MapSqlParameterSource("why", why));
             return store.bill(db, billId, false).orElseThrow();
         });
-        audit.record(action, "BILL", billId, changed.unitLabel() + ", " + BillingRules.monthName(changed.period())
+        audit.record(action, "BILL", billId, changed.unitLabel() + ", " + BillingRules.what(changed)
                 + ": " + why);
-        tell(society, List.of(changed), b -> "Your " + BillingRules.monthName(b.period()) + " bill for "
+        tell(society, List.of(changed), b -> "Your " + BillingRules.what(b) + " bill for "
                 + b.unitLabel() + " " + what + ": " + why);
         return views.one(society, societyJdbc.current(), changed);
     }
