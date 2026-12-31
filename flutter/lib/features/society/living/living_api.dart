@@ -265,6 +265,7 @@ class AmenityBooking {
   final bool lateBills;
   final bool canCancel;
   final bool canDecide;
+  final bool paid;
   const AmenityBooking({
     required this.bookingId,
     required this.amenityName,
@@ -281,6 +282,7 @@ class AmenityBooking {
     this.lateBills = false,
     this.canCancel = false,
     this.canDecide = false,
+    this.paid = false,
   });
 
   factory AmenityBooking.fromJson(Map<String, dynamic> json) => AmenityBooking(
@@ -299,6 +301,56 @@ class AmenityBooking {
         lateBills: json['lateBills'] == true,
         canCancel: json['canCancel'] == true,
         canDecide: json['canDecide'] == true,
+        paid: json['paid'] == true,
+      );
+}
+
+/// Price and deposit of one booking for the Society Admin.
+class BookingMoney {
+  static const unpaid = 'UNPAID';
+  static const giveBack = 'GIVE_BACK';
+
+  final String bookingId;
+  final String amenityName;
+  final DateTime day;
+  final int startHour;
+  final int endHour;
+  final String unitLabel;
+  final int price;
+  final int deposit;
+
+  /// UNPAID, PAID (the day is not over) or GIVE_BACK.
+  final String state;
+  final bool cancelled;
+
+  /// Rupees to give back at the most.
+  final int toGiveBack;
+  const BookingMoney({
+    required this.bookingId,
+    required this.amenityName,
+    required this.day,
+    required this.startHour,
+    required this.endHour,
+    this.unitLabel = '',
+    this.price = 0,
+    this.deposit = 0,
+    this.state = unpaid,
+    this.cancelled = false,
+    this.toGiveBack = 0,
+  });
+
+  factory BookingMoney.fromJson(Map<String, dynamic> json) => BookingMoney(
+        bookingId: json['bookingId'] as String? ?? '',
+        amenityName: json['amenityName'] as String? ?? '',
+        day: _day(json['day']),
+        startHour: _int(json['startHour']),
+        endHour: _int(json['endHour']),
+        unitLabel: json['unitLabel'] as String? ?? '',
+        price: _int(json['price']),
+        deposit: _int(json['deposit']),
+        state: json['state'] as String? ?? '',
+        cancelled: json['cancelled'] == true,
+        toGiveBack: _int(json['giveBack']),
       );
 }
 
@@ -421,4 +473,16 @@ class LivingApi {
       _list(await _get('/amenities/bookings'), AmenityBooking.fromJson);
 
   Future<void> cancelBooking(String id) => _post('/amenities/bookings/$id/cancel');
+
+  Future<List<BookingMoney>> bookingMoney() async =>
+      _list(await _get('/amenities/bookings/money'), BookingMoney.fromJson);
+
+  Future<void> bookingPaid(String id, String method, DateTime paidOn) =>
+      _post('/amenities/bookings/$id/paid', {'method': method, 'paidOn': _iso(paidOn)});
+
+  Future<void> bookingNotPaid(String id) => _post('/amenities/bookings/$id/not-paid');
+
+  /// [kept]: rupees the society keeps, with a reason.
+  Future<void> settleBooking(String id, {int kept = 0, String? reason}) =>
+      _post('/amenities/bookings/$id/settle', {'kept': kept, if (reason != null) 'reason': reason});
 }

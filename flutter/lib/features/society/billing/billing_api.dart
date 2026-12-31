@@ -88,6 +88,12 @@ class Bill {
   final String? receiptNo;
   final String? refuseReason;
 
+  /// Name of an extra charge; null for maintenance.
+  final String? title;
+
+  /// Already paid in parts. [total] is what is left.
+  final int paidPart;
+
   const Bill({
     required this.billId,
     required this.period,
@@ -106,7 +112,12 @@ class Bill {
     this.paidOn,
     this.receiptNo,
     this.refuseReason,
-  }) : total = total ?? amount + penalty;
+    this.title,
+    this.paidPart = 0,
+  }) : total = total ?? amount - paidPart + penalty;
+
+  /// "Lost gate card" or "December 2026".
+  String get name => title ?? monthLabel(period);
 
   factory Bill.fromJson(Map<String, dynamic> json) => Bill(
         billId: json['billId'] as String? ?? '',
@@ -126,6 +137,143 @@ class Bill {
         paidOn: _day(json['paidOn']),
         receiptNo: json['receiptNo'] as String?,
         refuseReason: json['refuseReason'] as String?,
+        title: json['title'] as String?,
+        paidPart: _int(json['paidPart']),
+      );
+}
+
+/// One payment of a bill. [part]: not the whole bill.
+class BillPayment {
+  final String paymentId;
+  final int amount;
+  final int penalty;
+  final bool part;
+  final String method;
+  final String? reference;
+  final DateTime? paidOn;
+  final String status;
+  const BillPayment({
+    required this.paymentId,
+    required this.amount,
+    this.penalty = 0,
+    this.part = false,
+    required this.method,
+    this.reference,
+    this.paidOn,
+    this.status = 'CONFIRMED',
+  });
+
+  bool get confirmed => status == 'CONFIRMED';
+
+  factory BillPayment.fromJson(Map<String, dynamic> json) => BillPayment(
+        paymentId: json['paymentId'] as String? ?? '',
+        amount: _int(json['amount']),
+        penalty: _int(json['penalty']),
+        part: json['part'] == true,
+        method: json['method'] as String? ?? '',
+        reference: json['reference'] as String?,
+        paidOn: _day(json['paidOn']),
+        status: json['status'] as String? ?? '',
+      );
+}
+
+/// Everything one flat still has to pay. [daysLate] 0: nothing is late.
+class FlatDues {
+  final String unitId;
+  final String unitLabel;
+  final int total;
+  final int daysLate;
+  final List<Bill> bills;
+  const FlatDues(
+      {required this.unitId, required this.unitLabel, required this.total, this.daysLate = 0, this.bills = const []});
+
+  factory FlatDues.fromJson(Map<String, dynamic> json) => FlatDues(
+        unitId: json['unitId'] as String? ?? '',
+        unitLabel: json['unitLabel'] as String? ?? '',
+        total: _int(json['total']),
+        daysLate: _int(json['daysLate']),
+        bills: [for (final b in json['bills'] as List? ?? const []) Bill.fromJson(b as Map<String, dynamic>)],
+      );
+}
+
+/// Unpaid bills of all months, the highest sum first.
+class Dues {
+  final int total;
+  final int notLate;
+  final int upTo30;
+  final int upTo90;
+  final int over90;
+  final List<FlatDues> flats;
+  const Dues(
+      {this.total = 0, this.notLate = 0, this.upTo30 = 0, this.upTo90 = 0, this.over90 = 0, this.flats = const []});
+
+  factory Dues.fromJson(Map<String, dynamic> json) => Dues(
+        total: _int(json['total']),
+        notLate: _int(json['notLate']),
+        upTo30: _int(json['upTo30']),
+        upTo90: _int(json['upTo90']),
+        over90: _int(json['over90']),
+        flats: [for (final f in json['flats'] as List? ?? const []) FlatDues.fromJson(f as Map<String, dynamic>)],
+      );
+}
+
+/// What an expense or a line of the budget is for.
+class ExpenseKind {
+  static const other = 'OTHER';
+  static const salary = 'SALARY';
+  static const all = [
+    salary, 'SECURITY', 'ELECTRICITY', 'WATER', 'LIFT', 'REPAIR', 'CLEANING', 'GARDEN', 'EVENT', 'OFFICE', other, //
+  ];
+
+  static String label(String kind) => switch (kind) {
+        salary => 'Salaries',
+        'SECURITY' => 'Security',
+        'ELECTRICITY' => 'Electricity',
+        'WATER' => 'Water',
+        'LIFT' => 'Lift',
+        'REPAIR' => 'Repairs',
+        'CLEANING' => 'Cleaning',
+        'GARDEN' => 'Garden',
+        'EVENT' => 'Events',
+        'OFFICE' => 'Office',
+        _ => 'Other',
+      };
+}
+
+/// Money that is not from bills. [byApp]: from a booking.
+class Income {
+  final String incomeId;
+  final String title;
+  final int amount;
+  final DateTime? receivedOn;
+  final bool byApp;
+  const Income({required this.incomeId, required this.title, required this.amount, this.receivedOn, this.byApp = false});
+
+  factory Income.fromJson(Map<String, dynamic> json) => Income(
+        incomeId: json['incomeId'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        amount: _int(json['amount']),
+        receivedOn: _day(json['receivedOn']),
+        byApp: json['byApp'] == true,
+      );
+}
+
+/// [year] 2026: April 2026 to March 2027. lines: kind, planned, spent.
+class Budget {
+  final int year;
+  final int planned;
+  final int spent;
+  final List<(String, int, int)> lines;
+  const Budget({required this.year, this.planned = 0, this.spent = 0, this.lines = const []});
+
+  factory Budget.fromJson(Map<String, dynamic> json) => Budget(
+        year: _int(json['year']),
+        planned: _int(json['planned']),
+        spent: _int(json['spent']),
+        lines: [
+          for (final l in json['lines'] as List? ?? const [])
+            ((l as Map)['category'] as String? ?? '', _int(l['planned']), _int(l['spent'])),
+        ],
       );
 }
 
@@ -267,7 +415,22 @@ class Expense {
   final int amount;
   final DateTime? spentOn;
   final bool billAdded;
-  const Expense({required this.expenseId, required this.title, required this.amount, this.spentOn, this.billAdded = false});
+  final String kind;
+
+  /// Salaries or a booking, written by the app.
+  final bool byApp;
+  const Expense({
+    required this.expenseId,
+    required this.title,
+    required this.amount,
+    this.spentOn,
+    this.billAdded = false,
+    this.kind = ExpenseKind.other,
+    this.byApp = false,
+  });
+
+  /// The money of a booking is corrected at the booking.
+  bool get canRemove => !byApp || kind == ExpenseKind.salary;
 
   factory Expense.fromJson(Map<String, dynamic> json) => Expense(
         expenseId: json['expenseId'] as String? ?? '',
@@ -275,6 +438,8 @@ class Expense {
         amount: _int(json['amount']),
         spentOn: _day(json['spentOn']),
         billAdded: json['billAdded'] == true,
+        kind: json['category'] as String? ?? ExpenseKind.other,
+        byApp: json['byApp'] == true,
       );
 }
 
@@ -283,6 +448,8 @@ class Expense {
 class Ledger {
   final String period;
   final int moneyIn;
+  final int fromBills;
+  final List<Income> otherIncome;
   final int payments;
   final int billsPaid;
   final int billsSent;
@@ -293,6 +460,8 @@ class Ledger {
   const Ledger({
     required this.period,
     this.moneyIn = 0,
+    this.fromBills = 0,
+    this.otherIncome = const [],
     this.payments = 0,
     this.billsPaid = 0,
     this.billsSent = 0,
@@ -304,6 +473,10 @@ class Ledger {
   factory Ledger.fromJson(Map<String, dynamic> json) => Ledger(
         period: json['period'] as String,
         moneyIn: _int(json['moneyIn']),
+        fromBills: _int(json['fromBills'] ?? json['moneyIn']),
+        otherIncome: [
+          for (final i in json['otherIncome'] as List? ?? const []) Income.fromJson(i as Map<String, dynamic>),
+        ],
         payments: _int(json['payments']),
         billsPaid: _int(json['billsPaid']),
         billsSent: _int(json['billsSent']),
@@ -380,9 +553,44 @@ class BillingApi {
   Future<Bill> removePenalty(String billId, String reason) async =>
       _bill(await _post('/bills/$billId/remove-penalty', {'reason': reason}));
 
-  Future<Bill> enterPayment(String billId, String method, String reference, DateTime paidOn) async =>
-      _bill(await _post('/bills/$billId/payments',
-          {'method': method, if (reference.isNotEmpty) 'reference': reference, 'paidOn': _isoDay(paidOn)}));
+  /// [amount]: a part payment; null when everything was paid.
+  Future<Bill> enterPayment(String billId, String method, String reference, DateTime paidOn, {int? amount}) async =>
+      _bill(await _post('/bills/$billId/payments', {
+        'method': method,
+        if (reference.isNotEmpty) 'reference': reference,
+        'paidOn': _isoDay(paidOn),
+        if (amount != null) 'amount': amount,
+      }));
+
+  /// All payments of a bill, the newest first.
+  Future<List<BillPayment>> payments(String billId) async => [
+        for (final p in await _get('/bills/$billId/payments') as List) BillPayment.fromJson(p as Map<String, dynamic>),
+      ];
+
+  /// [unitIds] null: every flat. Returns how many bills were made.
+  Future<int> extraCharge(String title, int amount, DateTime dueOn, List<String>? unitIds) async => _int((await _post(
+          '/extra-charges',
+          {'title': title, 'amount': amount, 'dueOn': _isoDay(dueOn), if (unitIds != null) 'unitIds': unitIds})
+      as Map<String, dynamic>)['count']);
+
+  Future<Dues> dues() async => Dues.fromJson(await _get('/dues') as Map<String, dynamic>);
+
+  /// One flat, or every flat with something late when null. Returns how many.
+  Future<int> remindDues(String? unitId) async =>
+      _int((await _post('/dues/remind${unitId == null ? '' : '?unitId=$unitId'}') as Map<String, dynamic>)['count']);
+
+  Future<void> addIncome(String title, int amount, DateTime day) =>
+      _post('/income', {'title': title, 'amount': amount, 'receivedOn': _isoDay(day)});
+
+  Future<void> removeIncome(String incomeId, String reason) => _post('/income/$incomeId/remove', {'reason': reason});
+
+  Future<Budget> budget([int? year]) async =>
+      Budget.fromJson(await _get('/budget', year == null ? null : {'year': '$year'}) as Map<String, dynamic>);
+
+  Future<Budget> saveBudget(int year, Map<String, int> planned) async => Budget.fromJson(await _put('/budget', {
+        'year': year,
+        'lines': [for (final MapEntry(:key, :value) in planned.entries) {'category': key, 'planned': value}],
+      }) as Map<String, dynamic>);
 
   Future<List<PendingPayment>> pending() async => (await _get('/payments') as List<dynamic>)
       .map((e) => PendingPayment.fromJson(e as Map<String, dynamic>))
@@ -393,9 +601,9 @@ class BillingApi {
   Future<Bill> refuse(String paymentId, String reason) async =>
       _bill(await _post('/payments/$paymentId/refuse', {'reason': reason}));
 
-  Future<void> addExpense(String title, int amount, DateTime spentOn, UploadFile? photo) =>
+  Future<void> addExpense(String title, int amount, DateTime spentOn, String kind, UploadFile? photo) =>
       SocietyApi.instance.inSociety((t) => _api.postMultipartFiles('$_base/expenses',
-          fields: {'title': title, 'amount': '$amount', 'spentOn': _isoDay(spentOn)},
+          fields: {'title': title, 'amount': '$amount', 'spentOn': _isoDay(spentOn), 'category': kind},
           filePart: 'photo',
           files: [if (photo != null) photo],
           bearer: t));
