@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -20,7 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/** SQL for bills, payments and expenses (society migration V7). */
+/** SQL for bills, payments and expenses (society migrations V7 and V12). */
 @Component
 public class BillingStore {
 
@@ -32,34 +33,43 @@ public class BillingStore {
                               String upiId, String lastAutoPeriod) {
     }
 
+    /** title: null for the maintenance bill of the month. paidPart: confirmed part payments of an open bill. */
     public record BillRow(long id, String publicId, String period, String unitPublicId, String unitLabel, int amount,
                           String status, LocalDate dueOn, PenaltyRule rule, String penaltyRemovedWhy,
-                          String cancelReason, LocalDateTime remindedAt) {
+                          String cancelReason, LocalDateTime remindedAt, String title, int paidPart) {
+        /** What is left without penalty. */
+        public int rest() {
+            return amount - paidPart;
+        }
     }
 
-    /** amount includes the penalty. */
+    /** amount includes the penalty. part: only a part of the bill, the rest stays due. */
     public record PaymentRow(long id, String publicId, long billId, int amount, int penalty, String method,
                              String reference, LocalDate paidOn, String status, long enteredByUserId,
-                             LocalDateTime enteredAt, String refuseReason) {
+                             LocalDateTime enteredAt, String refuseReason, boolean part) {
     }
 
-    public record ExpenseRow(String publicId, String title, int amount, LocalDate spentOn, String photoKey) {
+    /** source: MANUAL, SALARY or BOOKING. */
+    public record ExpenseRow(String publicId, String title, int amount, LocalDate spentOn, String photoKey,
+                             String category, String source) {
     }
 
     private static final RowMapper<BillRow> BILL = (rs, i) -> new BillRow(rs.getLong("bill_id"),
             rs.getString("public_id"), rs.getString("period"), rs.getString("unit_public_id"),
             rs.getString("unit_label"), rs.getInt("amount"), rs.getString("status"), date(rs, "due_on"), rule(rs),
-            rs.getString("penalty_removed_why"), rs.getString("cancel_reason"), ts(rs, "reminded_at"));
+            rs.getString("penalty_removed_why"), rs.getString("cancel_reason"), ts(rs, "reminded_at"),
+            rs.getString("title"), rs.getInt("paid_part"));
     private static final String BILL_SELECT = "SELECT bill_id, public_id, period, unit_public_id, unit_label, amount, "
             + "status, due_on, penalty_kind, penalty_amount, penalty_percent, grace_days, penalty_removed_why, "
-            + "cancel_reason, reminded_at FROM bills ";
+            + "cancel_reason, reminded_at, title, paid_part FROM bills ";
 
     private static final RowMapper<PaymentRow> PAYMENT = (rs, i) -> new PaymentRow(rs.getLong("payment_id"),
             rs.getString("public_id"), rs.getLong("bill_id"), rs.getInt("amount"), rs.getInt("penalty"),
             rs.getString("method"), rs.getString("reference"), date(rs, "paid_on"), rs.getString("status"),
-            rs.getLong("entered_by_user_id"), ts(rs, "entered_at"), rs.getString("refuse_reason"));
+            rs.getLong("entered_by_user_id"), ts(rs, "entered_at"), rs.getString("refuse_reason"),
+            rs.getBoolean("is_part"));
     private static final String PAYMENT_SELECT = "SELECT payment_id, public_id, bill_id, amount, penalty, method, "
-            + "reference, paid_on, status, entered_by_user_id, entered_at, refuse_reason FROM bill_payments ";
+            + "reference, paid_on, status, entered_by_user_id, entered_at, refuse_reason, is_part FROM bill_payments ";
 
     // ----- settings -----
 
@@ -102,13 +112,41 @@ public class BillingStore {
                         + "LEFT JOIN billing_unit_amounts a ON a.unit_public_id = u.public_id "
                         + "WHERE u.is_active = TRUE AND COALESCE(a.amount, s.unit_amount) > 0 AND NOT EXISTS "
                         + "(SELECT 1 FROM bills b WHERE b.unit_public_id = u.public_id AND b.period = :p "
-                        + "AND b.status <> 'CANCELLED')", params,
+                        + "AND b.title IS NULL AND b.status <> 'CANCELLED')", params,
                 (rs, i) -> new MapSqlParameterSource("id", UUID.randomUUID().toString()).addValue("p", period)
                         .addValue("unit", rs.getString("public_id")).addValue("label", rs.getString("label"))
                         .addValue("amount", rs.getInt("amount")));
         db.batchUpdate("INSERT INTO bills (public_id, period, unit_public_id, unit_label, amount) "
                 + "VALUES (:id, :p, :unit, :label, :amount)", rows.toArray(SqlParameterSource[]::new));
         return rows.size();
+    }
+
+    /** An extra charge for these flats (null = every active one), sent at once; returns the ids of the new bills. */
+    public List<String> createExtra(NamedParameterJdbcTemplate db, String period, String title, int amount,
+                                    LocalDate dueOn, Collection<String> unitPublicIds, LocalDateTime now) {
+        List<String> ids = new ArrayList<>();
+        List<SqlParameterSource> rows = db.query("SELECT u.public_id, u.label FROM units u WHERE u.is_active = TRUE "
+                        + (unitPublicIds == null ? "" : "AND u.public_id IN (:units) ") + "AND NOT EXISTS (SELECT 1 FROM bills b "
+                        + "WHERE b.unit_public_id = u.public_id AND b.period = :p AND LOWER(b.title) = LOWER(:title) "
+                        + "AND b.status <> 'CANCELLED')",
+                new MapSqlParameterSource("p", period).addValue("title", title).addValue("units", unitPublicIds),
+                (rs, i) -> {
+                    String id = UUID.randomUUID().toString();
+                    ids.add(id);
+                    return new MapSqlParameterSource("id", id).addValue("p", period).addValue("title", title)
+                            .addValue("unit", rs.getString("public_id")).addValue("label", rs.getString("label"))
+                            .addValue("amount", amount).addValue("due", dueOn).addValue("now", now);
+                });
+        db.batchUpdate("INSERT INTO bills (public_id, period, title, unit_public_id, unit_label, amount, status, due_on, "
+                + "sent_at) VALUES (:id, :p, :title, :unit, :label, :amount, 'DUE', :due, :now)",
+                rows.toArray(SqlParameterSource[]::new));
+        return ids;
+    }
+
+    /** Every sent and unpaid bill (without those whose payment waits), oldest first; unit null = of all flats. */
+    public List<BillRow> open(NamedParameterJdbcTemplate db, String unitPublicId, boolean lock) {
+        return db.query(BILL_SELECT + "WHERE status = 'DUE' " + (unitPublicId == null ? "" : "AND unit_public_id = :unit ")
+                + "ORDER BY due_on, bill_id" + (lock ? " FOR UPDATE" : ""), new MapSqlParameterSource("unit", unitPublicId), BILL);
     }
 
     public int deleteDrafts(NamedParameterJdbcTemplate db, String period) {
@@ -156,11 +194,11 @@ public class BillingStore {
     public long insertPayment(NamedParameterJdbcTemplate db, PaymentRow p) {
         GeneratedKeyHolder key = new GeneratedKeyHolder();
         boolean confirmed = "CONFIRMED".equals(p.status());
-        db.update("INSERT INTO bill_payments (public_id, bill_id, amount, penalty, method, reference, paid_on, status, "
+        db.update("INSERT INTO bill_payments (public_id, bill_id, amount, penalty, is_part, method, reference, paid_on, status, "
                         + "entered_by_user_id, entered_at, decided_by_user_id, decided_at) VALUES (:id, :bill, :amount, "
-                        + ":penalty, :method, :ref, :paid, :status, :by, :at, :dby, :dat)",
+                        + ":penalty, :part, :method, :ref, :paid, :status, :by, :at, :dby, :dat)",
                 new MapSqlParameterSource("id", p.publicId()).addValue("bill", p.billId())
-                        .addValue("amount", p.amount()).addValue("penalty", p.penalty())
+                        .addValue("amount", p.amount()).addValue("penalty", p.penalty()).addValue("part", p.part())
                         .addValue("method", p.method()).addValue("ref", p.reference()).addValue("paid", p.paidOn())
                         .addValue("status", p.status()).addValue("by", p.enteredByUserId())
                         .addValue("at", p.enteredAt()).addValue("dby", confirmed ? p.enteredByUserId() : null)
@@ -192,6 +230,11 @@ public class BillingStore {
         return out;
     }
 
+    /** All payments of a bill, newest first. */
+    public List<PaymentRow> paymentsOf(NamedParameterJdbcTemplate db, long billId) {
+        return db.query(PAYMENT_SELECT + "WHERE bill_id = :id ORDER BY payment_id DESC", Map.of("id", billId), PAYMENT);
+    }
+
     /** Payments that wait for the Society Admin, oldest first. */
     public List<PaymentRow> pending(NamedParameterJdbcTemplate db) {
         return db.query(PAYMENT_SELECT + "WHERE status = 'PENDING' ORDER BY payment_id LIMIT 500", Map.of(), PAYMENT);
@@ -208,21 +251,21 @@ public class BillingStore {
     // ----- expenses -----
 
     public void insertExpense(NamedParameterJdbcTemplate db, ExpenseRow e, long userId) {
-        db.update("INSERT INTO society_expenses (public_id, title, amount, spent_on, photo_key, added_by_user_id) "
-                        + "VALUES (:id, :title, :amount, :spent, :photo, :user)",
+        db.update("INSERT INTO society_expenses (public_id, title, category, source, amount, spent_on, photo_key, "
+                        + "added_by_user_id) VALUES (:id, :title, :category, :source, :amount, :spent, :photo, :user)",
                 new MapSqlParameterSource("id", e.publicId()).addValue("title", e.title())
                         .addValue("amount", e.amount()).addValue("spent", e.spentOn()).addValue("photo", e.photoKey())
-                        .addValue("user", userId));
+                        .addValue("category", e.category()).addValue("source", e.source()).addValue("user", userId));
     }
 
     public List<ExpenseRow> expenses(NamedParameterJdbcTemplate db, LocalDate from, LocalDate to) {
-        return db.query("SELECT public_id, title, amount, spent_on, photo_key FROM society_expenses "
+        return db.query("SELECT public_id, title, amount, spent_on, photo_key, category, source FROM society_expenses "
                         + "WHERE removed_at IS NULL AND spent_on BETWEEN :from AND :to ORDER BY spent_on, expense_id",
                 new MapSqlParameterSource("from", from).addValue("to", to), BillingStore::expense);
     }
 
     public Optional<ExpenseRow> expense(NamedParameterJdbcTemplate db, String publicId) {
-        return db.query("SELECT public_id, title, amount, spent_on, photo_key FROM society_expenses "
+        return db.query("SELECT public_id, title, amount, spent_on, photo_key, category, source FROM society_expenses "
                 + "WHERE removed_at IS NULL AND public_id = :id", Map.of("id", publicId), BillingStore::expense)
                 .stream().findFirst();
     }
@@ -237,7 +280,7 @@ public class BillingStore {
 
     private static ExpenseRow expense(ResultSet rs, int i) throws SQLException {
         return new ExpenseRow(rs.getString("public_id"), rs.getString("title"), rs.getInt("amount"),
-                date(rs, "spent_on"), rs.getString("photo_key"));
+                date(rs, "spent_on"), rs.getString("photo_key"), rs.getString("category"), rs.getString("source"));
     }
 
     private static MapSqlParameterSource penaltyParams(PenaltyRule rule) {
