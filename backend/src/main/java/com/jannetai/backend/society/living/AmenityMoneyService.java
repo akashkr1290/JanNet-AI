@@ -55,7 +55,7 @@ public class AmenityMoneyService {
 
     /** What is not finished: not paid yet, paid and coming, or something to give back. */
     public List<BookingMoneyResponse> list() {
-        SocietyPermissions.requireAdmin();
+        SocietyPermissions.requireMoney();
         return store.bookingMoney(societyJdbc.current(), today().minusDays(180)).stream()
                 .map(b -> new BookingMoneyResponse(b.publicId(), b.amenityName(), b.day(), b.startHour(), b.endHour(),
                         b.unitLabel(), b.price(), b.deposit(), state(b), b.cancelled(), b.paidOn(), b.paidMethod(), back(b)))
@@ -63,7 +63,7 @@ public class AmenityMoneyService {
     }
 
     public List<BookingMoneyResponse> paid(String bookingId, BookingPaidRequest request) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         if (request.method() == null || !METHODS.contains(request.method())) {
             throw new IllegalArgumentException("Choose UPI, cash, cheque or bank transfer");
         }
@@ -88,7 +88,7 @@ public class AmenityMoneyService {
 
     /** Marked as paid by mistake. */
     public List<BookingMoneyResponse> notPaid(String bookingId) {
-        SocietyPermissions.requireAdmin();
+        SocietyPermissions.requireMoney();
         BookingMoneyRow b = societyJdbc.inTransaction(db -> {
             BookingMoneyRow row = locked(db, bookingId);
             if (row.paidOn() == null || row.settledOn() != null) {
@@ -106,7 +106,7 @@ public class AmenityMoneyService {
 
     /** Money given back: the deposit after the day, or price and deposit of a cancelled booking, less what is kept. */
     public List<BookingMoneyResponse> settle(String bookingId, BookingSettleRequest request) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         int kept = request.kept() == null ? 0 : request.kept();
         String reason = GateRules.optional(request.reason(), 200, "Reason");
         if (kept > 0 && reason == null) {

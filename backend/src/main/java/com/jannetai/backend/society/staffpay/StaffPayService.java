@@ -78,7 +78,7 @@ public class StaffPayService {
 
     @Transactional(readOnly = true)
     public StaffMonth month(String period) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         YearMonth month = monthOf(period);
         var db = societyJdbc.current();
         Map<Long, Person> people = new TreeMap<>();
@@ -147,7 +147,7 @@ public class StaffPayService {
     /** Writes the salaries down as paid today and adds one expense with their sum. */
     @Transactional(readOnly = true)
     public StaffMonth pay(PayMonthRequest request) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         StaffMonth month = month(request.period());
         if (request.staff() == null || request.staff().isEmpty()) {
             throw new IllegalArgumentException("Choose at least one person");

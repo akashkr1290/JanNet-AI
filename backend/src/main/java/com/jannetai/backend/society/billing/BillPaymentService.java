@@ -101,7 +101,7 @@ public class BillPaymentService {
         Set<String> units = access.myUnitIds(society, HomeRight.PAY);
         rateLimiter.check(SocietyRateLimiter.Action.BILL_PAYMENT);
         BillRow bill = enter(society, billId, "UPI", reference, day, "PENDING", units, null);
-        alerts.alertRoles(society.societyId(), Set.of(SocietyRole.SOCIETY_ADMIN), society.userId(),
+        alerts.alertRoles(society.societyId(), SocietyRole.MONEY, society.userId(),
                 society.name() + ": payment to check", bill.unitLabel() + " paid the "
                         + BillingRules.what(bill) + " bill. Check the UTR number and confirm it.");
         return withUpi(society, views.one(society, societyJdbc.current(), bill), null, true);
@@ -111,7 +111,7 @@ public class BillPaymentService {
 
     /** Payments whose UTR number the Society Admin has to check, oldest first. */
     public List<PendingPaymentResponse> pending() {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         List<PendingPaymentResponse> out = new ArrayList<>();
         for (PaymentRow p : store.pending(db)) {
@@ -124,7 +124,7 @@ public class BillPaymentService {
 
     /** Money that reached the society another way, or that a resident told the admin about. */
     public BillResponse record(String billId, RecordPaymentRequest request) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         String reference = "UPI".equals(request.method()) ? BillingRules.cleanUtr(request.reference())
                 : GateRules.optional(request.reference(), 40, "Reference");
         LocalDate day = BillingRules.paidOn(request.paidOn(), BillingRules.today());
@@ -134,14 +134,14 @@ public class BillPaymentService {
     }
 
     public BillResponse confirm(String paymentId) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         BillRow bill = decide(society, paymentId, Set.of("PENDING"), "CONFIRMED", null, "PAID");
         return confirmed(society, bill, "PAYMENT_CONFIRMED");
     }
 
     /** The money did not arrive, or it was confirmed by mistake: the bill is open again. */
     public BillResponse refuse(String paymentId, String reason) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         String why = BillingRules.reason(reason);
         BillRow bill = decide(society, paymentId, Set.of("PENDING", "CONFIRMED"), "REFUSED", why, "DUE");
         audit.record("PAYMENT_REFUSED", "BILL", bill.publicId(), bill.unitLabel() + ", "
@@ -171,7 +171,7 @@ public class BillPaymentService {
 
     /** Every payment of a bill, newest first; the Society Admin can undo a confirmed one. */
     public List<PaymentResponse> payments(String billId) {
-        SocietyPermissions.requireAdmin();
+        SocietyPermissions.requireMoney();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         BillRow bill = store.bill(db, billId, false).orElseThrow(BillingService::notFound);
         return store.paymentsOf(db, bill.id()).stream().map(p -> new PaymentResponse(p.publicId(), p.amount(), p.penalty(),
@@ -185,7 +185,7 @@ public class BillPaymentService {
         CurrentSociety society = SocietyContext.require();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         BillRow bill = store.bill(db, billId, false).orElseThrow(BillingService::notFound);
-        if (!society.hasRole(SocietyRole.SOCIETY_ADMIN) && !access.myUnitIds(society).contains(bill.unitPublicId())) {
+        if (!society.hasAnyRole(SocietyRole.SOCIETY_ADMIN, SocietyRole.TREASURER) && !access.myUnitIds(society).contains(bill.unitPublicId())) {
             throw BillingService.notFound();
         }
         BillingService.require(bill, "PAID", "A receipt exists after the payment is confirmed");

@@ -2,9 +2,13 @@ package com.jannetai.backend.society.entity;
 
 import java.util.Set;
 
-/** Matches the society_memberships.role CHECK constraint (V44). */
+/** Matches the society_memberships.role CHECK constraint (V46). */
 public enum SocietyRole {
     SOCIETY_ADMIN,
+    /** Bills, payments, expenses, budget and booking money. */
+    TREASURER,
+    /** Reads the money and the papers of the society and may say yes to a big expense; changes nothing. */
+    COMMITTEE,
     MAINTENANCE,
     WORKER,
     GUARD,
@@ -12,6 +16,11 @@ public enum SocietyRole {
     CO_OWNER,
     TENANT,
     FAMILY;
+
+    /** Who leads the society. */
+    public static final Set<SocietyRole> TEAM = Set.of(SOCIETY_ADMIN, TREASURER, COMMITTEE);
+    /** Who works with its money. */
+    public static final Set<SocietyRole> MONEY = Set.of(SOCIETY_ADMIN, TREASURER);
 
     private static final Set<SocietyRole> RESIDENTS = Set.of(OWNER, CO_OWNER, TENANT, FAMILY);
 

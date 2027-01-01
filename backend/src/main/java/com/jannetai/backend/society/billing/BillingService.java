@@ -74,13 +74,17 @@ public class BillingService {
     // ----- settings -----
 
     public BillingSettings settings() {
-        SocietyPermissions.requireAdmin();
+        SocietyPermissions.requireMoney();
         return toSettings(store.settings(societyJdbc.current(), false));
     }
 
     public BillingSettings saveSettings(BillingSettings wanted) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         String upiId = BillingRules.cleanUpiId(wanted.upiId());
+        if (!society.hasRole(SocietyRole.SOCIETY_ADMIN)
+                && !Objects.equals(upiId, store.settings(societyJdbc.current(), false).upiId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Society Admin can change the UPI ID");
+        }
         PenaltyRule rule = switch (wanted.penaltyKind()) {
             case "FIXED" -> new PenaltyRule("FIXED", wanted.penaltyAmount(), java.math.BigDecimal.ZERO, wanted.graceDays());
             case "PERCENT" -> new PenaltyRule("PERCENT", 0, wanted.penaltyPercent(), wanted.graceDays());
@@ -106,8 +110,8 @@ public class BillingService {
             audit.record("BILL_SETTINGS", "SOCIETY", society.publicId(), describe(after));
         }
         if (!Objects.equals(rows[0].upiId(), upiId)) {
-            // Whoever changes this redirects everybody's money: the other admins must hear about it.
-            alerts.alertRoles(society.societyId(), Set.of(SocietyRole.SOCIETY_ADMIN), society.userId(),
+            // Whoever changes this redirects everybody's money: the team must hear about it.
+            alerts.alertRoles(society.societyId(), SocietyRole.TEAM, society.userId(),
                     society.name() + ": UPI ID changed", "The UPI ID for maintenance payments is now "
                             + (upiId == null ? "empty" : upiId) + ".");
         }
@@ -134,7 +138,7 @@ public class BillingService {
     // ----- a month of bills -----
 
     public MonthResponse month(String period) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         return month(society, societyJdbc.current(), period == null ? YearMonth.from(BillingRules.today()).toString()
                 : BillingRules.month(period).toString());
     }
@@ -155,7 +159,7 @@ public class BillingService {
 
     /** Drafts for every active unit without a bill of this month. */
     public MonthResponse createDrafts(String period) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         String month = BillingRules.billMonth(period, BillingRules.today()).toString();
         int made = societyJdbc.inTransaction(db -> {
             store.settings(db, true);
@@ -171,7 +175,7 @@ public class BillingService {
     }
 
     public MonthResponse deleteDrafts(String period) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         String month = BillingRules.month(period).toString();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         store.deleteDrafts(db, month);
@@ -180,7 +184,7 @@ public class BillingService {
 
     /** Another amount for one unit's draft, once or for the coming months too. */
     public BillResponse changeAmount(String billId, AmountRequest request) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         BillRow changed = societyJdbc.inTransaction(db -> {
             BillRow bill = locked(db, billId);
             require(bill, "DRAFT", "Only a draft can be changed. Cancel this bill and make a new one");
@@ -199,7 +203,7 @@ public class BillingService {
 
     /** Sends every draft of the month to its unit. */
     public MonthResponse send(String period, LocalDate dueOn) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         LocalDate today = BillingRules.today();
         YearMonth month = BillingRules.billMonth(period, today);
         if (dueOn != null && (dueOn.isBefore(today) || dueOn.isAfter(today.plusDays(60)))) {
@@ -231,7 +235,7 @@ public class BillingService {
 
     /** An extra charge (parking, painting, a lost key) for some or all flats, sent at once. */
     public CountResponse extraCharge(ExtraChargeRequest request) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         String title = GateRules.optional(request.title(), 60, "Name");
         if (title == null) {
             throw new IllegalArgumentException("Write what the charge is for");
@@ -264,7 +268,7 @@ public class BillingService {
     // ----- unpaid bills of all months -----
 
     public DuesResponse dues() {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         NamedParameterJdbcTemplate db = societyJdbc.current();
         LocalDate today = BillingRules.today();
         Map<String, List<BillRow>> byFlat = store.open(db, null, false).stream()
@@ -292,7 +296,7 @@ public class BillingService {
 
     /** One message per flat with everything it owes; unit null = every flat with a late bill. At most once a day. */
     public int remindDues(String unitId) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         LocalDate today = BillingRules.today();
         LocalDateTime now = LocalDateTime.now();
         List<List<BillRow>> flats = societyJdbc.inTransaction(db -> {
@@ -326,7 +330,7 @@ public class BillingService {
 
     /** Reminds one unit, or every unit of the month that is late; each unit at most once a day. */
     public int remind(String billId, String period) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         LocalDate today = BillingRules.today();
         LocalDateTime now = LocalDateTime.now();
         List<BillRow> reminded = societyJdbc.inTransaction(db -> {
@@ -366,7 +370,7 @@ public class BillingService {
     }
 
     private BillResponse correct(String billId, String why, String set, String action, String what) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         BillRow changed = societyJdbc.inTransaction(db -> {
             BillRow bill = locked(db, billId);
             require(bill, "DUE", "CHECK".equals(bill.status()) ? "A payment for this bill waits for you. Decide it first"

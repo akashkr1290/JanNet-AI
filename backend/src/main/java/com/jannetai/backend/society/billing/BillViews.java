@@ -36,7 +36,7 @@ public class BillViews {
         boolean refused = newest != null && "REFUSED".equals(newest.status());
         PaymentRow p = refused || !("CHECK".equals(b.status()) || "PAID".equals(b.status())) ? null : newest;
         int penalty = p != null ? p.penalty() : "DUE".equals(b.status()) ? BillingRules.penalty(b, today) : 0;
-        boolean maySeeReference = p != null && (viewer.hasRole(SocietyRole.SOCIETY_ADMIN)
+        boolean maySeeReference = p != null && (viewer.hasAnyRole(SocietyRole.SOCIETY_ADMIN, SocietyRole.TREASURER)
                 || p.enteredByUserId() == viewer.userId());
         int total = ("PAID".equals(b.status()) ? b.amount() : b.rest()) + penalty;
         return new BillResponse(b.publicId(), b.period(), b.unitLabel(), b.amount(), penalty, total,

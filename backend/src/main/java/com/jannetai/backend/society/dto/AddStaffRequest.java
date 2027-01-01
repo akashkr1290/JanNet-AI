@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Pattern;
 
 /**
  * Society Admin gives an existing JanNet account a staff role:
- * SOCIETY_ADMIN, MAINTENANCE, WORKER or GUARD. The person must have
+ * SOCIETY_ADMIN, TREASURER, COMMITTEE, MAINTENANCE, WORKER or GUARD. The person must have
  * registered in the JanNet app with this mobile number first.
  */
 public record AddStaffRequest(

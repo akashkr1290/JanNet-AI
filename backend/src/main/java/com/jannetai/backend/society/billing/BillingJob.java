@@ -53,7 +53,7 @@ public class BillingJob {
                 int made = run(society.getDbName(), today);
                 if (made > 0) {
                     String month = BillingRules.monthName(YearMonth.from(today).toString());
-                    alerts.alertRoles(society.getSocietyId(), Set.of(SocietyRole.SOCIETY_ADMIN), null,
+                    alerts.alertRoles(society.getSocietyId(), SocietyRole.MONEY, null,
                             society.getName() + ": bills to check", society.getName() + ": " + made + " draft bills for "
                                     + month + " are ready. Check and send them.");
                 }

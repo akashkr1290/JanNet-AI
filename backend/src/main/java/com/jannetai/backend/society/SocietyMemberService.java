@@ -224,6 +224,7 @@ public class SocietyMemberService {
     static String label(SocietyRole role) {
         return switch (role) {
             case SOCIETY_ADMIN -> "Society Admin";
+            case COMMITTEE -> "committee member";
             case MAINTENANCE -> "maintenance team";
             case CO_OWNER -> "co-owner";
             case FAMILY -> "family member";
@@ -239,7 +240,7 @@ public class SocietyMemberService {
     public MemberResponse addStaff(AddStaffRequest request) {
         CurrentSociety society = SocietyPermissions.requireAdmin();
         if (request.role() == null || request.role().isResident()) {
-            throw new IllegalArgumentException("Staff role must be Society Admin, Maintenance, Worker or Guard");
+            throw new IllegalArgumentException("Choose Society Admin, Treasurer, Committee, Maintenance, Worker or Guard");
         }
         User person = userRepository.findByMobileNumber(request.mobileNumber())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
@@ -267,6 +268,9 @@ public class SocietyMemberService {
             alerts.alertRoles(society.societyId(), Set.of(SocietyRole.SOCIETY_ADMIN), society.userId(),
                     society.name() + ": new Society Admin",
                     actor(society).getFullName() + " made " + person.getFullName() + " a Society Admin.");
+        } else if (SocietyRole.TEAM.contains(request.role())) {
+            alerts.alertUser(person.getUserId(), society.name() + ": new role", actor(society).getFullName()
+                    + " made you " + label(request.role()) + ". Open the society again to see your tools.");
         }
         return MemberResponse.of(membership);
     }
