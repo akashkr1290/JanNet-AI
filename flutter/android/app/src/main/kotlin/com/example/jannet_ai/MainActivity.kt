@@ -27,6 +27,8 @@ import java.io.FileOutputStream
  *    is why gallery photos "had no location" although the gallery shows one).
  *    Returns { original: path of an untouched copy (EXIF kept, read by
  *    photo_exif.dart), name, mime } or null when cancelled.
+ *  - pickPdf: a PDF for the documents and notices of a society; returns
+ *    { original: path of a copy } or null when cancelled.
  *  - shrink: resizes a JPEG to at most maxSide px (EXIF orientation applied)
  *    and lowers JPEG quality until it is at most maxBytes; returns the new
  *    path. Native code is fast; doing this in Dart on a 12 MP photo is slow.
@@ -35,6 +37,7 @@ class MainActivity : FlutterActivity() {
     private val channelName = "jannet/photo"
     private val pickRequest = 4711
     private val permissionRequest = 4712
+    private val pdfRequest = 4713
     private var pendingPick: MethodChannel.Result? = null
     private var updater: AppUpdater? = null
     private var guardTools: GuardTools? = null
@@ -49,6 +52,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "pickOriginal" -> startPick(result)
+                "pickPdf" -> startPdf(result)
                 "shrink" -> {
                     val path = call.argument<String>("path")
                     val maxSide = call.argument<Int>("maxSide") ?: 2048
@@ -87,6 +91,42 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun startPdf(result: MethodChannel.Result) {
+        if (pendingPick != null) {
+            result.error("BUSY", "A file is already being picked", null)
+            return
+        }
+        pendingPick = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf")
+        try {
+            startActivityForResult(intent, pdfRequest)
+        } catch (e: Exception) {
+            pendingPick = null
+            result.error("NO_FILES", "No app to choose files", null)
+        }
+    }
+
+    /** At most 10 MB plus one byte, so the app can say that the file is too large. */
+    private fun copyPdf(uri: Uri): Map<String, String> {
+        val dir = File(cacheDir, "jannet_files").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val file = File(dir, "document_${System.currentTimeMillis()}.pdf")
+        val input = contentResolver.openInputStream(uri) ?: throw IllegalStateException("no stream")
+        input.use { inp ->
+            FileOutputStream(file).use { out ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0
+                while (total <= 10 * 1024 * 1024) {
+                    val n = inp.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    total += n
+                }
+            }
+        }
+        return mapOf("original" to file.absolutePath)
+    }
+
     private fun launchPicker() {
         val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
         intent.type = "image/*"
@@ -107,7 +147,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("startActivityForResult is enough for one picker")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != pickRequest) return
+        if (requestCode != pickRequest && requestCode != pdfRequest) return
         val result = pendingPick ?: return
         pendingPick = null
         val uri = data?.data
@@ -116,9 +156,9 @@ class MainActivity : FlutterActivity() {
             return
         }
         Thread {
-            val out = try { copyOriginal(uri) } catch (e: Exception) { null }
+            val out = try { if (requestCode == pdfRequest) copyPdf(uri) else copyOriginal(uri) } catch (e: Exception) { null }
             runOnUiThread {
-                if (out == null) result.error("READ", "Could not read the photo", null) else result.success(out)
+                if (out == null) result.error("READ", "Could not read the file", null) else result.success(out)
             }
         }.start()
     }
