@@ -4,6 +4,8 @@ import com.jannetai.backend.society.billing.dto.BillingDtos.BillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.ExpenseResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.IncomeResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.LedgerResponse;
+import com.jannetai.backend.society.office.dto.OfficeDtos.MonthReport;
+import com.jannetai.backend.society.office.dto.OfficeDtos.Named;
 import com.lowagie.text.Document;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
@@ -76,6 +78,34 @@ public class BillingPdf {
             doc.add(new Paragraph("Bills of this month: " + l.billsPaid() + " of " + l.billsSent() + " paid.", BODY));
             doc.add(new Paragraph("Entered by the Society Admin in MyNivjan. It does not show which unit has not "
                     + "paid.", MUTED));
+        });
+    }
+
+    /** The month in numbers for the admin team; no names of flats or people. */
+    public byte[] month(String societyName, MonthReport r) {
+        return build(PageSize.A4, doc -> {
+            doc.add(new Paragraph(printable(societyName, "Our society") + " - Month report", TITLE));
+            doc.add(new Paragraph(BillingRules.monthName(r.period()), BODY));
+            doc.add(new Paragraph(" ", BODY));
+            PdfPTable money = table();
+            row(money, "Money in", BillingRules.rupees(r.moneyIn()), BODY);
+            row(money, "Money out", BillingRules.rupees(r.moneyOut()), BODY);
+            row(money, "Left this month", BillingRules.rupees(r.left()), BOLD);
+            row(money, "Left the month before", BillingRules.rupees(r.leftBefore()), BODY);
+            row(money, "Bills of this month paid", r.billsPaid() + " of " + r.billsSent(), BODY);
+            row(money, "Repairs fixed", String.valueOf(r.repairsFixed()), BODY);
+            row(money, "Repairs still open", String.valueOf(r.repairsOpen()), BODY);
+            if (r.averageHours() != null) {
+                row(money, "From report to fixed, on average", r.averageHours() + " hours", BODY);
+            }
+            for (Named kind : r.repairKinds()) {
+                row(money, "Repairs: " + printable(kind.name(), "(name in the app)"), String.valueOf(kind.count()), BODY);
+            }
+            row(money, "Visitors", String.valueOf(r.visitors()), BODY);
+            row(money, "Deliveries", String.valueOf(r.deliveries()), BODY);
+            row(money, "Guard rounds with all points", r.roundsComplete() + " of " + r.rounds(), BODY);
+            doc.add(money);
+            doc.add(new Paragraph("Made by MyNivjan from what the society entered.", MUTED));
         });
     }
 
