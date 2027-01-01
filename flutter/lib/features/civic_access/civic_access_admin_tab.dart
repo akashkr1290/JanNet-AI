@@ -95,7 +95,7 @@ class _CivicAccessAdminTabState extends State<CivicAccessAdminTab> {
               maxLength: 64,
               decoration: InputDecoration(
                 labelText: trs(_passcodeSet ? 'New passcode (empty keeps the old one)' : 'Passcode'),
-                helperText: trs('At least 6 characters. It opens Civic for 12 hours. A new passcode closes it for everyone.'),
+                helperText: trs('At least 6 characters. It opens Civic until the person goes to Society, at most 12 hours. A new passcode closes it for everyone.'),
                 helperMaxLines: 3,
               ),
             ),

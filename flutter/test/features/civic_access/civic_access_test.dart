@@ -15,6 +15,31 @@ void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
     CivicAccess.instance.fetch = () async => throw ApiException.network();
+    CivicAccess.instance.close = () async => throw ApiException.network();
+  });
+
+  test('going to the Society side locks Civic until the passcode is entered again', () async {
+    final civic = CivicAccess.instance;
+    civic.open = (_) async => {'open': true, 'everyone': false};
+    civic.fetch = () async => {'open': true, 'everyone': false};
+    await civic.unlock('right one');
+    expect(await civic.isOpen(), isTrue);
+
+    // The server could not be told and still says open: closed all the same.
+    await civic.leave();
+    expect(await civic.isOpen(), isFalse);
+    civic.fetch = () async => throw ApiException.network();
+    expect(await civic.isOpen(), isFalse);
+
+    civic.fetch = () async => {'open': true, 'everyone': false};
+    await civic.unlock('right one');
+    expect(await civic.isOpen(), isTrue);
+
+    // Open for everyone: nothing to lock.
+    civic.fetch = () async => {'open': true, 'everyone': true};
+    await civic.isOpen();
+    await civic.leave();
+    expect(await civic.isOpen(), isTrue);
   });
 
   test('Civic is closed until the server says it is open', () async {

@@ -53,6 +53,7 @@ class _ModePickerScreenState extends State<ModePickerScreen> {
     });
     try {
       await SocietyApi.instance.enter(society.societyId);
+      await CivicAccess.instance.leave();
       if (!mounted) return;
       openAsOnlyPage(Navigator.of(context), const SocietyHomeScreen());
     } on ApiException catch (e) {

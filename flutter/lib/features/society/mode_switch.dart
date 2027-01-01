@@ -42,7 +42,7 @@ class _HomeModeSwitchState extends State<HomeModeSwitch> {
         await openCivic(navigator);
         return;
       }
-      await openSociety(navigator);
+      await openSociety(navigator, fromCivic: true);
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
@@ -73,9 +73,20 @@ class _HomeModeSwitchState extends State<HomeModeSwitch> {
 
 /// Opens my society, or the list to choose or join one. Throws [ApiException]
 /// when the server cannot be reached.
-Future<void> openSociety(NavigatorState navigator) async {
+/// [fromCivic]: Civic locks again, unless it is open for everyone.
+Future<void> openSociety(NavigatorState navigator, {bool fromCivic = false}) async {
   final entered = await enterMySociety();
   if (!navigator.mounted) return;
+  if (fromCivic) {
+    final back = await CivicAccess.instance.forEveryone();
+    await CivicAccess.instance.leave();
+    if (!navigator.mounted) return;
+    if (!entered && !back) {
+      // No way back to Civic without the passcode.
+      openAsOnlyPage(navigator, const ModePickerScreen());
+      return;
+    }
+  }
   if (entered) {
     openAsOnlyPage(navigator, const SocietyHomeScreen());
   } else {

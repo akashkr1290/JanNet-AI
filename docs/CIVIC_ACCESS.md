@@ -18,8 +18,9 @@ does not mention it on purpose.
 **Set it:** sign in as an administrator, Setup, tab "Civic side". Set a passcode (at least 6 characters)
 or switch "Civic is open for everyone" on. Without a passcode nobody can open the closed Civic side.
 
-- The passcode opens Civic for one account for 12 hours. The lock at the top of the Civic side closes it
-  earlier, on every device. The app starts on the Society side also while it is open this way.
+- The passcode opens Civic for one account. Going to the Society side, or starting the app again, locks it:
+  the next visit needs the passcode again. Without doing that it stays open for at most 12 hours. The lock
+  at the top of the Civic side closes it too, on every device. The app starts on the Society side also while it is open this way.
 - A new passcode closes it again for everyone who used the old one.
 - The app asks the server at every start. Only without internet the last answer counts, for 12 hours.
 - 5 wrong tries: that account waits 15 minutes.

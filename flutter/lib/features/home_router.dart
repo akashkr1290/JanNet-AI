@@ -75,6 +75,7 @@ Future<Widget> _citizenHome() async {
   final session = SocietySession.instance;
   // Opened with the passcode only: the app still starts on the other side.
   final open = await CivicAccess.instance.isOpen() && await CivicAccess.instance.forEveryone();
+  if (!open) await CivicAccess.instance.leave();
   try {
     final mode = await session.lastMode;
     if (open && mode == SocietySession.modePublic) return const ComplaintHomeScreen();
