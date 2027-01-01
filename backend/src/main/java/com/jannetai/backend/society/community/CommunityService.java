@@ -9,11 +9,13 @@ import com.jannetai.backend.society.SocietyJdbc;
 import com.jannetai.backend.society.audit.SocietyAudit;
 import com.jannetai.backend.society.audit.SocietyRateLimiter;
 import com.jannetai.backend.society.community.CommunityStore.CommentRow;
+import com.jannetai.backend.society.community.CommunityStore.NoticeRow;
 import com.jannetai.backend.society.community.CommunityStore.OptionRow;
 import com.jannetai.backend.society.community.CommunityStore.PostRow;
 import com.jannetai.backend.society.community.dto.CommunityDtos.BoardSettings;
 import com.jannetai.backend.society.community.dto.CommunityDtos.CommentResponse;
 import com.jannetai.backend.society.community.dto.CommunityDtos.CreatePostRequest;
+import com.jannetai.backend.society.community.dto.CommunityDtos.NoticeResponse;
 import com.jannetai.backend.society.community.dto.CommunityDtos.OptionResponse;
 import com.jannetai.backend.society.community.dto.CommunityDtos.PostDetailResponse;
 import com.jannetai.backend.society.community.dto.CommunityDtos.PostResponse;
@@ -98,7 +100,7 @@ public class CommunityService {
         String cleanKind = kind == null || kind.isBlank() ? null : cleanKind(kind);
         int p = page == null || page < 0 ? 0 : Math.min(page, 1000);
         NamedParameterJdbcTemplate db = societyJdbc.current();
-        List<PostRow> rows = store.feed(db, cleanKind, society.userId(), false, p * PAGE, PAGE);
+        List<PostRow> rows = store.feed(db, cleanKind, society.userId(), isAdmin(society), p * PAGE, PAGE);
         return toResponses(society, db, rows);
     }
 
@@ -107,6 +109,7 @@ public class CommunityService {
         NamedParameterJdbcTemplate db = societyJdbc.current();
         PostRow post = visiblePost(society, db, postId);
         boolean admin = isAdmin(society);
+        store.seen(db, List.of(postId), society.userId(), LocalDateTime.now());
         List<CommentResponse> comments = store.comments(db, post.id()).stream()
                 .filter(c -> "VISIBLE".equals(c.status()) || admin || c.authorUserId() == society.userId())
                 .map(c -> toComment(society, c))
@@ -305,7 +308,7 @@ public class CommunityService {
         if (!mine && !isAdmin(society)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the author or the Society Admin can delete this");
         }
-        store.updatePost(db, post.id(), Set.of("VISIBLE", "HELD"), "status = 'DELETED', pinned = 0",
+        store.updatePost(db, post.id(), Set.of("VISIBLE", "HELD", "PLANNED"), "status = 'DELETED', pinned = 0",
                 new MapSqlParameterSource());
         if (!mine) {
             audit.record("POST_DELETED", "POST", post.publicId(), "Deleted " + kindWord(post) + " by "
@@ -398,9 +401,10 @@ public class CommunityService {
     }
 
     /** A post the person may see: VISIBLE, or HELD when it is theirs or they are the Society Admin. 404 otherwise. */
-    private PostRow visiblePost(CurrentSociety society, NamedParameterJdbcTemplate db, String postId) {
+    PostRow visiblePost(CurrentSociety society, NamedParameterJdbcTemplate db, String postId) {
         PostRow post = store.post(db, postId).orElseThrow(CommunityService::postNotFound);
-        boolean ok = "VISIBLE".equals(post.status())
+        boolean ok = "VISIBLE".equals(post.status()) && (isAdmin(society) || !store.hiddenFrom(db, post.id(), society.userId()))
+                || "PLANNED".equals(post.status()) && isAdmin(society)
                 || ("HELD".equals(post.status()) && (post.authorUserId() == society.userId() || isAdmin(society)));
         if (!ok) {
             throw postNotFound();
@@ -408,13 +412,15 @@ public class CommunityService {
         return post;
     }
 
-    private List<PostResponse> toResponses(CurrentSociety society, NamedParameterJdbcTemplate db, List<PostRow> rows) {
+    List<PostResponse> toResponses(CurrentSociety society, NamedParameterJdbcTemplate db, List<PostRow> rows) {
         List<Long> polls = rows.stream().filter(r -> "POLL".equals(r.kind())).map(PostRow::id).toList();
         Map<Long, List<OptionRow>> options = store.options(db, polls);
         Map<Long, Integer> votes = store.voteCounts(db, polls);
         Map<Long, Long> mine = store.myVotes(db, polls, society.userId());
         List<Long> events = rows.stream().filter(r -> r.eventAt() != null).map(PostRow::id).toList();
         Map<Long, Integer> guests = store.guestCounts(db, events);
+        Map<Long, NoticeRow> notices = store.notices(db,
+                rows.stream().filter(r -> "NOTICE".equals(r.kind())).map(PostRow::id).toList());
         Set<Long> myEvents = store.myEvents(db, events, society.userId());
         boolean admin = isAdmin(society);
         LocalDateTime now = LocalDateTime.now();
@@ -434,9 +440,15 @@ public class CommunityService {
                     optionResponses, total, mine.get(r.id()), r.eventAt(), r.eventPlace(),
                     guests.getOrDefault(r.id(), 0), myEvents.contains(r.id()),
                     r.eventAt() != null && now.isBefore(r.eventAt()) && "VISIBLE".equals(r.status()), r.commentCount(), own, own || admin,
-                    admin && "VISIBLE".equals(r.status()), admin));
+                    admin && "VISIBLE".equals(r.status()), admin, notice(notices.get(r.id()), admin)));
         }
         return out;
+    }
+
+    /** Who got it and how many opened it is only for the Society Admin. */
+    private static NoticeResponse notice(NoticeRow n, boolean admin) {
+        return n == null ? null : new NoticeResponse(n.urgent(), n.fileName(), admin ? n.audience() : null,
+                admin ? n.label() : null, admin ? n.sendAt() : null, admin ? n.people() : 0, admin ? n.seen() : 0);
     }
 
     private CommentResponse toComment(CurrentSociety society, CommentRow c) {

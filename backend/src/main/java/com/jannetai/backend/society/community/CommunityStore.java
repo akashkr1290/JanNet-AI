@@ -54,6 +54,90 @@ public class CommunityStore {
     private static final String COMMENT_SELECT = "SELECT comment_id, public_id, post_id, author_user_id, author_name, "
             + "author_unit_label, body, status, created_at FROM community_comments ";
 
+    /** A notice for some people is shown to them and to its author. */
+    private static final String FOR_ME = "(audience = 'ALL' OR author_user_id = :viewer OR EXISTS (SELECT 1 FROM "
+            + "community_notice_people n WHERE n.post_id = community_posts.post_id AND n.user_id = :viewer)) ";
+
+    /** people and seen are counted; 0 people: a notice from before the count existed. */
+    public record NoticeRow(long postId, String audience, String label, boolean urgent, LocalDateTime sendAt,
+                            LocalDateTime remindedAt, String fileKey, String fileName, int people, int seen) {
+    }
+
+    /** Is this notice for other people only? */
+    public boolean hiddenFrom(NamedParameterJdbcTemplate db, long postId, long userId) {
+        return db.queryForObject("SELECT COUNT(*) FROM community_posts WHERE post_id = :p AND " + FOR_ME,
+                new MapSqlParameterSource("p", postId).addValue("viewer", userId), Integer.class) == 0;
+    }
+
+    public Map<Long, NoticeRow> notices(NamedParameterJdbcTemplate db, Collection<Long> postIds) {
+        Map<Long, NoticeRow> out = new HashMap<>();
+        if (postIds.isEmpty()) {
+            return out;
+        }
+        db.query("SELECT p.post_id, p.audience, p.audience_label, p.urgent, p.send_at, p.reminded_at, p.file_key, "
+                        + "p.file_name, (SELECT COUNT(*) FROM community_notice_people n WHERE n.post_id = p.post_id) AS people, "
+                        + "(SELECT COUNT(*) FROM community_notice_people n WHERE n.post_id = p.post_id "
+                        + "AND n.seen_at IS NOT NULL) AS seen FROM community_posts p WHERE p.post_id IN (:ids)",
+                new MapSqlParameterSource("ids", postIds), rs -> {
+                    out.put(rs.getLong("post_id"), new NoticeRow(rs.getLong("post_id"), rs.getString("audience"),
+                            rs.getString("audience_label"), rs.getBoolean("urgent"), ts(rs, "send_at"),
+                            ts(rs, "reminded_at"), rs.getString("file_key"), rs.getString("file_name"),
+                            rs.getInt("people"), rs.getInt("seen")));
+                });
+        return out;
+    }
+
+    public void noticeFor(NamedParameterJdbcTemplate db, long postId, String audience, String units, String label,
+                          boolean urgent, LocalDateTime sendAt, String fileKey, String fileName) {
+        db.update("UPDATE community_posts SET audience = :a, audience_units = :u, audience_label = :l, urgent = :urgent, "
+                        + "send_at = :at, file_key = :key, file_name = :name WHERE post_id = :p",
+                new MapSqlParameterSource("p", postId).addValue("a", audience).addValue("u", units).addValue("l", label)
+                        .addValue("urgent", urgent).addValue("at", sendAt).addValue("key", fileKey).addValue("name", fileName));
+    }
+
+    public void noticePeople(NamedParameterJdbcTemplate db, long postId, Collection<Long> userIds) {
+        db.batchUpdate("INSERT IGNORE INTO community_notice_people (post_id, user_id) VALUES (:p, :u)",
+                userIds.stream().map(u -> new MapSqlParameterSource("p", postId).addValue("u", u))
+                        .toArray(MapSqlParameterSource[]::new));
+    }
+
+    /** The person opened these notices (only ones that were sent to them are counted). */
+    public void seen(NamedParameterJdbcTemplate db, Collection<String> postIds, long userId, LocalDateTime now) {
+        if (!postIds.isEmpty()) {
+            db.update("UPDATE community_notice_people n JOIN community_posts p ON p.post_id = n.post_id SET n.seen_at = :now "
+                            + "WHERE p.public_id IN (:ids) AND p.status = 'VISIBLE' AND n.user_id = :u AND n.seen_at IS NULL",
+                    new MapSqlParameterSource("ids", postIds).addValue("u", userId).addValue("now", now));
+        }
+    }
+
+    public List<Long> notSeen(NamedParameterJdbcTemplate db, long postId) {
+        return db.queryForList("SELECT user_id FROM community_notice_people WHERE post_id = :p AND seen_at IS NULL",
+                new MapSqlParameterSource("p", postId), Long.class);
+    }
+
+    /** True once in 24 hours. */
+    public boolean remindedNow(NamedParameterJdbcTemplate db, long postId, LocalDateTime now) {
+        return db.update("UPDATE community_posts SET reminded_at = :now WHERE post_id = :p AND status = 'VISIBLE' "
+                        + "AND (reminded_at IS NULL OR reminded_at < :day)",
+                new MapSqlParameterSource("p", postId).addValue("now", now).addValue("day", now.minusHours(24))) == 1;
+    }
+
+    /** Planned notices whose time has come: public id and the chosen units. */
+    public Map<String, String> due(NamedParameterJdbcTemplate db, LocalDateTime now) {
+        Map<String, String> out = new LinkedHashMap<>();
+        db.query("SELECT public_id, audience_units FROM community_posts WHERE status = 'PLANNED' AND send_at <= :now "
+                + "ORDER BY send_at LIMIT 50", new MapSqlParameterSource("now", now), rs -> {
+            out.put(rs.getString("public_id"), rs.getString("audience_units"));
+        });
+        return out;
+    }
+
+    /** False when it was sent or deleted meanwhile. */
+    public boolean publish(NamedParameterJdbcTemplate db, long postId, LocalDateTime now) {
+        return db.update("UPDATE community_posts SET status = 'VISIBLE', created_at = :now WHERE post_id = :p "
+                + "AND status = 'PLANNED'", new MapSqlParameterSource("p", postId).addValue("now", now)) == 1;
+    }
+
     public long insertPost(NamedParameterJdbcTemplate db, PostRow p) {
         KeyHolder key = new GeneratedKeyHolder();
         db.update("INSERT INTO community_posts (public_id, kind, title, body, author_user_id, author_name, "
@@ -81,13 +165,13 @@ public class CommunityStore {
     }
 
     /**
-     * The feed: VISIBLE posts, plus HELD posts by this author (or every HELD post when held=true for the Society
-     * Admin), pinned first then newest. kind may be null for all kinds.
+     * The feed: VISIBLE posts the person may read, plus their own HELD posts, pinned first then newest. everything:
+     * for the Society Admin also notices for other people and planned ones. kind may be null for all kinds.
      */
-    public List<PostRow> feed(NamedParameterJdbcTemplate db, String kind, long viewerUserId, boolean allHeld,
+    public List<PostRow> feed(NamedParameterJdbcTemplate db, String kind, long viewerUserId, boolean everything,
                               int offset, int limit) {
         StringBuilder where = new StringBuilder("WHERE (status = 'VISIBLE' OR (status = 'HELD' AND ");
-        where.append(allHeld ? "1 = 1" : "author_user_id = :viewer").append(")) ");
+        where.append(everything ? "author_user_id = :viewer) OR status = 'PLANNED') " : "author_user_id = :viewer)) AND " + FOR_ME);
         MapSqlParameterSource args = new MapSqlParameterSource("viewer", viewerUserId);
         if (kind != null) {
             where.append("AND kind = :kind ");

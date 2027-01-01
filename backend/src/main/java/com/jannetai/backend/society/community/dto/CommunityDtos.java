@@ -46,13 +46,28 @@ public final class CommunityDtos {
     public record OptionResponse(long optionId, String label, int votes, int percent) {
     }
 
+    /** Only for a NOTICE. audience, label, sendAt, people and seen: for the Society Admin. fileName: a PDF or photo is added. */
+    public record NoticeResponse(boolean urgent, String fileName, String audience, String audienceLabel,
+                                 LocalDateTime sendAt, int people, int seen) {
+    }
+
+    public record SeenRequest(List<String> postIds) {
+    }
+
+    public record CountResponse(int count) {
+    }
+
+    public record FileLink(String url) {
+    }
+
     public record PostResponse(String postId, String kind, String title, String body, String authorName,
                                String authorUnitLabel, String status, String moderationNote, boolean pinned,
                                LocalDateTime createdAt, LocalDateTime pollClosesAt, boolean pollOpen,
                                List<OptionResponse> options, int totalVotes, Long myOptionId,
                                LocalDateTime eventAt, String eventPlace, int coming, boolean iCome, boolean eventOpen,
                                int commentCount,
-                               boolean mine, boolean canDelete, boolean canPin, boolean canModerate) {
+                               boolean mine, boolean canDelete, boolean canPin, boolean canModerate,
+                               NoticeResponse notice) {
     }
 
     public record CommentResponse(String commentId, String authorName, String authorUnitLabel, String body,
