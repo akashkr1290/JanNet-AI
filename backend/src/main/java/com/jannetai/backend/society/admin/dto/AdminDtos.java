@@ -21,7 +21,8 @@ public final class AdminDtos {
     public record TodayResponse(int flats, int openSos, int joinRequests, int joinRequestsWithProof, int paymentsToCheck,
                                 int lateRepairs, int repairsWithoutCategory, int bookingsToApprove, int movesToDecide,
                                 int gateReports, int postsToReview, int adminRemovals, BillsNow bills, int visitorsInside,
-                                int dailyHelpInside, int guardsOnDuty, int workersOnDuty) {
+                                int dailyHelpInside, int guardsOnDuty, int workersOnDuty,
+                                int expensesToApprove, int machinesLate) {
     }
 
     /** A person of a flat. phone and membershipId are filled on the page of one flat only. */

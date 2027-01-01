@@ -71,6 +71,9 @@ public class AdminDeskService {
                         + "(SELECT COUNT(*) FROM community_posts WHERE status = 'HELD') "
                         + "+ (SELECT COUNT(*) FROM community_comments WHERE status = 'HELD') AS posts, "
                         + "(SELECT COUNT(*) FROM admin_removals WHERE asked_at > :week AND asked_by_user_id <> :me) AS removals, "
+                        + "(SELECT COUNT(*) FROM expense_requests WHERE status = 'WAITING' AND asked_by_user_id <> :me) AS expenses, "
+                        + "(SELECT COUNT(*) FROM machines WHERE is_active = 1 AND (stopped_at IS NOT NULL OR next_on < :today "
+                        + "OR contract_ends_on < :today)) AS machines, "
                         + "(SELECT COUNT(DISTINCT COALESCE(visit_id, public_id)) FROM gate_entries WHERE status = 'INSIDE' "
                         + "AND kind <> 'RESIDENT') AS visitors, "
                         + "(SELECT COUNT(*) FROM daily_helper_visits WHERE out_at IS NULL) AS helpers, "
@@ -84,7 +87,7 @@ public class AdminDeskService {
                 (int) requests.stream().filter(m -> m.getProofKey() != null).count(), count(n, "payments"),
                 count(n, "late_repairs"), count(n, "no_category"), count(n, "bookings"), count(n, "moves"),
                 count(n, "reports"), count(n, "posts"), count(n, "removals"), bills(db), count(n, "visitors"),
-                count(n, "helpers"), count(n, "guards"), count(n, "workers"));
+                count(n, "helpers"), count(n, "guards"), count(n, "workers"), count(n, "expenses"), count(n, "machines"));
     }
 
     /** Money counts as received when the payment is confirmed; late penalties are part of it. */
