@@ -88,6 +88,9 @@ public class ImageContentController {
         if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
             return MediaType.IMAGE_JPEG_VALUE;
         }
+        if (lower.endsWith(".pdf")) { // documents and notices of a society
+            return MediaType.APPLICATION_PDF_VALUE;
+        }
         if (lower.endsWith(".png")) {
             return MediaType.IMAGE_PNG_VALUE;
         }

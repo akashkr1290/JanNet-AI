@@ -142,6 +142,7 @@ public class S3StorageService implements StorageService {
             case "image/jpeg" -> ".jpg";
             case "image/png" -> ".png";
             case "image/webp" -> ".webp";
+            case "application/pdf" -> ".pdf";
             default -> "";
         };
     }
