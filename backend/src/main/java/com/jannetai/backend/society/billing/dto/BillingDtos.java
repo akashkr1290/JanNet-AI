@@ -106,8 +106,26 @@ public final class BillingDtos {
     public record DuesResponse(long total, long notLate, long upTo30, long upTo90, long over90, List<FlatDues> flats) {
     }
 
+    /** waiting: above the limit, it enters the ledger when a second person says yes. */
     public record ExpenseResponse(String expenseId, String title, int amount, LocalDate spentOn, boolean billAdded,
-                                  String category, boolean byApp) {
+                                  String category, boolean byApp, boolean waiting) {
+    }
+
+    /** status: WAITING, YES, NO or BACK (taken back). mine: I asked, so somebody else has to decide. */
+    public record ApprovalResponse(String requestId, String title, String category, int amount, LocalDate spentOn,
+                                   boolean billAdded, String status, String askedBy, LocalDateTime askedAt,
+                                   String decidedBy, String reason, boolean mine, boolean canDecide) {
+    }
+
+    /** limit: rupees; an expense above it needs a second person. 0 = off. canChange: the Society Admin. */
+    public record ApprovalsResponse(int limit, boolean canChange, List<ApprovalResponse> requests) {
+    }
+
+    public record LimitRequest(Integer limit) {
+    }
+
+    /** yes=false needs a reason; from the person who asked it takes the expense back. */
+    public record ApprovalDecision(boolean yes, String reason) {
     }
 
     public record IncomeRequest(String title, Integer amount, LocalDate receivedOn) {

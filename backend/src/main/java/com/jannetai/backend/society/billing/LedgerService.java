@@ -51,9 +51,10 @@ public class LedgerService {
     private final SocietyAudit audit;
     private final BillingPdf pdf;
     private final BillingFiles files;
+    private final ExpenseApprovals approvals;
 
     public LedgerService(SocietyJdbc societyJdbc, BillingStore store, MoneyStore money, ProofMedia media, SocietyAudit audit,
-                         BillingPdf pdf, BillingFiles files) {
+                         BillingPdf pdf, BillingFiles files, ExpenseApprovals approvals) {
         this.societyJdbc = societyJdbc;
         this.store = store;
         this.money = money;
@@ -61,11 +62,12 @@ public class LedgerService {
         this.audit = audit;
         this.pdf = pdf;
         this.files = files;
+        this.approvals = approvals;
     }
 
     public ExpenseResponse addExpense(String title, Integer amount, LocalDate spentOn, String category,
                                       MultipartFile photo) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         String kind = category == null ? "OTHER" : category;
         if (!MoneyStore.CATEGORIES.contains(kind)) {
             throw new IllegalArgumentException("Unknown kind of expense");
@@ -77,6 +79,11 @@ public class LedgerService {
         String key = photo == null || photo.isEmpty() ? null
                 : media.storeIn(photo, "society/" + society.publicId() + "/expenses/" + id);
         ExpenseRow row = new ExpenseRow(id, name, amount, day, key, kind, "MANUAL");
+        int limit = approvals.limit();
+        if (limit > 0 && amount > limit) {
+            approvals.ask(row);
+            return new ExpenseResponse(id, name, amount, day, key != null, kind, false, true);
+        }
         store.insertExpense(societyJdbc.current(), row, society.userId());
         audit.record("EXPENSE_ADDED", "EXPENSE", id, describe(row));
         return toResponse(row);
@@ -84,7 +91,7 @@ public class LedgerService {
 
     /** A wrong expense leaves the ledger; it stays in the database and the audit log with the reason. */
     public void removeExpense(String expenseId, String reason) {
-        SocietyPermissions.requireAdmin();
+        SocietyPermissions.requireMoney();
         String why = BillingRules.reason(reason);
         NamedParameterJdbcTemplate db = societyJdbc.current();
         ExpenseRow row = expense(db, expenseId);
@@ -103,7 +110,7 @@ public class LedgerService {
     // ----- other income -----
 
     public IncomeResponse addIncome(IncomeRequest request) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         check(request.amount());
         IncomeRow row = new IncomeRow(UUID.randomUUID().toString(), name(request.title()), request.amount(),
                 lastYear(request.receivedOn()), "MANUAL");
@@ -113,7 +120,7 @@ public class LedgerService {
     }
 
     public void removeIncome(String incomeId, String reason) {
-        SocietyPermissions.requireAdmin();
+        SocietyPermissions.requireMoney();
         String why = BillingRules.reason(reason);
         NamedParameterJdbcTemplate db = societyJdbc.current();
         IncomeRow row = money.income(db, incomeId)
@@ -130,7 +137,7 @@ public class LedgerService {
 
     /** year: 2026 = April 2026 to March 2027; missing = the running one. */
     public BudgetResponse budget(Integer year) {
-        SocietyPermissions.requireAdmin();
+        SocietyPermissions.requireTeam();
         LocalDate today = BillingRules.today();
         int start = year == null ? today.getYear() - (today.getMonthValue() < 4 ? 1 : 0) : year;
         checkYear(start);
@@ -144,7 +151,7 @@ public class LedgerService {
     }
 
     public BudgetResponse saveBudget(BudgetRequest request) {
-        CurrentSociety society = SocietyPermissions.requireAdmin();
+        CurrentSociety society = SocietyPermissions.requireMoney();
         if (request.year() == null || request.lines() == null) {
             throw new IllegalArgumentException("Year and amounts are missing");
         }
@@ -174,7 +181,7 @@ public class LedgerService {
     }
 
     public LinkResponse expensePhoto(String expenseId) {
-        SocietyPermissions.requireAdmin();
+        SocietyPermissions.requireTeam();
         ExpenseRow row = expense(societyJdbc.current(), expenseId);
         if (row.photoKey() == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This expense has no photo");
@@ -211,10 +218,10 @@ public class LedgerService {
                 pdf.ledger(SocietyContext.require().name(), ledger));
     }
 
-    /** Residents and the Society Admin; guards and workers do not need the society's accounts. */
+    /** Residents and the admin team; guards and workers do not need the society's accounts. */
     private static void requireReader() {
         if (!SocietyContext.require().hasAnyRole(SocietyRole.OWNER, SocietyRole.CO_OWNER, SocietyRole.TENANT, SocietyRole.FAMILY,
-                SocietyRole.SOCIETY_ADMIN)) {
+                SocietyRole.SOCIETY_ADMIN, SocietyRole.TREASURER, SocietyRole.COMMITTEE)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only residents can see the ledger");
         }
     }
@@ -226,7 +233,7 @@ public class LedgerService {
 
     private static ExpenseResponse toResponse(ExpenseRow e) {
         return new ExpenseResponse(e.publicId(), e.title(), e.amount(), e.spentOn(), e.photoKey() != null, e.category(),
-                !"MANUAL".equals(e.source()));
+                !"MANUAL".equals(e.source()), false);
     }
 
     private static IncomeResponse toResponse(IncomeRow i) {

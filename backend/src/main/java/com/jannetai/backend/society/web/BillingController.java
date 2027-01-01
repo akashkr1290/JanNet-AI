@@ -3,8 +3,12 @@ package com.jannetai.backend.society.web;
 import com.jannetai.backend.society.billing.BillPaymentService;
 import com.jannetai.backend.society.billing.BillingFiles;
 import com.jannetai.backend.society.billing.BillingService;
+import com.jannetai.backend.society.billing.ExpenseApprovals;
 import com.jannetai.backend.society.billing.LedgerService;
 import com.jannetai.backend.society.billing.dto.BillingDtos.AmountRequest;
+import com.jannetai.backend.society.billing.dto.BillingDtos.ApprovalDecision;
+import com.jannetai.backend.society.billing.dto.BillingDtos.ApprovalsResponse;
+import com.jannetai.backend.society.billing.dto.BillingDtos.LimitRequest;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillResponse;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BillingSettings;
 import com.jannetai.backend.society.billing.dto.BillingDtos.BudgetRequest;
@@ -47,6 +51,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -59,14 +64,16 @@ public class BillingController {
 
     private final BillingService billingService;
     private final BillPaymentService paymentService;
+    private final ExpenseApprovals approvals;
     private final LedgerService ledgerService;
     private final BillingFiles files;
 
     public BillingController(BillingService billingService, BillPaymentService paymentService,
-                             LedgerService ledgerService, BillingFiles files) {
+                             LedgerService ledgerService, ExpenseApprovals approvals, BillingFiles files) {
         this.billingService = billingService;
         this.paymentService = paymentService;
         this.ledgerService = ledgerService;
+        this.approvals = approvals;
         this.files = files;
     }
 
@@ -243,6 +250,29 @@ public class BillingController {
         return ledgerService.addExpense(title, amount, spentOn, category, photo);
     }
 
+    @Operation(summary = "Admin team: big expenses that need or had a second yes, and the limit")
+    @GetMapping(BASE + "/approvals")
+    public ApprovalsResponse approvals() {
+        return approvals.list();
+    }
+
+    @Operation(summary = "Society Admin: expenses above this need a second person (0 = off)")
+    @PutMapping(BASE + "/approvals/limit")
+    public ApprovalsResponse approvalLimit(@RequestBody LimitRequest request) {
+        return approvals.setLimit(request.limit());
+    }
+
+    @Operation(summary = "Say yes or no; the person who asked can only take it back")
+    @PostMapping(BASE + "/approvals/{requestId}")
+    public ApprovalsResponse decide(@PathVariable String requestId, @RequestBody ApprovalDecision decision) {
+        return approvals.decide(requestId, decision);
+    }
+
+    @PostMapping(BASE + "/approvals/{requestId}/photo")
+    public LinkResponse approvalPhoto(@PathVariable String requestId) {
+        return approvals.photo(requestId);
+    }
+
     @PostMapping(BASE + "/expenses/{expenseId}/remove")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeExpense(@PathVariable String expenseId, @RequestBody ReasonRequest request) {
@@ -261,7 +291,8 @@ public class BillingController {
         BillingFiles.File file = files.find(token).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                 "This link has expired. Download it again from the app."));
         return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_PDF)
+                .contentType(file.name().endsWith(".csv") ? new MediaType("text", "csv", StandardCharsets.UTF_8)
+                        : MediaType.APPLICATION_PDF)
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(file.name()).build().toString())
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
