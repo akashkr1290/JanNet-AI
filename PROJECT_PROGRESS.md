@@ -462,5 +462,7 @@ approval of every post.
 - [x] A Society Admin is removed only with a second yes; member changes are in the society's audit log.
 - [x] Part B: booking money in the ledger, dues of all months, extra charges, part payment, other income,
   budget, staff attendance and salary. Society migration V12. See docs/SOCIETY_BILLING.md.
-- [ ] Part C: machines and services, notices to chosen flats, documents, meetings, reports, treasurer and
-  committee, second person for big expenses.
+- [x] Part C: notices to chosen people with a seen count, machines and services, documents, meetings with
+  voting, month report with files, Treasurer and Committee, second yes for big expenses. Migration V46,
+  society migration V13. See docs/SOCIETY_OFFICE.md.
+- [x] Civic opened with the passcode locks again when the person goes to the Society side.

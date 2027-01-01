@@ -49,7 +49,8 @@ Society Admin: wrong bill (reason) -> CANCELLED, a new one can be made
 | Person | Sees |
 | --- | --- |
 | Owner, tenant, family | Bills of their own unit, receipts, the ledger |
-| Society Admin | All bills, payments to check, expenses with the photo of the bill |
+| Society Admin, Treasurer | All bills, payments to check, expenses with the photo of the bill |
+| Committee | The ledger and the budget, not which unit has not paid |
 | Guard, worker, maintenance team | Nothing of this |
 
 The ledger shows money in (bills and other income), money out, what is left, the expenses, and how many bills of the month are
