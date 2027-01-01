@@ -9,7 +9,7 @@
 #                                n       nobody sees it; the APK stays on this laptop to try out
 #   app-release.sh send        (make apk-send)  offer the version downloaded last, after trying it out
 #
-# Only "y" or "yes" sends it. Anything else, also no answer, counts as no.
+# Only "y" or "yes" sends it. An unclear answer is asked again; after three, or without an answer, it is no.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 REPO="${JANNET_GITHUB_REPO:-akashkr1290/JanNet-AI}"
@@ -63,10 +63,18 @@ cmd_get() {
   fi
   say "Ready: $apk"
 
-  local answer=""
+  local answer="" key
   echo
-  read -r -p "Offer version $(version) to ALL phones as an update now? (y/n) " answer || true
-  case "${answer,,}" in
+  for i in 1 2 3; do
+    # Keys pressed during the long wait do not count as the answer.
+    while read -r -t 0.1 -n 1 key; do :; done
+    answer=n
+    read -r -p "Offer version $(version) to ALL phones as an update now? (y/n) " answer || { answer=n; break; }
+    answer=$(printf '%s' "${answer,,}" | tr -cd 'a-z') # invisible characters from the terminal
+    case "$answer" in y | yes | n | no) break ;; esac
+    echo "Please type y or n."
+  done
+  case "$answer" in
     y | yes) cmd_send ;;
     *)
       echo
