@@ -240,6 +240,67 @@ class ExpenseKind {
       };
 }
 
+/// An expense above the limit. status: WAITING, YES, NO or BACK (taken back).
+class Approval {
+  final String requestId;
+  final String title;
+  final String kind;
+  final int amount;
+  final DateTime? spentOn;
+  final bool billAdded;
+  final String status;
+  final String askedBy;
+  final String? decidedBy;
+  final String? reason;
+  final bool mine;
+  final bool canDecide;
+  const Approval({
+    required this.requestId,
+    required this.title,
+    required this.amount,
+    this.kind = ExpenseKind.other,
+    this.spentOn,
+    this.billAdded = false,
+    this.status = 'WAITING',
+    this.askedBy = '',
+    this.decidedBy,
+    this.reason,
+    this.mine = false,
+    this.canDecide = false,
+  });
+
+  bool get waiting => status == 'WAITING';
+
+  factory Approval.fromJson(Map<String, dynamic> json) => Approval(
+        requestId: json['requestId'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        amount: _int(json['amount']),
+        kind: json['category'] as String? ?? ExpenseKind.other,
+        spentOn: _day(json['spentOn']),
+        billAdded: json['billAdded'] == true,
+        status: json['status'] as String? ?? 'WAITING',
+        askedBy: json['askedBy'] as String? ?? '',
+        decidedBy: json['decidedBy'] as String?,
+        reason: json['reason'] as String?,
+        mine: json['mine'] == true,
+        canDecide: json['canDecide'] == true,
+      );
+}
+
+/// [limit] in rupees, 0 = off.
+class Approvals {
+  final int limit;
+  final bool canChange;
+  final List<Approval> requests;
+  const Approvals({this.limit = 0, this.canChange = false, this.requests = const []});
+
+  factory Approvals.fromJson(Map<String, dynamic> json) => Approvals(
+        limit: _int(json['limit']),
+        canChange: json['canChange'] == true,
+        requests: [for (final r in json['requests'] as List? ?? const []) Approval.fromJson(r as Map<String, dynamic>)],
+      );
+}
+
 /// Money that is not from bills. [byApp]: from a booking.
 class Income {
   final String incomeId;
@@ -601,12 +662,23 @@ class BillingApi {
   Future<Bill> refuse(String paymentId, String reason) async =>
       _bill(await _post('/payments/$paymentId/refuse', {'reason': reason}));
 
-  Future<void> addExpense(String title, int amount, DateTime spentOn, String kind, UploadFile? photo) =>
-      SocietyApi.instance.inSociety((t) => _api.postMultipartFiles('$_base/expenses',
+  /// True when it waits for a second person, because it is above the limit.
+  Future<bool> addExpense(String title, int amount, DateTime spentOn, String kind, UploadFile? photo) async =>
+      (await SocietyApi.instance.inSociety((t) => _api.postMultipartFiles('$_base/expenses',
           fields: {'title': title, 'amount': '$amount', 'spentOn': _isoDay(spentOn), 'category': kind},
           filePart: 'photo',
           files: [if (photo != null) photo],
-          bearer: t));
+          bearer: t)) as Map<String, dynamic>)['waiting'] ==
+      true;
+
+  Future<Approvals> approvals() async => Approvals.fromJson(await _get('/approvals') as Map<String, dynamic>);
+
+  Future<void> setApprovalLimit(int limit) => _put('/approvals/limit', {'limit': limit});
+
+  Future<void> decideApproval(String id, bool yes, [String? reason]) =>
+      _post('/approvals/$id', {'yes': yes, 'reason': reason});
+
+  Future<Uri> approvalPhoto(String id) async => _link(await _post('/approvals/$id/photo'));
 
   Future<void> removeExpense(String expenseId, String reason) =>
       _post('/expenses/$expenseId/remove', {'reason': reason});

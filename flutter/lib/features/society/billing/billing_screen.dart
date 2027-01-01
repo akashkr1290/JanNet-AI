@@ -143,7 +143,6 @@ class _BillingScreenState extends State<BillingScreen> {
   Future<void> _addExpense() async {
     final added = await showDialog<bool>(context: context, builder: (_) => const ExpenseDialog());
     if (added == true && mounted) {
-      _say('Expense added');
       _open(_Tab.expenses);
     }
   }
@@ -606,7 +605,12 @@ class _ExpenseDialogState extends State<ExpenseDialog> {
         final amount = int.tryParse(_amount.text) ?? 0;
         if (_title.text.trim().isEmpty) return 'Write what the money was for';
         if (amount < 1) return 'Enter the amount in whole rupees';
-        await BillingApi.instance.addExpense(_title.text.trim(), amount, _spentOn, _kind, _photo?.upload);
+        final messenger = ScaffoldMessenger.of(context);
+        final waits = await BillingApi.instance
+            .addExpense(_title.text.trim(), amount, _spentOn, _kind, _photo?.upload);
+        messenger.showSnackBar(SnackBar(
+            content: Text(
+                waits ? 'Above the limit: it enters the ledger when a second person says yes.' : 'Expense added')));
         return null;
       },
     );
