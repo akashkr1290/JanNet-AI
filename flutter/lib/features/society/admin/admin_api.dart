@@ -45,6 +45,8 @@ class AdminToday {
   final int dailyHelpInside;
   final int guardsOnDuty;
   final int workersOnDuty;
+  final int expensesToApprove;
+  final int machinesLate;
   const AdminToday({
     this.flats = 0,
     this.openSos = 0,
@@ -63,6 +65,8 @@ class AdminToday {
     this.dailyHelpInside = 0,
     this.guardsOnDuty = 0,
     this.workersOnDuty = 0,
+    this.expensesToApprove = 0,
+    this.machinesLate = 0,
   });
 
   factory AdminToday.fromJson(Map<String, dynamic> json) => AdminToday(
@@ -83,6 +87,8 @@ class AdminToday {
         dailyHelpInside: _int(json['dailyHelpInside']),
         guardsOnDuty: _int(json['guardsOnDuty']),
         workersOnDuty: _int(json['workersOnDuty']),
+        expensesToApprove: _int(json['expensesToApprove']),
+        machinesLate: _int(json['machinesLate']),
       );
 }
 

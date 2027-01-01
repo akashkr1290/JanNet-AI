@@ -40,6 +40,12 @@ import 'living/contacts_screen.dart';
 import 'living/moves_screen.dart';
 import 'mode_picker_screen.dart';
 import 'mode_switch.dart';
+import 'office/documents_screen.dart';
+import 'office/machines_screen.dart';
+import 'office/meetings_screen.dart';
+import 'office/office_home.dart';
+import 'office/reports_screen.dart';
+import 'office/team_screen.dart';
 import 'society_api.dart';
 import 'society_members_screen.dart';
 import 'society_staff_screen.dart';
@@ -87,8 +93,10 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
   SocietySession get _session => SocietySession.instance;
 
   bool get _resident => _session.isResident;
-  /// Has no staff role: the home shows their flat.
-  bool get _onlyResident => _resident && _session.roles.every(SocietyRole.residents.contains);
+  /// Treasurer or committee, and not a Society Admin: gets the tab Office.
+  bool get _office => _session.isTeam && !_session.isAdmin;
+  /// Works for nobody: the home shows their flat.
+  bool get _onlyResident => _resident && !_session.isAdmin && !_session.roles.any(SocietyRole.staff.contains);
   /// Only a guard: the gate opens first, and there is no page with everything else.
   bool get _onlyGuard => _session.roles.isNotEmpty && _session.roles.every((r) => r == SocietyRole.guard);
   bool get _staff => _session.isAdmin || _session.hasRole(SocietyRole.maintenance);
@@ -102,7 +110,7 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
   String get _roleLabel {
     final roles = _session.roles;
     if (roles.isEmpty) return 'Society';
-    for (final r in [...SocietyRole.staff, ...SocietyRole.residents]) {
+    for (final r in [...SocietyRole.team, ...SocietyRole.staff, ...SocietyRole.residents]) {
       if (roles.contains(r)) return SocietyRole.label(r);
     }
     return 'Society';
@@ -125,6 +133,14 @@ class _SocietyHomeScreenState extends State<SocietyHomeScreen> {
                 : _session.isAdmin
                     ? AdminHome(onOpenTab: _openTab)
                     : _SocietyOverview(onOpenTab: _openTab),
+          ),
+        if (_office)
+          JanDestination(
+            label: 'Office',
+            icon: Icons.business_center_outlined,
+            selectedIcon: Icons.business_center_rounded,
+            heading: 'Society office',
+            builder: (_) => const OfficeHome(),
           ),
         if (_session.isAdmin) ...[
           JanDestination(
@@ -330,6 +346,12 @@ class _SocietyOverview extends StatelessWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffPayScreen())),
           ),
           _Step(
+            icon: Icons.admin_panel_settings_outlined,
+            title: 'Admin team',
+            subtitle: 'Treasurer, committee, and a second yes for big expenses.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TeamScreen())),
+          ),
+          _Step(
             icon: Icons.engineering_outlined,
             title: 'Define Staff Categories',
             subtitle: 'Set the work each worker does, so the right one is suggested.',
@@ -358,6 +380,30 @@ class _SocietyOverview extends StatelessWidget {
             title: 'Moving in or out',
             subtitle: 'Approve the day and the vehicle. The guard sees it on that day.',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MovesScreen())),
+          ),
+          _Step(
+            icon: Icons.build_outlined,
+            title: 'Machines and services',
+            subtitle: 'Lift, tank, fire safety, insurance: what is due when.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MachinesScreen())),
+          ),
+          _Step(
+            icon: Icons.folder_outlined,
+            title: 'Documents and rules',
+            subtitle: 'House rules, forms and accounts as PDF.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DocumentsScreen())),
+          ),
+          _Step(
+            icon: Icons.groups_2_outlined,
+            title: 'Meetings',
+            subtitle: 'What is to be decided, voting and minutes.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MeetingsScreen())),
+          ),
+          _Step(
+            icon: Icons.assessment_outlined,
+            title: 'Reports',
+            subtitle: 'Money, repairs and gate of a month, with files to download.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ReportsScreen())),
           ),
           _Step(
             icon: Icons.history_rounded,
@@ -497,6 +543,20 @@ class _SocietyOverview extends StatelessWidget {
           subtitle: 'Gate, office, plumber and emergency numbers.',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactsScreen())),
         ),
+        if (resident && !session.isAdmin) ...[
+          _Step(
+            icon: Icons.groups_2_outlined,
+            title: 'Meetings',
+            subtitle: 'What is to be decided, voting and minutes.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MeetingsScreen())),
+          ),
+          _Step(
+            icon: Icons.folder_outlined,
+            title: 'Documents and rules',
+            subtitle: 'House rules, forms and accounts as PDF.',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DocumentsScreen())),
+          ),
+        ],
         if (resident && !session.isAdmin)
           _Step(
             icon: Icons.event_available_outlined,

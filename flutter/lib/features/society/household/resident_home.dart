@@ -18,6 +18,8 @@ import '../gate/sos_screen.dart';
 import '../living/amenities_screen.dart';
 import '../living/contacts_screen.dart';
 import '../living/expected_delivery_screen.dart';
+import '../office/documents_screen.dart';
+import '../office/meetings_screen.dart';
 import '../society_api.dart';
 import '../workforce/gate_pass_sheet.dart';
 import '../workforce/my_daily_help_screen.dart';
@@ -155,6 +157,8 @@ class _ResidentHomeState extends State<ResidentHome> {
         if (atHome) (Icons.event_available_outlined, 'Facilities', () => _open(const AmenitiesScreen())),
         (Icons.phone_outlined, 'Contacts', () => _open(const ContactsScreen())),
         (Icons.menu_book_outlined, 'Ledger', () => _open(const LedgerScreen())),
+        (Icons.groups_2_outlined, 'Meetings', () => _open(const MeetingsScreen())),
+        (Icons.folder_outlined, 'Documents', () => _open(const DocumentsScreen())),
       ]),
       const SizedBox(height: JanSpace.sm),
       FilledButton.icon(

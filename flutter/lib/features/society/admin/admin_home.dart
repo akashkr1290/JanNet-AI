@@ -5,8 +5,7 @@ import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_states.dart';
 import '../../../core/widgets/jan_surfaces.dart';
 import '../billing/billing_api.dart';
-import '../community/community_api.dart';
-import '../community/new_post_screen.dart';
+import '../community/new_notice_screen.dart';
 import '../community/review_posts_screen.dart';
 import '../gate/gate_widgets.dart';
 import '../gate/guard_desk_screen.dart';
@@ -17,6 +16,8 @@ import '../guard/rounds_screen.dart';
 import '../household/resident_home.dart';
 import '../living/amenities_screen.dart';
 import '../living/moves_screen.dart';
+import '../office/approvals_screen.dart';
+import '../office/machines_screen.dart';
 import '../society_api.dart';
 import '../society_members_screen.dart';
 import '../society_staff_screen.dart';
@@ -82,6 +83,12 @@ class _AdminHomeState extends State<AdminHome> {
       if (t.paymentsToCheck > 0)
         _Waiting(Icons.currency_rupee_rounded, 'Payments to check', t.paymentsToCheck, () => widget.onOpenTab('Money'),
             note: trs('Look up the UTR number in the bank account')),
+      if (t.expensesToApprove > 0)
+        _Waiting(Icons.how_to_reg_outlined, 'Big expenses need your yes', t.expensesToApprove,
+            () => _open(const ApprovalsScreen())),
+      if (t.machinesLate > 0)
+        _Waiting.urgent(Icons.build_outlined, 'Machines late or not working', t.machinesLate,
+            () => _open(const MachinesScreen())),
       if (t.bookingsToApprove > 0)
         _Waiting(Icons.event_available_outlined, 'Bookings to approve', t.bookingsToApprove,
             () => _open(const AmenitiesScreen())),
@@ -148,7 +155,7 @@ class _AdminHomeState extends State<AdminHome> {
       ),
       const JanSectionHeader(title: 'Work'),
       HomeActions([
-        (Icons.campaign_outlined, 'Send notice', () => _open(const NewPostScreen(kind: PostKind.notice))),
+        (Icons.campaign_outlined, 'Send notice', () => _open(const NewNoticeScreen())),
         (Icons.event_available_outlined, 'Facilities', () => _open(const AmenitiesScreen())),
         (Icons.badge_outlined, 'Staff', () => _open(const SocietyStaffScreen())),
         (Icons.map_outlined, 'Workers now', () => _open(const WorkersLiveScreen())),

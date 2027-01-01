@@ -283,7 +283,14 @@ class _StaffInviteFormState extends State<StaffInviteForm> {
 /// Adds a person who already has an account at once, without a link. The only way
 /// to make another Society Admin.
 class AddStaffDialog extends StatefulWidget {
-  const AddStaffDialog({super.key});
+  /// What can be chosen, and what is chosen first.
+  final List<String> roles;
+  final String role;
+  const AddStaffDialog({
+    super.key,
+    this.roles = const [SocietyRole.guard, SocietyRole.worker, SocietyRole.maintenance, SocietyRole.admin],
+    this.role = SocietyRole.guard,
+  });
 
   @override
   State<AddStaffDialog> createState() => _AddStaffDialogState();
@@ -291,7 +298,7 @@ class AddStaffDialog extends StatefulWidget {
 
 class _AddStaffDialogState extends State<AddStaffDialog> {
   final _mobile = TextEditingController();
-  String _role = SocietyRole.guard;
+  late String _role = widget.role;
   bool _saving = false;
   String? _error;
 
@@ -344,10 +351,10 @@ class _AddStaffDialogState extends State<AddStaffDialog> {
             initialValue: _role,
             decoration: InputDecoration(labelText: trs('Role')),
             items: [
-              for (final r in const [SocietyRole.guard, SocietyRole.worker, SocietyRole.maintenance, SocietyRole.admin])
+              for (final r in widget.roles)
                 DropdownMenuItem(value: r, child: Text(SocietyRole.label(r))),
             ],
-            onChanged: (v) => setState(() => _role = v ?? SocietyRole.guard),
+            onChanged: (v) => setState(() => _role = v ?? widget.role),
           ),
           if (_error != null) ...[const SizedBox(height: JanSpace.sm), ErrorText(_error!)],
         ],

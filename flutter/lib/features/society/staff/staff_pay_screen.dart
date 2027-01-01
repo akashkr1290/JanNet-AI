@@ -206,7 +206,9 @@ class _StaffPayScreenState extends LivingState<StaffPayScreen, StaffMonth> {
             else
               Wrap(
                 children: [
-                  TextButton(
+                  // The Treasurer pays, the Society Admin sets the pay.
+                  if (SocietySession.instance.isAdmin)
+                    TextButton(
                       onPressed: () => _setPay(s), child: Text(s.monthlyPay == 0 ? 'Enter the pay' : 'Change the pay')),
                   if (s.monthlyPay > 0)
                     TextButton(onPressed: () => _changeDays(s), child: const Text('Change the days')),

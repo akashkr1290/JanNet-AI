@@ -8,6 +8,8 @@ import '../../core/api/upload_file.dart';
 /// JanNet Society: roles a person can hold inside a society (backend SocietyRole).
 class SocietyRole {
   static const admin = 'SOCIETY_ADMIN';
+  static const treasurer = 'TREASURER';
+  static const committee = 'COMMITTEE';
   static const maintenance = 'MAINTENANCE';
   static const worker = 'WORKER';
   static const guard = 'GUARD';
@@ -22,9 +24,14 @@ class SocietyRole {
   static const joinable = [owner, tenant, family];
   static const staff = [admin, maintenance, worker, guard];
 
+  /// Who leads the society.
+  static const team = [admin, treasurer, committee];
+
   /// English label; the Text widget translates it.
   static String label(String role) => switch (role) {
         admin => 'Society Admin',
+        treasurer => 'Treasurer',
+        committee => 'Committee member',
         maintenance => 'Maintenance',
         worker => 'Worker',
         guard => 'Guard',
@@ -338,6 +345,7 @@ class SocietySession {
 
   bool hasRole(String role) => roles.contains(role);
   bool get isAdmin => hasRole(SocietyRole.admin);
+  bool get isTeam => roles.any(SocietyRole.team.contains);
   bool get isResident => roles.any(SocietyRole.residents.contains);
 
   Future<String?> get lastMode => _storage.read(key: _modeKey);
