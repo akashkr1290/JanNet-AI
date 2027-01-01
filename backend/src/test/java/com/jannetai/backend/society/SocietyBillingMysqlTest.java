@@ -13,6 +13,7 @@ import com.jannetai.backend.society.billing.BillingPdf;
 import com.jannetai.backend.society.billing.BillingRules;
 import com.jannetai.backend.society.billing.BillingService;
 import com.jannetai.backend.society.billing.BillingStore;
+import com.jannetai.backend.society.billing.ExpenseApprovals;
 import com.jannetai.backend.society.billing.LedgerService;
 import com.jannetai.backend.society.billing.MoneyStore;
 import com.jannetai.backend.society.billing.dto.BillingDtos.AmountRequest;
@@ -33,6 +34,7 @@ import com.jannetai.backend.society.gate.GateAccess;
 import com.jannetai.backend.society.repository.SocietyMembershipRepository;
 import com.jannetai.backend.society.staffpay.StaffPayService;
 import com.jannetai.backend.society.staffpay.dto.StaffPayDtos;
+import com.jannetai.backend.society.workforce.WorkforceStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -124,7 +126,9 @@ class SocietyBillingMysqlTest {
         billing = new BillingService(jdbc, store, views, memberships, alerts, audit);
         payments = new BillPaymentService(jdbc, store, views, billing, new GateAccess(memberships, users), alerts, audit,
                 mock(SocietyRateLimiter.class), new BillingPdf(), files);
-        ledger = new LedgerService(jdbc, store, money, mock(ProofMedia.class), audit, new BillingPdf(), files);
+        ledger = new LedgerService(jdbc, store, money, mock(ProofMedia.class), audit, new BillingPdf(), files,
+                new ExpenseApprovals(jdbc, store, new WorkforceStore(), memberships, new GateAccess(memberships, users),
+                        mock(ProofMedia.class), alerts, audit));
     }
 
     @AfterEach
@@ -201,12 +205,27 @@ class SocietyBillingMysqlTest {
         assertThat(saved.penaltyPercent()).isEqualByComparingTo("1.5");
         assertThat(saved.penaltyAmount()).isZero();
         assertThat(billing.settings()).isEqualTo(saved);
-        verify(alerts).alertRoles(eq(1L), eq(Set.of(SocietyRole.SOCIETY_ADMIN)), eq(ADMIN), contains("UPI ID"),
+        verify(alerts).alertRoles(eq(1L), eq(SocietyRole.TEAM), eq(ADMIN), contains("UPI ID"),
                 contains("demogreens@sbi"));
         enterAs(ASHA, SocietyRole.OWNER);
         assertStatus(() -> billing.settings(), HttpStatus.FORBIDDEN);
         assertStatus(() -> billing.month(null), HttpStatus.FORBIDDEN);
         assertStatus(() -> payments.pending(), HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void theTreasurerWorksWithTheMoneyButNotWithTheUpiId() {
+        asAdmin();
+        billing.saveSettings(settings(2500, "FIXED", "demogreens@sbi"));
+        enterAs(RAVI, SocietyRole.TREASURER);
+        billing.saveSettings(settings(2600, "FIXED", "demogreens@sbi"));
+        assertStatus(() -> billing.saveSettings(settings(2600, "FIXED", "other@sbi")), HttpStatus.FORBIDDEN);
+        billing.createDrafts(month);
+        assertThat(billing.send(month, today).billed()).isEqualTo(5200);
+        enterAs(RAVI, SocietyRole.COMMITTEE);
+        assertThat(ledger.budget(null).planned()).isZero();
+        assertStatus(() -> billing.dues(), HttpStatus.FORBIDDEN);
+        assertStatus(() -> ledger.addExpense("x", 1, null, null, null), HttpStatus.FORBIDDEN);
     }
 
     @Test
@@ -255,7 +274,7 @@ class SocietyBillingMysqlTest {
         assertThat(payments.mine().get(0).upiLink()).isNull();
         assertStatus(() -> payments.pay(billId, "612345678902", null), HttpStatus.CONFLICT);
         assertStatus(() -> payments.receipt(billId), HttpStatus.CONFLICT);
-        verify(alerts).alertRoles(eq(1L), eq(Set.of(SocietyRole.SOCIETY_ADMIN)), eq(ASHA), anyString(), contains("A-101"));
+        verify(alerts).alertRoles(eq(1L), eq(SocietyRole.MONEY), eq(ASHA), anyString(), contains("A-101"));
 
         asAdmin();
         var waiting = payments.pending();
