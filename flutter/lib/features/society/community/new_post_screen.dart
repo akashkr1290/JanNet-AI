@@ -115,7 +115,7 @@ class _NewPostScreenState extends State<NewPostScreen> {
     final kinds = [
       PostKind.post,
       if (_admin || widget.settings.residentPolls) PostKind.poll,
-      if (_admin) ...PostKind.official,
+      if (_admin) PostKind.event,
     ];
     final event = _kind == PostKind.event;
     final poll = _kind == PostKind.poll;

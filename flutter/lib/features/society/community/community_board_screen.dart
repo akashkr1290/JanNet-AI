@@ -9,6 +9,7 @@ import '../helpdesk/helpdesk_widgets.dart';
 import '../society_api.dart';
 import 'community_api.dart';
 import 'community_widgets.dart';
+import 'new_notice_screen.dart';
 import 'new_post_screen.dart';
 import 'post_detail_screen.dart';
 import 'review_posts_screen.dart';
@@ -53,6 +54,7 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
         _settings = settings;
         _loadError = null;
       });
+      CommunityApi.instance.seen(posts);
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
     }
@@ -84,6 +86,12 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
     } on ApiException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     }
+  }
+
+  Future<void> _notice() async {
+    final sent =
+        await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const NewNoticeScreen()));
+    if (sent == true && mounted) _load();
   }
 
   Future<void> _new() async {
@@ -147,6 +155,17 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
                   ),
                 ),
               ),
+            if (_admin)
+              Padding(
+                padding: const EdgeInsets.only(bottom: JanSpace.xs),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                      onPressed: _notice,
+                      icon: const Icon(Icons.campaign_outlined),
+                      label: const Text('New notice')),
+                ),
+              ),
             if (posts.isEmpty)
               Text(_filter == null ? 'Nothing here yet. Start with a post or a poll.' : 'Nothing here yet.',
                   style: TextStyle(color: JanColors.muted)),
@@ -165,7 +184,7 @@ class _CommunityBoardScreenState extends State<CommunityBoardScreen> {
       heroTag: 'community-new-post',
       onPressed: _new,
       icon: const Icon(Icons.add_rounded),
-      label: Text(_admin ? 'New notice, poll or event' : 'New post'),
+      label: Text(_admin ? 'New poll, event or post' : 'New post'),
     );
     if (widget.embedded) {
       return Stack(children: [Positioned.fill(child: list), Positioned(right: 16, bottom: 16, child: fab)]);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide Text;
 import '../../../core/l10n/tr_text.dart';
 import '../../../core/theme/jan_tokens.dart';
 import '../../../core/widgets/jan_surfaces.dart';
+import '../billing/billing_widgets.dart' show openFile;
 import '../gate/gate_widgets.dart';
 import 'community_api.dart';
 
@@ -38,7 +39,9 @@ class PostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = post;
+    final n = p.notice;
     final (Color bg, Color fg) = switch (p.kind) {
+      PostKind.notice when n?.urgent ?? false => (JanColors.errorLight, JanColors.error),
       PostKind.notice => (JanColors.primaryLight, JanColors.primary),
       PostKind.poll => (JanColors.amberLight, JanColors.amberDark),
       PostKind.event => (JanColors.tealLight, JanColors.teal),
@@ -74,7 +77,7 @@ class PostCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-                  child: Text(PostKind.label(p.kind), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
+                  child: Text((n?.urgent ?? false) ? 'Urgent' : PostKind.label(p.kind), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
                 ),
               ],
             ),
@@ -103,6 +106,27 @@ class PostCard extends StatelessWidget {
             if (p.body.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(p.body, style: TextStyle(fontSize: 14, color: JanColors.ink)),
+            ],
+            if (n?.fileName != null) ...[
+              const SizedBox(height: JanSpace.xs),
+              OutlinedButton.icon(
+                onPressed: () => openFile(context, () => CommunityApi.instance.noticeFile(p.postId)),
+                icon: Icon(n!.fileName == 'PDF' ? Icons.picture_as_pdf_outlined : Icons.image_outlined),
+                label: Text(n.fileName == 'PDF' ? 'Open the PDF' : 'Open the photo'),
+              ),
+            ],
+            if (n?.audience != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                [
+                  n!.audienceLabel ?? trs(NoticeAudience.label(n.audience!)),
+                  if (p.planned && n.sendAt != null)
+                    trs('Will be sent {0}').replaceAll('{0}', eventTime(n.sendAt!))
+                  else if (n.people > 0)
+                    trs('Opened by {0} of {1} people').replaceAll('{0}', '${n.seen}').replaceAll('{1}', '${n.people}'),
+                ].join('  |  '),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: JanColors.teal),
+              ),
             ],
             if (p.kind == PostKind.poll) ...[
               const SizedBox(height: JanSpace.xs),

@@ -1,5 +1,7 @@
 import '../../../core/api/api_client.dart';
+import '../../../core/api/api_config.dart';
 import '../../../core/api/api_time.dart';
+import '../../../core/api/upload_file.dart';
 import '../society_api.dart';
 
 /// JanNet Society Section 5: the community board.
@@ -36,6 +38,72 @@ class PollOption {
       );
 }
 
+/// Who a notice is for.
+class NoticeAudience {
+  static const all = 'ALL';
+  static const units = 'UNITS';
+  static const choices = [all, units, 'OWNERS', 'LATE', 'STAFF'];
+
+  static String label(String audience) => switch (audience) {
+        units => 'Some flats',
+        'OWNERS' => 'Only owners',
+        'LATE' => 'Flats with late bills',
+        'STAFF' => 'Staff',
+        _ => 'Everybody',
+      };
+}
+
+/// [people] and [seen] are filled for the Society Admin only; 0 people: an old
+/// notice from before they were counted.
+class NoticeInfo {
+  final bool urgent;
+  final String? fileName;
+  final String? audience;
+  final String? audienceLabel;
+  final DateTime? sendAt;
+  final int people;
+  final int seen;
+  const NoticeInfo({
+    this.urgent = false,
+    this.fileName,
+    this.audience,
+    this.audienceLabel,
+    this.sendAt,
+    this.people = 0,
+    this.seen = 0,
+  });
+
+  factory NoticeInfo.fromJson(Map<String, dynamic> json) => NoticeInfo(
+        urgent: json['urgent'] == true,
+        fileName: json['fileName'] as String?,
+        audience: json['audience'] as String?,
+        audienceLabel: json['audienceLabel'] as String?,
+        sendAt: parseApiTimestamp(json['sendAt']),
+        people: (json['people'] as num?)?.toInt() ?? 0,
+        seen: (json['seen'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// A notice to send. [sendAt] null: now.
+class NoticeDraft {
+  final String title;
+  final String body;
+  final String audience;
+  final List<String> unitIds;
+  final bool urgent;
+  final DateTime? sendAt;
+  final UploadFile? file;
+  const NoticeDraft({
+    required this.title,
+    required this.body,
+    this.audience = NoticeAudience.all,
+    this.unitIds = const [],
+    this.urgent = false,
+    this.sendAt,
+    this.file,
+  });
+}
+
 class CommunityPost {
   final String postId;
   final String kind;
@@ -64,6 +132,7 @@ class CommunityPost {
   final bool canDelete;
   final bool canPin;
   final bool canModerate;
+  final NoticeInfo? notice;
 
   const CommunityPost({
     required this.postId,
@@ -91,6 +160,7 @@ class CommunityPost {
     this.canDelete = false,
     this.canPin = false,
     this.canModerate = false,
+    this.notice,
   });
 
   factory CommunityPost.fromJson(Map<String, dynamic> json) => CommunityPost(
@@ -121,9 +191,15 @@ class CommunityPost {
         canDelete: json['canDelete'] == true,
         canPin: json['canPin'] == true,
         canModerate: json['canModerate'] == true,
+        notice: json['notice'] is Map<String, dynamic>
+            ? NoticeInfo.fromJson(json['notice'] as Map<String, dynamic>)
+            : null,
       );
 
   bool get held => status == 'HELD';
+
+  /// A notice that is sent later; only the Society Admin sees it.
+  bool get planned => status == 'PLANNED';
 
   /// "Asha, B-204"
   String get byline => authorUnitLabel == null ? authorName : '$authorName, $authorUnitLabel';
@@ -237,6 +313,43 @@ class CommunityApi {
             if (eventAt != null) 'eventAt': utcWallClock(eventAt),
             if (eventPlace != null && eventPlace.trim().isNotEmpty) 'eventPlace': eventPlace.trim(),
           })));
+
+  Future<void> sendNotice(NoticeDraft d) => _society.inSociety((t) => _api.postMultipartFiles('$_base/notices',
+      fields: {
+        'title': d.title,
+        'body': d.body,
+        'audience': d.audience,
+        if (d.unitIds.isNotEmpty) 'unitIds': d.unitIds.join(','),
+        'urgent': '${d.urgent}',
+        if (d.sendAt != null) 'sendAt': utcWallClock(d.sendAt!),
+      },
+      filePart: 'file',
+      files: [if (d.file != null) d.file!],
+      bearer: t));
+
+  /// Best effort: the notices among these posts were shown to me.
+  Future<void> seen(List<CommunityPost> posts) async {
+    final ids = [
+      for (final p in posts)
+        if (p.kind == PostKind.notice && !p.planned) p.postId
+    ];
+    if (ids.isEmpty) return;
+    try {
+      await _society.inSociety((t) => _api.post('$_base/notices/seen', bearer: t, body: {'postIds': ids}));
+    } catch (_) {
+      // Counted the next time.
+    }
+  }
+
+  /// Tells everybody who has not opened it. Returns how many.
+  Future<int> remindNotice(String postId) async => ((await _society
+              .inSociety((t) => _api.post('$_base/notices/$postId/remind', bearer: t, body: const {}))
+          as Map<String, dynamic>)['count'] as num)
+      .toInt();
+
+  Future<Uri> noticeFile(String postId) async => Uri.parse(ApiConfig.resolve((await _society
+      .inSociety((t) => _api.post('$_base/notices/$postId/file', bearer: t, body: const {}))
+      as Map<String, dynamic>)['url'] as String));
 
   Future<void> delete(String postId) async => _society.inSociety((t) => _api.delete('$_base/posts/$postId', bearer: t));
 

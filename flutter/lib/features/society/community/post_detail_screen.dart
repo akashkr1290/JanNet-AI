@@ -127,7 +127,21 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   icon: const Icon(Icons.check_rounded),
                   label: const Text('Approve'),
                 ),
-              if (p.canModerate)
+              if (p.notice != null && p.notice!.people > p.notice!.seen)
+                FilledButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => _act(() async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            final n = await CommunityApi.instance.remindNotice(p.postId);
+                            messenger.showSnackBar(
+                                SnackBar(content: Text(trs('{0} people reminded').replaceAll('{0}', '$n'))));
+                          }),
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: Text(trs('Remind {0} people')
+                      .replaceAll('{0}', '${p.notice!.people - p.notice!.seen}')),
+                ),
+              if (p.canModerate && !p.planned)
                 OutlinedButton.icon(
                   onPressed: _busy
                       ? null
@@ -210,7 +224,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
               ),
             ),
           if (_error != null) ErrorText(_error!),
-          if (!p.held) ...[
+          if (!p.held && !p.planned) ...[
             const SizedBox(height: JanSpace.sm),
             TextField(
               controller: _comment,
